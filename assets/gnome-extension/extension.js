@@ -683,6 +683,9 @@ export default class WaylanHideInputExtension extends Extension {
         this._origCaretGeometry = null;
         this._pendingCaretGeometry = null;
         this._popupVisibleId = 0;
+        this._awaitingValidCaret = true;
+        this._panelFocusOutId = 0;
+        this._panelServiceForAnchor = null;
         this._setupConfigWatcher();
         this._setupActiveWindowTracker();
         this._applyCurrentConfig();
@@ -718,7 +721,10 @@ export default class WaylanHideInputExtension extends Extension {
             }
         };
 
-        this._focusWindowNotifyId = global.display.connect('notify::focus-window', syncActiveWindow);
+        this._focusWindowNotifyId = global.display.connect('notify::focus-window', () => {
+            this._onFocusContextChanged();
+            syncActiveWindow();
+        });
         // 初始化时立即同步当前焦点窗口
         syncActiveWindow();
     }
@@ -921,7 +927,9 @@ export default class WaylanHideInputExtension extends Extension {
      * - 实现初衷：GNOME Shell 的 IBusCandidatePopup 对每条 set-cursor-location 都会立即重摆弹窗，
      *   内联预编辑增长时光标右移，候选框便会随拼音一路漂移。
      * - 核心机制：缓存弹窗可见（组字中）期间的新光标几何，弹窗隐藏（候选上屏或取消）后一次性补回，
-     *   使候选框在整段组字期间固定在起始位置，上屏后再跟随新光标。
+     *   使候选框在整段组字期间固定在起始位置，上屏后再跟随新光标；同时在窗口切换或失焦后标记等待
+     *   新上下文的首个有效光标，过滤客户端上报的 `(0, 0, 0, 0)` / 窗口左上角退化占位坐标，
+     *   并在首个真实光标到达时即使弹窗已打开也立即放行归位，防止首字候选框停留在屏幕左上方。
      * - 代价与局限：依赖 Shell 私有方法 `_setDummyCursorGeometry`；组字期间若窗口滚动或拖动，
      *   候选框会停留在原位置直到本次组字结束。
      */
@@ -934,12 +942,18 @@ export default class WaylanHideInputExtension extends Extension {
             return;
         }
 
+        this._awaitingValidCaret = true;
         this._origCaretGeometry = popup._setDummyCursorGeometry;
         popup._setDummyCursorGeometry = (x, y, w, h) => {
-            if (this._isCandidateCaretFrozen(popup)) {
+            // 忽略客户端在切窗或初始化瞬间上报的退化占位坐标，保留当前锚点并继续等待首个真实光标
+            if (this._isDegenerateCaretGeometry(x, y, w, h)) {
+                return;
+            }
+            if (this._isCandidateCaretFrozen(popup) && !this._awaitingValidCaret) {
                 this._pendingCaretGeometry = { x, y, width: w, height: h };
                 return;
             }
+            this._awaitingValidCaret = false;
             this._origCaretGeometry.call(popup, x, y, w, h);
         };
 
@@ -949,6 +963,35 @@ export default class WaylanHideInputExtension extends Extension {
                 this._flushPendingCaretGeometry();
             }
         });
+
+        // 监听同窗口内切换输入框触发的 focus-out，重置等待状态与残留光标缓存
+        if (popup._panelService) {
+            this._panelServiceForAnchor = popup._panelService;
+            this._panelFocusOutId = popup._panelService.connect('focus-out', () => {
+                this._onFocusContextChanged();
+            });
+        }
+    }
+
+    /** 焦点窗口或输入上下文切换时，清空旧窗口残留坐标并等待新上下文的首个有效光标 */
+    _onFocusContextChanged() {
+        this._awaitingValidCaret = true;
+        this._pendingCaretGeometry = null;
+    }
+
+    /** 判断上报的光标矩形是否为窗口切换/失焦瞬间的退化占位坐标（零宽高且位于原点或窗口左上角） */
+    _isDegenerateCaretGeometry(x, y, w, h) {
+        if (w > 0 || h > 0) {
+            return false;
+        }
+        if (x <= 0 && y <= 0) {
+            return true;
+        }
+        const actor = global.display?.focus_window?.get_compositor_private?.();
+        if (actor && Math.abs(x - actor.x) <= 1 && Math.abs(y - actor.y) <= 1) {
+            return true;
+        }
+        return false;
     }
 
     /** 判断当前是否应冻结候选框光标几何（配置开启且候选弹窗处于可见态） */
@@ -975,6 +1018,12 @@ export default class WaylanHideInputExtension extends Extension {
 
     /** 还原 Shell 原始的光标几何更新方法并清理锚定状态 */
     _uninstallCaretAnchor() {
+        if (this._panelFocusOutId && this._panelServiceForAnchor) {
+            this._panelServiceForAnchor.disconnect(this._panelFocusOutId);
+        }
+        this._panelFocusOutId = 0;
+        this._panelServiceForAnchor = null;
+
         if (this._popupVisibleId && this._candidatePopup) {
             this._candidatePopup.disconnect(this._popupVisibleId);
         }
@@ -985,6 +1034,7 @@ export default class WaylanHideInputExtension extends Extension {
         }
         this._origCaretGeometry = null;
         this._pendingCaretGeometry = null;
+        this._awaitingValidCaret = true;
     }
 
     _unmountWaylanView() {
