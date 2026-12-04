@@ -16,8 +16,10 @@ use crate::engine::AlgoEngine;
 /// 单条离线评测用例
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvalCase {
-    /// 用例所属场景分类（如 homophone / partial / jianpin / typo / sentence）
+    /// 用例所属场景分类（如 daily_spoken / code_switching / fuzzy_pinyin 等）
     pub category: String,
+    /// 光标左侧已有上文（用于上下文消歧，可为空）
+    pub left_ctx: String,
     /// 原始按键输入序列（如 `"nihao"`）
     pub input: String,
     /// 可接受的期望候选词列表（任一命中即算成功）
@@ -27,6 +29,10 @@ pub struct EvalCase {
 /// 单条用例的评测明细结果
 #[derive(Debug, Clone)]
 pub struct EvalCaseResult {
+    /// 所属场景分类
+    pub category: String,
+    /// 光标左侧上文
+    pub left_ctx: String,
     /// 原始输入
     pub input: String,
     /// 期望候选列表
@@ -55,7 +61,7 @@ pub struct CategoryStat {
 /// 批量评测汇总报告
 #[derive(Debug, Clone)]
 pub struct EvalSummary {
-    /// 总用例数
+    /// 常规排序评测用例总数（不含 `single_char_rare` 生僻字召回测试）
     pub total: usize,
     /// Top-1 命中数
     pub top1_hits: usize,
@@ -63,12 +69,18 @@ pub struct EvalSummary {
     pub top3_hits: usize,
     /// Top-10 命中数
     pub top10_hits: usize,
+    /// 生僻单字全量翻页召回用例总数
+    pub rare_total: usize,
+    /// 生僻单字全量翻页成功召回数（任意页可翻到即计入召回）
+    pub rare_recalled: usize,
     /// 平均耗时（微秒）
     pub avg_us: f64,
     /// P99 耗时（微秒）
     pub p99_us: u64,
     /// 各场景分项命中统计
     pub category_stats: Vec<CategoryStat>,
+    /// 全量逐条用例评测结果（用于基线回归对比）
+    pub results: Vec<EvalCaseResult>,
     /// 逐条未进 Top-3 的失败用例明细
     pub misses: Vec<EvalCaseResult>,
 }
@@ -99,9 +111,12 @@ pub struct ProbeResult {
 
 /// 从 TSV 文本解析评测用例
 ///
-/// 支持两种格式：
-/// - 2 列：`输入<TAB>期望1|期望2`（默认分类 `"general"`）
-/// - 3 列：`分类<TAB>输入<TAB>期望1|期望2`
+/// 优先支持统一 5 列标准格式：
+/// - `category<TAB>scheme<TAB>left_ctx<TAB>keys<TAB>expected`（仅加载 `scheme == "full"` 全拼用例）
+///
+/// 同时向下兼容旧版简化格式：
+/// - 3 列：`category<TAB>input<TAB>expected`
+/// - 2 列：`input<TAB>expected`（默认分类 `"general"`）
 ///
 /// 自动忽略空行与 `#` 注释行。
 pub fn parse_eval_tsv(content: &str) -> Vec<EvalCase> {
@@ -111,11 +126,27 @@ pub fn parse_eval_tsv(content: &str) -> Vec<EvalCase> {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let cols: Vec<&str> = trimmed.split('\t').map(str::trim).collect();
-        let (category, input, expected_raw) = match cols.as_slice() {
-            [inp, exp] => ("general", *inp, *exp),
-            [cat, inp, exp, ..] => (*cat, *inp, *exp),
-            _ => continue,
+        let cols: Vec<&str> = line
+            .trim_end_matches(&['\r', '\n'][..])
+            .split('\t')
+            .collect();
+        let (category, left_ctx, input, expected_raw) = if cols.len() >= 5 {
+            let scheme = cols[1].trim();
+            if scheme != "full" {
+                continue;
+            }
+            (
+                cols[0].trim(),
+                cols[2].trim(),
+                cols[3].trim(),
+                cols[4].trim(),
+            )
+        } else {
+            match cols.as_slice() {
+                [inp, exp] => ("general", "", inp.trim(), exp.trim()),
+                [cat, inp, exp, ..] => (cat.trim(), "", inp.trim(), exp.trim()),
+                _ => continue,
+            }
         };
         let expected: Vec<String> = expected_raw
             .split('|')
@@ -126,6 +157,7 @@ pub fn parse_eval_tsv(content: &str) -> Vec<EvalCase> {
         if !input.is_empty() && !expected.is_empty() {
             cases.push(EvalCase {
                 category: category.to_string(),
+                left_ctx: left_ctx.to_string(),
                 input: input.to_string(),
                 expected,
             });
@@ -136,16 +168,20 @@ pub fn parse_eval_tsv(content: &str) -> Vec<EvalCase> {
 
 /// 批量运行离线准确率与延迟评测
 pub fn run_eval(engine: &mut AlgoEngine, cases: &[EvalCase]) -> EvalSummary {
+    let mut total = 0usize;
     let mut top1_hits = 0usize;
     let mut top3_hits = 0usize;
     let mut top10_hits = 0usize;
+    let mut rare_total = 0usize;
+    let mut rare_recalled = 0usize;
     let mut latencies_us = Vec::with_capacity(cases.len());
+    let mut results = Vec::with_capacity(cases.len());
     let mut misses = Vec::new();
     let mut cat_map: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
 
     for case in cases {
         let start = Instant::now();
-        let candidates = evaluate_input(engine, &case.input);
+        let candidates = evaluate_case(engine, case);
         let elapsed_us = start.elapsed().as_micros() as u64;
         latencies_us.push(elapsed_us);
 
@@ -154,6 +190,28 @@ pub fn run_eval(engine: &mut AlgoEngine, cases: &[EvalCase]) -> EvalSummary {
             .position(|text| case.expected.iter().any(|exp| exp == text))
             .map(|idx| idx + 1);
         let top1_text = candidates.first().cloned().unwrap_or_default();
+        let case_result = EvalCaseResult {
+            category: case.category.clone(),
+            left_ctx: case.left_ctx.clone(),
+            input: case.input.clone(),
+            expected: case.expected.clone(),
+            best_rank,
+            top1_text,
+            elapsed_us,
+        };
+        results.push(case_result.clone());
+
+        if case.category == "single_char_rare" {
+            rare_total += 1;
+            if best_rank.is_some() {
+                rare_recalled += 1;
+            } else {
+                misses.push(case_result);
+            }
+            continue;
+        }
+
+        total += 1;
 
         let entry = cat_map.entry(case.category.clone()).or_insert((0, 0, 0));
         entry.0 += 1;
@@ -166,13 +224,7 @@ pub fn run_eval(engine: &mut AlgoEngine, cases: &[EvalCase]) -> EvalSummary {
             top3_hits += 1;
             entry.2 += 1;
         } else {
-            misses.push(EvalCaseResult {
-                input: case.input.clone(),
-                expected: case.expected.clone(),
-                best_rank,
-                top1_text,
-                elapsed_us,
-            });
+            misses.push(case_result);
         }
         if matches!(best_rank, Some(r) if r <= 10) {
             top10_hits += 1;
@@ -189,12 +241,11 @@ pub fn run_eval(engine: &mut AlgoEngine, cases: &[EvalCase]) -> EvalSummary {
         })
         .collect();
 
-    let total = cases.len();
     let total_us: u64 = latencies_us.iter().copied().sum();
-    let avg_us = if total == 0 {
+    let avg_us = if latencies_us.is_empty() {
         0.0
     } else {
-        total_us as f64 / total as f64
+        total_us as f64 / latencies_us.len() as f64
     };
     latencies_us.sort_unstable();
     let p99_us = if latencies_us.is_empty() {
@@ -209,9 +260,12 @@ pub fn run_eval(engine: &mut AlgoEngine, cases: &[EvalCase]) -> EvalSummary {
         top1_hits,
         top3_hits,
         top10_hits,
+        rare_total,
+        rare_recalled,
         avg_us,
         p99_us,
         category_stats,
+        results,
         misses,
     }
 }
@@ -232,7 +286,7 @@ pub fn run_probe(
         let start_len = if chars.len() >= 2 { 2 } else { 1 };
         for end in start_len..=chars.len() {
             let prefix: String = chars[..end].iter().collect();
-            let cands = evaluate_input(engine, &prefix);
+            let cands = evaluate_input_with_ctx(engine, &case.left_ctx, &prefix);
             let rank = cands
                 .iter()
                 .take(max_check)
@@ -260,9 +314,17 @@ pub fn run_probe(
     results
 }
 
-/// 将完整输入逐字送入引擎并返回全部候选文本
-fn evaluate_input(engine: &mut AlgoEngine, input: &str) -> Vec<String> {
+/// 将完整用例（含左侧上下文）逐字送入引擎并返回全部候选文本
+fn evaluate_case(engine: &mut AlgoEngine, case: &EvalCase) -> Vec<String> {
+    evaluate_input_with_ctx(engine, &case.left_ctx, &case.input)
+}
+
+/// 将指定输入与左侧上下文逐字送入引擎并返回全部候选文本
+fn evaluate_input_with_ctx(engine: &mut AlgoEngine, left_ctx: &str, input: &str) -> Vec<String> {
     engine.reset();
+    engine.clear_commit_context();
+    engine.set_active_app(None);
+    engine.set_surrounding_prefix((!left_ctx.is_empty()).then_some(left_ctx));
     for ch in input.chars() {
         engine.push_char(ch);
     }
@@ -412,41 +474,5 @@ fn perturb_weight(mut w: ScoringWeights, dim: usize, delta: i64) -> ScoringWeigh
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::table::LexiconTable;
-    use crate::types::AlgoConfig;
-
-    #[test]
-    fn test_parse_eval_tsv_and_run_eval() {
-        let tsv = "\
-# 注释行
-nihao\t你好
-beijing\t北京|背景
-";
-        let cases = parse_eval_tsv(tsv);
-        assert_eq!(cases.len(), 2);
-        assert_eq!(cases[1].expected, vec!["北京", "背景"]);
-
-        let mut table = LexiconTable::new();
-        table.insert("ni'hao", "你好", 5000);
-        table.insert("bei'jing", "北京", 5000);
-        let mut engine = AlgoEngine::new(table, AlgoConfig::default());
-
-        let summary = run_eval(&mut engine, &cases);
-        assert_eq!(summary.total, 2);
-        assert_eq!(summary.top1_hits, 2);
-        assert_eq!(summary.top3_hits, 2);
-        assert!(summary.misses.is_empty());
-
-        let probes = run_probe(&mut engine, &cases, 10);
-        assert_eq!(probes.len(), 2);
-        assert_eq!(probes[0].steps.len(), 4);
-        assert_eq!(probes[0].steps.last().and_then(|s| s.rank), Some(1));
-
-        let loss = compute_softmax_loss(&mut engine, &cases, 50_000.0);
-        assert!(loss >= 0.0);
-        let report = train_weights_softmax(&mut engine, &cases, &TrainConfig::default());
-        assert!(report.final_loss <= report.initial_loss + 1e-6);
-    }
-}
+#[path = "eval_bench_tests.rs"]
+mod tests;

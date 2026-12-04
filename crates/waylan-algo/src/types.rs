@@ -50,6 +50,12 @@ pub struct AlgoConfig {
     pub typo_rules: TypoCorrectionRules,
     /// 是否开启中西文智能空格（盘古之白，在中英文/数字交界处自动补齐半角空格）
     pub auto_pangu_spacing: bool,
+    /// 数字与中文交界处的盘古之白策略
+    #[serde(default)]
+    pub pangu_digit_spacing: waylan_core::DigitCjkSpacing,
+    /// 动态场景路由配置（开发应用、社交应用与代码语境关键词，由 `AppConfig::desktop` 同步）
+    #[serde(default)]
+    pub domain_router: crate::engine::DomainRouterConfig,
 }
 
 fn default_true() -> bool {
@@ -75,6 +81,8 @@ impl Default for AlgoConfig {
             fuzzy: FuzzyConfig::default(),
             typo_rules: TypoCorrectionRules::default(),
             auto_pangu_spacing: false,
+            pangu_digit_spacing: waylan_core::DigitCjkSpacing::default(),
+            domain_router: crate::engine::DomainRouterConfig::default(),
         }
     }
 }
@@ -102,6 +110,12 @@ impl From<&AppConfig> for AlgoConfig {
             },
             typo_rules: cfg.pinyin.typo_rules,
             auto_pangu_spacing: cfg.pinyin.auto_pangu_spacing,
+            pangu_digit_spacing: cfg.pinyin.pangu_digit_spacing,
+            domain_router: crate::engine::DomainRouterConfig {
+                dev_apps: cfg.desktop.dev_apps.clone(),
+                chat_apps: cfg.desktop.chat_apps.clone(),
+                code_cues: cfg.desktop.code_cues.clone(),
+            },
         }
     }
 }

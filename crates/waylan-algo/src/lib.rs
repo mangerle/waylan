@@ -3,7 +3,6 @@ pub mod bigram;
 pub mod builder;
 pub(crate) mod compact_key_encoder;
 pub(crate) mod compact_writer;
-pub mod composition;
 pub mod custom_phrase;
 pub mod dat;
 pub(crate) mod dat_builder;
@@ -25,9 +24,8 @@ pub mod user_adaptive;
 pub mod vocab;
 
 pub use bigram::CompactMmapBigram;
-pub use composition::Composition;
 pub use custom_phrase::{
-    AuxiliaryDict, EnglishSuggestionManager, SymbolSuggestionManager, load_auxiliary_managers,
+    AuxiliaryDict, EnglishSuggestionManager, SymbolSuggestionManager,
     load_auxiliary_managers_from_paths,
 };
 pub use decoder::ScoringWeights;

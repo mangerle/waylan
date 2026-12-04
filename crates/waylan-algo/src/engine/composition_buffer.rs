@@ -21,6 +21,8 @@ pub struct CompositionBuffer {
     pub(crate) partial_commit_segments: Vec<(String, String)>,
     /// 上一次选词上屏的历史上下文词条（用于跨句 Bigram 语言模型联想预测）
     pub(crate) last_commit_context: Option<String>,
+    /// 光标前宿主环境文本摘要提取的左上下文种子词
+    pub(crate) surrounding_prefix: Option<String>,
 }
 
 impl CompositionBuffer {
@@ -39,6 +41,7 @@ impl CompositionBuffer {
             cached_preedit: String::new(),
             partial_commit_segments: Vec::new(),
             last_commit_context: None,
+            surrounding_prefix: None,
         }
     }
 

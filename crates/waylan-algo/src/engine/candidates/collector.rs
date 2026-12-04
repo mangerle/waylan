@@ -15,7 +15,7 @@ use crate::decoder::{
     to_positive_score,
 };
 use crate::engine::AlgoEngine;
-use crate::pipeline::is_rare_ext_char;
+use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::table::extract_raw_score;
 use crate::types::{AlgoCandidate, CandidateTier};
 
@@ -158,7 +158,9 @@ impl AlgoEngine {
             };
             (tier, comment)
         } else if pm.has_partial_tail {
-            let tier = if has_exact_anchor {
+            // 同时包含半成品补全与模糊音/规则归一等额外非精确转换（edge_cost > 110）的复合猜测路径降档处理，
+            // 避免类似 zhe'g 下“责怪”压过精确全覆盖简拼词“这跟/这根”。
+            let tier = if has_exact_anchor || pm.edge_cost > 110 {
                 CandidateTier::PrefixPartial
             } else {
                 CandidateTier::SentenceViterbi
@@ -171,11 +173,7 @@ impl AlgoEngine {
             } else {
                 None
             };
-            let tier = if is_habitual_alias_key(&pm.matched_key) {
-                CandidateTier::ExactWord
-            } else {
-                CandidateTier::RuleNormalization
-            };
+            let tier = CandidateTier::RuleNormalization;
             (tier, comment)
         };
 
@@ -205,31 +203,32 @@ impl AlgoEngine {
             .whole_words
             .iter()
             .any(|m| m.typo_count > 0 && score_phrase_match(m, &self.config.scoring_weights) > 0);
-        let mut top_sentence_score = 10_000u32;
         for (idx, sent) in decode.sentences.iter().enumerate() {
             if sent.typo_count > 0 && has_clean_anchor {
                 continue;
             }
             let base_score = to_positive_score(sent.score);
-            if idx == 0 {
-                top_sentence_score = base_score;
-            }
-            let tier =
-                if sent.typo_count > 0 && !sent.is_exact_all && (idx > 0 || sent.word_count <= 1) {
-                    CandidateTier::TypoCorrection
-                } else if sent.has_initial
-                    && sent.has_partial_tail
-                    && has_positive_typo_word
-                    && base_score <= 100
-                {
-                    CandidateTier::PrefixPartial
-                } else {
-                    CandidateTier::SentenceViterbi
-                };
-            let comment = if sent.typo_count > 0
-                || (!sent.is_exact_all && is_pinyin_different_from_raw(&sent.pinyin, raw_input))
+            // 当存在合法的单步整词纠错（如 xaing'guan -> 相关）时，禁止多词纠错拆分句（如 西安骨干）伪装为 SentenceViterbi
+            let tier = if sent.typo_count > 0
+                && !sent.is_exact_all
+                && (idx > 0 || sent.word_count <= 1 || has_positive_typo_word)
             {
-                // 延迟至 Top-N 截断后再格式化正确拼音圆括号
+                CandidateTier::TypoCorrection
+            } else if sent.has_initial
+                && sent.has_partial_tail
+                && has_positive_typo_word
+                && base_score <= 100
+            {
+                CandidateTier::PrefixPartial
+            } else {
+                CandidateTier::SentenceViterbi
+            };
+            let comment = if sent.typo_count > 0
+                || (sent.word_count <= 1
+                    && !sent.is_exact_all
+                    && is_pinyin_different_from_raw(&sent.pinyin, raw_input))
+            {
+                // 延迟至 Top-N 截断后再格式化精简拼音提示
                 Some(String::new())
             } else {
                 None
@@ -249,20 +248,12 @@ impl AlgoEngine {
         }
 
         let top_text = decode.sentences.first().map(|s| s.text.as_str());
-        for (h_idx, head) in decode.prefix_heads.iter().enumerate() {
+        for head in &decode.prefix_heads {
             if top_text == Some(head.text.as_str()) {
                 continue;
             }
-            let (tier, head_score) = if h_idx == 0 {
-                let s = if decode.sentences.is_empty() {
-                    to_positive_score(head.score)
-                } else {
-                    top_sentence_score.saturating_sub(50)
-                };
-                (CandidateTier::SentenceViterbi, s)
-            } else {
-                (CandidateTier::PrefixPartial, to_positive_score(head.score))
-            };
+            // 句首词段属于部分覆盖候选，统一归入 PrefixPartial，由管线在全覆盖排序后进行第 2 位结构化编排
+            let head_score = to_positive_score(head.score);
             let head_slice = raw_input.get(..head.consumed_len).unwrap_or(raw_input);
             let comment = if is_pinyin_different_from_raw(&head.pinyin, head_slice) {
                 Some(format!("({})", head.pinyin))
@@ -274,7 +265,7 @@ impl AlgoEngine {
                 pinyin: head.pinyin.clone(),
                 score: head_score,
                 comment,
-                tier,
+                tier: CandidateTier::PrefixPartial,
                 is_expandable: false,
                 consumed_len: Some(head.consumed_len),
                 sub_candidates: Vec::new(),
@@ -303,7 +294,9 @@ impl AlgoEngine {
             .model
             .lookup_user_words_into(preedit_key, eval_ts, &mut user_cands);
         for mut cand in user_cands {
-            if self.config.filter_rare_ext_chars && is_rare_ext_char(&cand.text) {
+            if self.config.filter_rare_ext_chars
+                && is_rare_ext_char_with_freq(&cand.text, cand.score)
+            {
                 continue;
             }
             cand.tier = CandidateTier::UserHistory;
@@ -319,14 +312,31 @@ impl AlgoEngine {
         }
         let eval_ts = self.adaptive.last_timestamp;
         let prev_ctx = self.composition.last_commit_context();
+        let active_app = self.active_app.as_deref();
+        let raw_input = self.composition.as_str();
         let scale = self.config.scoring_weights.user_boost_scale_permille as u64;
 
         for cand in candidates.iter_mut() {
             let before = cand.score;
             self.adaptive.model.apply_boost(cand, eval_ts);
             let boost_delta = cand.score.saturating_sub(before);
-            let scaled_delta = ((boost_delta as u64 * scale) / 1000) as u32;
+            let mut scaled_delta = ((boost_delta as u64 * scale) / 1000) as u32;
+            // 非精确全拼路径（简拼/纠错/注释异读）收紧用户历史加权倍率，防止历史单字干扰整句与常规双字词
+            if cand.comment.is_some()
+                || matches!(
+                    cand.tier,
+                    CandidateTier::Acronym | CandidateTier::TypoCorrection
+                )
+            {
+                scaled_delta /= 4;
+            }
             cand.score = before.saturating_add(scaled_delta);
+            if scaled_delta > 0
+                && cand.tier == CandidateTier::RuleNormalization
+                && is_habitual_alias_key(&cand.pinyin)
+            {
+                cand.tier = CandidateTier::ExactWord;
+            }
 
             if let Some(prev) = prev_ctx {
                 let pair_boost = self
@@ -338,11 +348,39 @@ impl AlgoEngine {
                 }
             }
 
+            if let Some(app_id) = active_app {
+                let app_boost = self
+                    .adaptive
+                    .model
+                    .app_affinity_boost_score(app_id, &cand.text, eval_ts);
+                if app_boost > 0 {
+                    cand.score = cand.score.saturating_add(app_boost as u32);
+                }
+            }
+
             if cand.tier == CandidateTier::ExactWord {
                 let raw_freq = extract_raw_score(cand.score);
                 if raw_freq > 0 {
                     cand.score = cand.score.max(raw_freq);
                 }
+            }
+
+            let neg_by_raw = self
+                .adaptive
+                .model
+                .negative_feedback_penalty_score(raw_input, &cand.text, eval_ts);
+            let neg_by_py = if !cand.pinyin.is_empty() && cand.pinyin != raw_input {
+                self.adaptive.model.negative_feedback_penalty_score(
+                    &cand.pinyin,
+                    &cand.text,
+                    eval_ts,
+                )
+            } else {
+                0
+            };
+            let neg_penalty = neg_by_raw.max(neg_by_py);
+            if neg_penalty > 0 {
+                cand.score = cand.score.saturating_sub(neg_penalty);
             }
         }
     }

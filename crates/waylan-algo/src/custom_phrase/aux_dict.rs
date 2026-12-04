@@ -22,29 +22,9 @@ pub struct AuxiliaryDict {
 }
 
 impl AuxiliaryDict {
-    /// 构建带有系统内置默认全量保底词库的实例
+    /// 创建空辅助词库实例（生产数据由外部 `aux.dict.bin` 统一提供）
     pub fn with_default_data() -> Self {
-        Self {
-            english_words: Self::default_english_words(),
-            symbols: Self::default_symbols(),
-        }
-    }
-
-    /// 获取默认英文高频词汇表
-    pub fn default_english_words() -> Vec<(String, u32)> {
-        super::data::DEFAULT_ENGLISH_WORDS
-            .iter()
-            .enumerate()
-            .map(|(idx, w)| (w.to_string(), 100_000_u32.saturating_sub(idx as u32 * 100)))
-            .collect()
-    }
-
-    /// 获取默认 Unicode 符号与表情映射表
-    pub fn default_symbols() -> Vec<(String, String, String)> {
-        super::data::DEFAULT_SYMBOLS
-            .iter()
-            .map(|(py, sym, desc)| (py.to_string(), sym.to_string(), desc.to_string()))
-            .collect()
+        Self::default()
     }
 
     /// 持久化保存为紧凑二进制词库文件 (WAYLAN_AUXCOMP01，采用临时文件+原子rename落盘防损坏)

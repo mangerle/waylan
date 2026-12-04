@@ -33,6 +33,11 @@ pub(super) fn populate_typo_edges(
         }
         for (corrected, dist) in get_spatial_typo_corrections_static(slice, 35) {
             let kind = classify_single_typo(slice, corrected);
+            // 保护全拼与混简拼边界（如 wom=wo+m、dshi=d+shi、mce=m+ce），
+            // 禁止删字容错(Extra)吞并合法声母（保留同键误重击如 sshi->shi）
+            if kind == TypoKind::Extra && is_protected_initial_boundary(slice) {
+                continue;
+            }
             let cost = dist.max(12);
             out.push(SyllableEdge {
                 start,
@@ -63,6 +68,34 @@ pub(super) fn populate_typo_edges(
 
     // 3. 边界共享尾字母漏按（如 zhonguo -> zhong'guo）
     populate_shared_boundary_missing(start, seg, out);
+}
+
+/// 判断切片是否为 `合法音节+独立声母`（如 `wom`）或 `独立声母+合法音节`（如 `dshi`、`mce`），
+/// 防止删字容错 (`TypoKind::Extra`) 吞并混简拼中的合法声母（同键连击如 `sshi` 除外）。
+#[inline]
+fn is_protected_initial_boundary(slice: &str) -> bool {
+    let bytes = slice.as_bytes();
+    let n = bytes.len();
+    if n < 3 {
+        return false;
+    }
+    let first = bytes[0];
+    let last = bytes[n - 1];
+    if first != bytes[1]
+        && first.is_ascii_lowercase()
+        && !matches!(first, b'i' | b'u' | b'v')
+        && is_valid_syllable(&slice[1..])
+    {
+        return true;
+    }
+    if last != bytes[n - 2]
+        && last.is_ascii_lowercase()
+        && !matches!(last, b'i' | b'u' | b'v')
+        && is_valid_syllable(&slice[..n - 1])
+    {
+        return true;
+    }
+    false
 }
 
 /// 根据源切片与目标音节特征判定单音节容错子类别

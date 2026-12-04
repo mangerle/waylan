@@ -122,11 +122,13 @@ impl SyllableLattice {
             let has_prev_letter = start > 0 && bytes[start - 1].is_ascii_alphabetic();
 
             populate_exact_and_fuzzy_edges(
-                &self.raw,
-                start,
-                seg,
-                has_prev_letter,
-                options,
+                &EdgeProbeParams {
+                    raw: &self.raw,
+                    start,
+                    seg,
+                    has_prev_letter,
+                    options,
+                },
                 &mut self.edges_from[start],
             );
 
@@ -135,7 +137,7 @@ impl SyllableLattice {
             }
 
             if options.enable_mixed_jianpin {
-                populate_initial_edge(start, bytes[start], &mut self.edges_from[start]);
+                populate_initial_edge(start, &self.raw, &mut self.edges_from[start]);
             }
 
             if seg_end == len {
@@ -155,117 +157,6 @@ impl SyllableLattice {
             pos += 1;
         }
         pos
-    }
-
-    /// 提取从位置 0 出发的最优无容错（或低代价）格式化音节序列
-    pub fn best_formatted_preedit(&self) -> String {
-        if self.len == 0 {
-            return String::new();
-        }
-        #[derive(Clone, Copy)]
-        enum PreeditStep {
-            SkipSep { prev: usize },
-            Edge { prev: usize, edge_idx: usize },
-            RawFallback { prev: usize, end: usize },
-        }
-
-        let mut dp_cost = vec![u32::MAX; self.len + 1];
-        let mut dp_prev: Vec<Option<PreeditStep>> = vec![None; self.len + 1];
-        dp_cost[0] = 0;
-
-        for pos in 0..self.len {
-            let cur_cost = dp_cost[pos];
-            if cur_cost == u32::MAX {
-                continue;
-            }
-            let next_non_sep = self.skip_separators(pos);
-            if next_non_sep > pos {
-                if cur_cost < dp_cost[next_non_sep] {
-                    dp_cost[next_non_sep] = cur_cost;
-                    dp_prev[next_non_sep] = Some(PreeditStep::SkipSep { prev: pos });
-                }
-                continue;
-            }
-            for (edge_idx, edge) in self.edges_from[pos].iter().enumerate() {
-                if edge.kind == EdgeKind::Fuzzy {
-                    continue;
-                }
-                let penalty = match edge.kind {
-                    EdgeKind::Exact => edge.cost,
-                    EdgeKind::RuleNormalized => edge.cost + 5,
-                    EdgeKind::PartialTail => 25,
-                    EdgeKind::Initial => 55,
-                    EdgeKind::Typo(_) => edge.cost + 45,
-                    EdgeKind::Fuzzy => continue,
-                };
-                let cand_cost = cur_cost.saturating_add(penalty);
-                if cand_cost < dp_cost[edge.end] {
-                    dp_cost[edge.end] = cand_cost;
-                    dp_prev[edge.end] = Some(PreeditStep::Edge {
-                        prev: pos,
-                        edge_idx,
-                    });
-                }
-            }
-            if self.raw.as_bytes()[pos].is_ascii_lowercase()
-                && self.edges_from[pos]
-                    .iter()
-                    .all(|e| e.kind == EdgeKind::Fuzzy)
-            {
-                let char_len = self.raw[pos..].chars().next().map_or(1, char::len_utf8);
-                let next_pos = (pos + char_len).min(self.len);
-                let cand_cost = cur_cost.saturating_add(300);
-                if cand_cost < dp_cost[next_pos] {
-                    dp_cost[next_pos] = cand_cost;
-                    dp_prev[next_pos] = Some(PreeditStep::RawFallback {
-                        prev: pos,
-                        end: next_pos,
-                    });
-                }
-            }
-        }
-
-        if dp_prev[self.len].is_none() {
-            return self.raw.clone();
-        }
-
-        let mut steps = Vec::with_capacity(self.len / 2 + 2);
-        let mut cursor = self.len;
-        while cursor > 0 {
-            let Some(step) = dp_prev[cursor] else {
-                return self.raw.clone();
-            };
-            steps.push(step);
-            cursor = match step {
-                PreeditStep::SkipSep { prev }
-                | PreeditStep::Edge { prev, .. }
-                | PreeditStep::RawFallback { prev, .. } => prev,
-            };
-        }
-        steps.reverse();
-
-        let mut out = String::with_capacity(self.len + steps.len());
-        let mut emitted = false;
-        let push_part = |out: &mut String, emitted: &mut bool, part: &str| {
-            if *emitted {
-                out.push('\'');
-            }
-            out.push_str(part);
-            *emitted = true;
-        };
-        for step in steps {
-            match step {
-                PreeditStep::SkipSep { .. } => {}
-                PreeditStep::RawFallback { prev, end } => {
-                    push_part(&mut out, &mut emitted, &self.raw[prev..end]);
-                }
-                PreeditStep::Edge { prev, edge_idx } => {
-                    let edge = &self.edges_from[prev][edge_idx];
-                    push_part(&mut out, &mut emitted, &self.raw[edge.start..edge.end]);
-                }
-            }
-        }
-        out
     }
 }
 
@@ -322,15 +213,21 @@ fn is_syllable_split_borrowing(raw: &str, start: usize, syl: &str) -> bool {
     false
 }
 
-/// 生成标准精确边、模糊音边、习惯拼写别名边
-fn populate_exact_and_fuzzy_edges(
-    raw: &str,
+struct EdgeProbeParams<'a> {
+    raw: &'a str,
     start: usize,
-    seg: &str,
+    seg: &'a str,
     has_prev_letter: bool,
-    options: &LatticeOptions,
-    out: &mut Vec<SyllableEdge>,
-) {
+    options: &'a LatticeOptions,
+}
+
+/// 生成标准精确边、模糊音边、习惯拼写别名边
+fn populate_exact_and_fuzzy_edges(params: &EdgeProbeParams<'_>, out: &mut Vec<SyllableEdge>) {
+    let raw = params.raw;
+    let start = params.start;
+    let seg = params.seg;
+    let has_prev_letter = params.has_prev_letter;
+    let options = params.options;
     let fsa_matches = PrismFsa::global().match_syllables(seg, 0);
     for (syl, rel_end) in fsa_matches {
         let end = start + rel_end;
@@ -421,9 +318,45 @@ fn populate_exact_and_fuzzy_edges(
     }
 }
 
-/// 生成单字母混简拼边（排除永远不作汉语拼音声母的 i/u/v，避免撕裂韵母结构）
-fn populate_initial_edge(start: usize, byte: u8, out: &mut Vec<SyllableEdge>) {
+/// 生成单字母混简拼边
+///
+/// 通用音节完整性约束：
+/// 1. 排除永远不作汉语拼音声母的 `i/u/v`；
+/// 2. 若当前字符与前序字母共同构成合法音节（如 `pin+g=ping`、`she+n=shen`、`sha+n=shan`）且去掉该字符后仍为合法音节，
+///    说明该字符是前序音节的韵尾而非独立声母，禁止在无隔音符时将其撕裂为 `Initial` 边。
+fn populate_initial_edge(start: usize, raw: &str, out: &mut Vec<SyllableEdge>) {
+    let bytes = raw.as_bytes();
+    let byte = bytes[start];
     if !byte.is_ascii_lowercase() || matches!(byte, b'i' | b'u' | b'v') {
+        return;
+    }
+    let mut alpha_begin = start;
+    while alpha_begin > 0 && bytes[alpha_begin - 1].is_ascii_alphabetic() {
+        alpha_begin -= 1;
+    }
+    let rel_start = start - alpha_begin;
+    if rel_start >= 1 {
+        let min_len = 2usize;
+        let max_len = (rel_start + 1).min(6);
+        for syl_len in min_len..=max_len {
+            let begin = start + 1 - syl_len;
+            if is_valid_syllable(&raw[begin..=start])
+                && is_valid_syllable(&raw[begin..start])
+                && (begin == alpha_begin
+                    || crate::syllables::can_segment_into_syllables_unbounded(
+                        &raw[alpha_begin..begin],
+                    ))
+            {
+                return;
+            }
+        }
+    }
+    // 3. 若当前单字母声母与紧邻的后续小写字母直接构成合法音节（如 me、de、le、ge），
+    //    禁止在无隔音符分隔时将其撕裂为 Initial + 零声母/半成品尾元音（避免 shen'me 拆出 什么恶/什么诶）
+    if start + 1 < bytes.len()
+        && bytes[start + 1].is_ascii_lowercase()
+        && is_valid_syllable(&raw[start..=start + 1])
+    {
         return;
     }
     let ch = [byte];
@@ -434,7 +367,7 @@ fn populate_initial_edge(start: usize, byte: u8, out: &mut Vec<SyllableEdge>) {
         syllables: EdgeSyllables::from_one(s),
         kind: EdgeKind::Initial,
         typo_count: 0,
-        cost: 160,
+        cost: 200,
     });
 }
 

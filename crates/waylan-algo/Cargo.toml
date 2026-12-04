@@ -32,6 +32,11 @@ name = "bench_dat"
 path = "examples/bench_dat.rs"
 required-features = ["tools"]
 
+[[example]]
+name = "optimize_dict_bundle"
+path = "examples/optimize_dict_bundle.rs"
+required-features = ["dict-builder"]
+
 [dependencies]
 waylan-core = { path = "../waylan-core" }
 serde.workspace = true
@@ -41,6 +46,7 @@ memmap2.workspace = true
 chrono.workspace = true
 rustix.workspace = true
 parking_lot.workspace = true
+pinyin.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

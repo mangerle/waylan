@@ -18,7 +18,7 @@ fn test_engine_commit_context_association() {
     engine.reset();
     assert!(engine.last_commit_context().is_none());
 
-    // 2. 用户先输入 beijing 并选择“北京”上屏
+    // 2. 通过一次真实连选“北京”->“时间”建立二元上下文亲和关系
     for ch in "beijing".chars() {
         engine.push_char(ch);
     }
@@ -27,7 +27,26 @@ fn test_engine_commit_context_association() {
     assert_eq!(remaining, 0);
     assert_eq!(engine.last_commit_context(), Some("北京"));
 
-    // 3. 用户紧接着输入 shijian：跨句历史上下文生效，由于“北京时间”强亲和度，“时间”逆袭首选！
+    for ch in "shijian".chars() {
+        engine.push_char(ch);
+    }
+    let time_idx = engine
+        .candidates()
+        .iter()
+        .position(|c| c.text == "时间")
+        .expect("应包含时间");
+    let _ = engine
+        .select_candidate(time_idx, 1_700_000_001)
+        .expect("选中时间");
+    engine.reset();
+
+    // 3. 再次先输入 beijing 上屏，紧接着输入 shijian：跨句上下文生效，“时间”逆袭首选！
+    for ch in "beijing".chars() {
+        engine.push_char(ch);
+    }
+    let _ = engine
+        .select_candidate(0, 1_700_000_002)
+        .expect("再次选中北京");
     for ch in "shijian".chars() {
         engine.push_char(ch);
     }
@@ -272,7 +291,7 @@ fn test_engine_mixed_english_and_erhua_and_reranker() {
     }
     let cands_mix = engine.candidates();
     assert!(!cands_mix.is_empty());
-    assert_eq!(cands_mix[0].text, "我想去google");
+    assert_eq!(cands_mix[0].text, "我想去Google");
     assert_eq!(cands_mix[0].consumed_len, Some("woxiangqugoogle".len()));
 
     // 2. 儿化音专项边：wanr -> 玩儿，zher -> 这儿
@@ -408,4 +427,47 @@ fn test_engine_typo_yixai_outranks_mixed_sentence() {
         "在输入非法音节 xai 时，得分更高的单次纠错候选‘一下’应排在混拼候选前面，实际首位为: {}",
         cands[0].text
     );
+}
+
+#[test]
+fn test_engine_prefix_head_does_not_outrank_typo_full_sentence() {
+    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.table_mut().insert("bang'wo", "帮我", 70_000);
+    engine.table_mut().insert("xiu'fu", "修复", 65_000);
+    engine.table_mut().insert("yi'xia", "一下", 80_000);
+    engine.table_mut().insert("zhe'ge", "这个", 75_000);
+
+    // 模拟用户多次高频选词“帮我”，使其具备高用户词频权重
+    for i in 0..5 {
+        engine.reset();
+        for ch in "bangwo".chars() {
+            engine.push_char(ch);
+        }
+        if let Some(idx) = engine.candidates().iter().position(|c| c.text == "帮我") {
+            engine.select_candidate(idx, 1_700_000_000 + i);
+        }
+    }
+
+    engine.reset();
+    engine.clear_commit_context();
+    for ch in "bangwoxiufuyixaizheg".chars() {
+        engine.push_char(ch);
+    }
+
+    let cands = engine.candidates();
+    assert!(cands.len() >= 2, "长句应同时包含全覆盖整句与句首词段");
+    assert_eq!(
+        cands[0].text,
+        "帮我修复一下这个",
+        "全覆盖整句（含容错与半音节尾）应稳居 #1，不应被高频 2 字句首词段抢占首位，实际候选: {:?}",
+        cands.iter().take(4).map(|c| &c.text).collect::<Vec<_>>()
+    );
+    assert_eq!(cands[1].text, "帮我", "句首词段应退居 #2 供快捷截断选词");
+    // 长句仅展示发生修正的差异音节，而非整句冗长拼音
+    if let Some(comment) = cands[0].comment.as_deref() {
+        assert!(
+            comment.len() <= 12,
+            "长句容错注释应保持精简，实际过长: {comment}"
+        );
+    }
 }

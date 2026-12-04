@@ -39,7 +39,14 @@ fn test_single_char_multi_traditional_expansion() {
 
 #[test]
 fn test_opencc_binary_save_and_load_roundtrip() {
-    let dict = OpenCcDict::with_builtin_fallback();
+    let mut dict = OpenCcDict::new();
+    dict.insert_char_mapping('发', vec!['發', '髮']);
+    dict.insert_char_mapping('和', vec!['和']);
+    dict.insert_char_mapping('的', vec!['的']);
+    dict.insert_phrase_mapping("头发".to_string(), "頭髮".to_string());
+    dict.insert_phrase_mapping("牛肉面".to_string(), "牛肉麪".to_string());
+    dict.insert_phrase_mapping("皇后".to_string(), "皇后".to_string());
+    dict.insert_phrase_mapping("手表".to_string(), "手錶".to_string());
     let temp_path = std::env::temp_dir().join("waylan_test_opencc.dict.bin");
     dict.save_to_file(&temp_path)
         .expect("保存简繁二进制词库应成功");

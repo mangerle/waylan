@@ -3,9 +3,31 @@ use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
+static DEFAULT_AUX_DICT: OnceLock<Option<AuxiliaryDict>> = OnceLock::new();
 static DEFAULT_ENGLISH_MANAGER: OnceLock<Arc<EnglishSuggestionManager>> = OnceLock::new();
 static ACTIVE_ENGLISH_MANAGER: OnceLock<RwLock<Arc<EnglishSuggestionManager>>> = OnceLock::new();
 static DEFAULT_SYMBOL_MANAGER: OnceLock<Arc<SymbolSuggestionManager>> = OnceLock::new();
+static ACTIVE_SYMBOL_MANAGER: OnceLock<RwLock<Arc<SymbolSuggestionManager>>> = OnceLock::new();
+
+fn default_aux_dict() -> Option<&'static AuxiliaryDict> {
+    DEFAULT_AUX_DICT
+        .get_or_init(|| {
+            for candidate in [
+                "data/aux.dict.bin",
+                "../data/aux.dict.bin",
+                "../../data/aux.dict.bin",
+            ] {
+                let p = std::path::Path::new(candidate);
+                if p.exists()
+                    && let Ok(dict) = AuxiliaryDict::load_from_file(p)
+                {
+                    return Some(dict);
+                }
+            }
+            None
+        })
+        .as_ref()
+}
 
 /// 常用高频英文单词联想管理器
 #[derive(Debug, Clone)]
@@ -23,10 +45,15 @@ impl Default for EnglishSuggestionManager {
 }
 
 impl EnglishSuggestionManager {
-    /// 获取全局单例缓存的默认英文单词联想管理器
+    /// 获取全局单例缓存的默认英文单词联想管理器（按需从工作区或资源路径探测 `aux.dict.bin`）
     pub fn default_global() -> Arc<Self> {
         DEFAULT_ENGLISH_MANAGER
-            .get_or_init(|| Arc::new(Self::new()))
+            .get_or_init(|| {
+                if let Some(dict) = default_aux_dict() {
+                    return Arc::new(Self::from_words(dict.english_words.clone()));
+                }
+                Arc::new(Self::new())
+            })
             .clone()
     }
 
@@ -44,6 +71,14 @@ impl EnglishSuggestionManager {
         if let Ok(mut guard) = lock.write() {
             *guard = manager;
         }
+    }
+
+    /// $O(1)$ 零分配精确查询小写英文词条，返回 `(原始大小写词面, 基础词频)`
+    #[inline]
+    pub fn lookup_exact_lowercase(&self, lower_word: &str) -> Option<(&str, u32)> {
+        self.exact_index
+            .get(lower_word)
+            .map(|(orig, score)| (orig.as_str(), *score))
     }
 
     /// 零堆分配检索文本前缀中精确命中的英文单词（仅扫描连续 ASCII 字母段）
@@ -75,9 +110,9 @@ impl EnglishSuggestionManager {
         matches
     }
 
-    /// 创建带默认保底词汇的管理器
+    /// 创建空英文单词管理器
     pub fn new() -> Self {
-        Self::from_words(AuxiliaryDict::default_english_words())
+        Self::from_words(Vec::new())
     }
 
     /// 从单词列表加载
@@ -172,16 +207,53 @@ impl Default for SymbolSuggestionManager {
 }
 
 impl SymbolSuggestionManager {
-    /// 获取全局单例缓存的默认符号表情联想管理器
+    /// 获取全局单例缓存的默认符号表情联想管理器（按需从工作区或资源路径探测 `aux.dict.bin`）
     pub fn default_global() -> Arc<Self> {
         DEFAULT_SYMBOL_MANAGER
-            .get_or_init(|| Arc::new(Self::new()))
+            .get_or_init(|| {
+                if let Some(dict) = default_aux_dict() {
+                    return Arc::new(Self::from_symbols(dict.symbols.clone()));
+                }
+                Arc::new(Self::new())
+            })
             .clone()
     }
 
-    /// 创建带默认保底符号表的管理器
+    /// 获取当前激活的共享符号表情管理器（未加载外部词库时回退到默认实例）
+    pub fn active_or_default() -> Arc<Self> {
+        let lock = ACTIVE_SYMBOL_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
+        lock.read()
+            .map(|guard| guard.clone())
+            .unwrap_or_else(|_| Self::default_global())
+    }
+
+    /// 更新当前激活的共享符号表情管理器
+    pub fn set_active_global(manager: Arc<Self>) {
+        let lock = ACTIVE_SYMBOL_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
+        if let Ok(mut guard) = lock.write() {
+            *guard = manager;
+        }
+    }
+
+    /// 按拼音检索最匹配的 Emoji 符号（过滤纯 ASCII 颜文字）
+    pub fn lookup_emoji(&self, pinyin: &str) -> Option<&str> {
+        let key: String = pinyin
+            .bytes()
+            .filter(|&b| b != b'\'' && b.is_ascii_alphabetic())
+            .map(|b| (b as char).to_ascii_lowercase())
+            .collect();
+        if key.is_empty() {
+            return None;
+        }
+        self.index
+            .get(&key)?
+            .iter()
+            .find_map(|(sym, _)| (!sym.is_ascii()).then_some(sym.as_str()))
+    }
+
+    /// 创建空符号管理器
     pub fn new() -> Self {
-        Self::from_symbols(AuxiliaryDict::default_symbols())
+        Self::from_symbols(Vec::new())
     }
 
     /// 从符号列表加载构建哈希倒排索引
@@ -236,6 +308,8 @@ pub fn load_auxiliary_managers_from_paths(
         {
             let en = Arc::new(EnglishSuggestionManager::from_words(dict.english_words));
             let sym = Arc::new(SymbolSuggestionManager::from_symbols(dict.symbols));
+            EnglishSuggestionManager::set_active_global(Arc::clone(&en));
+            SymbolSuggestionManager::set_active_global(Arc::clone(&sym));
             return (en, sym);
         }
     }
@@ -244,14 +318,6 @@ pub fn load_auxiliary_managers_from_paths(
         EnglishSuggestionManager::default_global(),
         SymbolSuggestionManager::default_global(),
     )
-}
-
-/// 按照多级搜索策略加载并构建辅助与混输词库管理器
-///
-/// 若磁盘存在用户定制或预编译辅助词库，则从文件反序列化构建；若不存在则零拷贝复用内置全局默认实例。
-pub fn load_auxiliary_managers() -> (Arc<EnglishSuggestionManager>, Arc<SymbolSuggestionManager>) {
-    let search_paths = waylan_core::AppConfig::aux_dict_search_paths();
-    load_auxiliary_managers_from_paths(&search_paths)
 }
 
 #[cfg(test)]

@@ -1,7 +1,41 @@
 //! 束搜索解码器数据契约与状态节点定义
 
+use std::collections::{HashMap, HashSet};
+
 use super::matcher::{MatcherOptions, PhraseMatch};
 use super::weights::ScoringWeights;
+
+/// 束搜索逐位置剪枝零分配复用缓冲区（跨位置清零复用容量，避免每次位置剪枝产生堆分配）
+#[derive(Debug, Default)]
+pub(super) struct BeamPruneScratch {
+    pub(super) seen_keys: HashSet<(u64, usize, u8)>,
+    pub(super) head2_counts: HashMap<u64, usize>,
+    pub(super) prev2_counts: HashMap<u64, usize>,
+    pub(super) overflow: Vec<usize>,
+    pub(super) kept: Vec<u8>,
+}
+
+impl BeamPruneScratch {
+    pub(super) fn with_default_capacity() -> Self {
+        Self {
+            seen_keys: HashSet::with_capacity(64),
+            head2_counts: HashMap::with_capacity(32),
+            prev2_counts: HashMap::with_capacity(32),
+            overflow: Vec::with_capacity(32),
+            kept: Vec::with_capacity(64),
+        }
+    }
+
+    #[inline]
+    pub(super) fn prepare(&mut self, slot_len: usize) {
+        self.seen_keys.clear();
+        self.head2_counts.clear();
+        self.prev2_counts.clear();
+        self.overflow.clear();
+        self.kept.clear();
+        self.kept.resize(slot_len, 0);
+    }
+}
 
 /// 句首词段候选（用于长句第 2 候选位上屏前半截并保留剩余拼音继续编辑）
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +107,10 @@ pub struct BeamDecodeOptions<'a> {
     pub eval_ts: u64,
     /// 上一轮上屏历史词（为句首第一个词提供 Bigram 与用户词对上下文）
     pub last_commit_context: Option<&'a str>,
+    /// 当前宿主应用标识（用于应用级词频亲和度加权）
+    pub active_app: Option<&'a str>,
+    /// 动态场景路由技术开发者权重（`0.25..=1.0`，用于中英混输微调）
+    pub tech_scale: f32,
 }
 
 impl Default for BeamDecodeOptions<'_> {
@@ -85,6 +123,8 @@ impl Default for BeamDecodeOptions<'_> {
             weights: ScoringWeights::default(),
             eval_ts: 0,
             last_commit_context: None,
+            active_app: None,
+            tech_scale: 0.40,
         }
     }
 }
@@ -109,4 +149,8 @@ pub(super) struct BeamState {
     pub(super) last_word_ref: Option<(usize, usize)>,
     pub(super) last_word_id: Option<u32>,
     pub(super) first_word_end: Option<usize>,
+    pub(super) last_was_english: bool,
+    pub(super) head2_hash: u64,
+    pub(super) prev2_hash: u64,
+    pub(super) prev1_hash: u64,
 }

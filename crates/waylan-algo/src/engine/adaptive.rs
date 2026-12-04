@@ -67,6 +67,71 @@ impl UserAdaptiveState {
         }
     }
 
+    /// 记录宿主应用词频亲和度：立即更新纯内存模型并异步投递 WAL 落盘
+    pub fn record_app_affinity(&mut self, app_id: &str, text: &str, current_timestamp: u64) {
+        if app_id.trim().is_empty() || text.is_empty() {
+            return;
+        }
+        self.last_timestamp = self.last_timestamp.max(current_timestamp);
+        self.model
+            .record_app_affinity(app_id, text, self.last_timestamp);
+        if let Some(ref path) = self.dict_path {
+            self.wal
+                .send_append_app_affinity(path, app_id, text, self.last_timestamp);
+        }
+    }
+
+    /// 记录退格改字负反馈：立即更新纯内存模型并异步投递 WAL 落盘
+    pub fn record_negative_feedback(
+        &mut self,
+        reading: &str,
+        rejected: &str,
+        current_timestamp: u64,
+    ) {
+        if reading.is_empty() || rejected.is_empty() {
+            return;
+        }
+        self.last_timestamp = self.last_timestamp.max(current_timestamp);
+        self.model
+            .record_negative_feedback(reading, rejected, self.last_timestamp);
+        if let Some(ref path) = self.dict_path {
+            self.wal
+                .send_append_negative_feedback(path, reading, rejected, self.last_timestamp);
+        }
+    }
+
+    /// 记录对称退格改字反馈（惩罚误选项并奖励改选项，单字同音替换豁免惩罚）并异步写入 WAL
+    pub fn record_symmetric_feedback(
+        &mut self,
+        reading: &str,
+        rejected: &str,
+        preferred: &str,
+        current_timestamp: u64,
+    ) {
+        if reading.is_empty()
+            || rejected.is_empty()
+            || preferred.is_empty()
+            || rejected == preferred
+        {
+            return;
+        }
+        self.last_timestamp = self.last_timestamp.max(current_timestamp);
+        self.model
+            .record_symmetric_feedback(reading, rejected, preferred, self.last_timestamp);
+        if let Some(ref path) = self.dict_path {
+            if !(rejected.chars().count() == 1 && preferred.chars().count() == 1) {
+                self.wal.send_append_negative_feedback(
+                    path,
+                    reading,
+                    rejected,
+                    self.last_timestamp,
+                );
+            }
+            self.wal
+                .send_append(path, preferred, reading, self.last_timestamp);
+        }
+    }
+
     /// 忘记指定用户词及其关联词对搭配，并异步写入 WAL 遗忘帧
     pub fn forget_word(
         &mut self,

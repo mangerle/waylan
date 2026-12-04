@@ -32,23 +32,23 @@ fn test_custom_phrase_all_entries_remove_save() {
 
 #[test]
 fn test_english_suggestions() {
-    let eng = EnglishSuggestionManager::new();
+    let eng = EnglishSuggestionManager::default_global();
     let exact = eng.lookup("rust");
     assert_eq!(exact.len(), 1);
-    assert_eq!(exact[0].text, "rust");
+    assert!(exact[0].text.eq_ignore_ascii_case("rust"));
 
     let prefix = eng.lookup("way");
     assert!(!prefix.is_empty());
     assert!(
         prefix
             .iter()
-            .any(|c| c.text == "wayland" || c.text == "waylan")
+            .all(|c| c.text.to_ascii_lowercase().starts_with("way"))
     );
 }
 
 #[test]
 fn test_symbol_suggestions() {
-    let sym = SymbolSuggestionManager::new();
+    let sym = SymbolSuggestionManager::default_global();
     let res = sym.lookup("dianzan");
     assert_eq!(res.len(), 1);
     assert_eq!(res[0].text, "\u{1F44D}");
@@ -56,7 +56,13 @@ fn test_symbol_suggestions() {
 
 #[test]
 fn test_auxiliary_dict_save_and_load() {
-    let dict = AuxiliaryDict::with_default_data();
+    let mut dict = AuxiliaryDict::default();
+    dict.english_words.push(("rust".to_string(), 1000));
+    dict.symbols.push((
+        "dianzan".to_string(),
+        "\u{1F44D}".to_string(),
+        "点赞".to_string(),
+    ));
     assert!(!dict.english_words.is_empty());
     assert!(!dict.symbols.is_empty());
 

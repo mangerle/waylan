@@ -166,9 +166,11 @@ fn test_realtime_emoji_suggest_at_third_slot() {
     let cands = engine.all_candidates();
     assert_eq!(cands[0].text, "开心");
     assert!(cands.len() >= 3, "开心 候选后应在第三位插入 Emoji");
-    assert_eq!(
-        cands[2].text, "\u{1F60A}",
-        "kaixin 应在第三候选位推荐笑脸 Emoji"
+    assert!(
+        !cands[2].text.is_ascii()
+            && (cands[2].text == "\u{1F60A}" || cands[2].text == "\u{263A}\u{FE0F}"),
+        "kaixin 应在第三候选位推荐来自 aux.dict.bin 的开心 Emoji，实际: {:?}",
+        cands[2].text
     );
 
     // 关闭开关后不应插入 Emoji

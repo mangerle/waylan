@@ -13,8 +13,9 @@ use super::beam_english::{
     AlphaRunPinyinCache, append_english_lexicon_edges, append_fallback_edges,
 };
 use super::beam_expand::{ExpandContext, expand_position_states, init_beam_from_cache};
-use super::beam_finalize::finalize_decode_result;
-use super::beam_scoring::{filter_and_rank_matches, prune_beam_slot};
+use super::beam_finalize::{FinalizeContext, StartEdgeMatches, finalize_decode_result};
+use super::beam_scoring::{prune_beam_slot_with_scratch, rank_and_truncate_matches};
+use super::beam_types::BeamPruneScratch;
 use super::lattice::SyllableLattice;
 use super::matcher::{DatPhraseMatcher, PhraseMatch, RankedMatchParams};
 use crate::custom_phrase::EnglishSuggestionManager;
@@ -64,6 +65,13 @@ pub(super) fn collect_start_matches(
     }
 }
 
+struct BeamDecodeInput<'a> {
+    lattice: &'a SyllableLattice,
+    table: &'a LexiconTable,
+    adaptive: Option<&'a UserAdaptiveModel>,
+    options: &'a BeamDecodeOptions<'a>,
+}
+
 /// 按字节位置同步的统一束搜索解码器
 pub struct PositionalBeamDecoder;
 
@@ -75,7 +83,16 @@ impl PositionalBeamDecoder {
         adaptive: Option<&UserAdaptiveModel>,
         options: &BeamDecodeOptions<'_>,
     ) -> DecodeResult {
-        Self::decode_core(lattice, table, adaptive, options, None, 0)
+        Self::decode_core(
+            BeamDecodeInput {
+                lattice,
+                table,
+                adaptive,
+                options,
+            },
+            None,
+            0,
+        )
     }
 
     /// 在统一音节格上执行支持前缀增量缓存的端到端束搜索解码
@@ -87,17 +104,27 @@ impl PositionalBeamDecoder {
         cache: &mut IncrementalBeamCache,
         config_sig: u64,
     ) -> DecodeResult {
-        Self::decode_core(lattice, table, adaptive, options, Some(cache), config_sig)
+        Self::decode_core(
+            BeamDecodeInput {
+                lattice,
+                table,
+                adaptive,
+                options,
+            },
+            Some(cache),
+            config_sig,
+        )
     }
 
     fn decode_core(
-        lattice: &SyllableLattice,
-        table: &LexiconTable,
-        adaptive: Option<&UserAdaptiveModel>,
-        options: &BeamDecodeOptions<'_>,
+        input: BeamDecodeInput<'_>,
         mut cache: Option<&mut IncrementalBeamCache>,
         config_sig: u64,
     ) -> DecodeResult {
+        let lattice = input.lattice;
+        let table = input.table;
+        let adaptive = input.adaptive;
+        let options = input.options;
         let len = lattice.len;
         if len == 0 {
             return DecodeResult::default();
@@ -156,13 +183,17 @@ impl PositionalBeamDecoder {
             decode_connected_fallback(&init_ctx, seed_word_id, whole_words, prefix_word_matches)
         } else {
             finalize_decode_result(
-                lattice,
-                &ws.beam[len],
-                &ws.node_arena,
-                &ws.spans_by_pos,
-                whole_words,
-                prefix_word_matches,
-                options,
+                &FinalizeContext {
+                    lattice,
+                    end_slot: &ws.beam[len],
+                    node_arena: &ws.node_arena,
+                    spans_by_pos: &ws.spans_by_pos,
+                    options,
+                },
+                StartEdgeMatches {
+                    whole_words,
+                    prefix_word_matches,
+                },
             )
         };
 
@@ -239,6 +270,10 @@ fn init_beam_reusing_cache(
         last_word_ref: None,
         last_word_id: seed_word_id,
         first_word_end: None,
+        last_was_english: false,
+        head2_hash: 0,
+        prev2_hash: 0,
+        prev1_hash: 0,
     });
 
     BeamWorkspace {
@@ -275,6 +310,10 @@ fn init_beam_cold(len: usize, start_pos: usize, seed_word_id: Option<u32>) -> Be
         last_word_ref: None,
         last_word_id: seed_word_id,
         first_word_end: None,
+        last_was_english: false,
+        head2_hash: 0,
+        prev2_hash: 0,
+        prev1_hash: 0,
     });
 
     BeamWorkspace {
@@ -300,13 +339,17 @@ fn decode_connected_fallback(
     let mut unused_prefix = Vec::new();
     advance_beam(ctx, &mut fb_ws, &mut unused_whole, &mut unused_prefix, true);
     finalize_decode_result(
-        ctx.lattice,
-        &fb_ws.beam[len],
-        &fb_ws.node_arena,
-        &fb_ws.spans_by_pos,
-        whole_words,
-        prefix_word_matches,
-        ctx.options,
+        &FinalizeContext {
+            lattice: ctx.lattice,
+            end_slot: &fb_ws.beam[len],
+            node_arena: &fb_ws.node_arena,
+            spans_by_pos: &fb_ws.spans_by_pos,
+            options: ctx.options,
+        },
+        StartEdgeMatches {
+            whole_words,
+            prefix_word_matches,
+        },
     )
 }
 
@@ -326,6 +369,7 @@ fn advance_beam(
     };
     let english_suggester = EnglishSuggestionManager::active_or_default();
     let run_cache = AlphaRunPinyinCache::new(&ctx.lattice.raw);
+    let mut prune_scratch = BeamPruneScratch::with_default_capacity();
     for pos in ws.loop_start..len {
         ws.arena_len_before_pos[pos] = ws.node_arena.len();
         let next_non_sep = ctx.lattice.skip_separators(pos);
@@ -333,11 +377,12 @@ fn advance_beam(
             if !ws.beam[pos].is_empty() {
                 let carried = std::mem::take(&mut ws.beam[pos]);
                 ws.beam[next_non_sep].extend(carried);
-                prune_beam_slot(
+                prune_beam_slot_with_scratch(
                     &mut ws.beam[next_non_sep],
                     beam_width,
                     &ws.spans_by_pos,
                     ctx.seed_word,
+                    &mut prune_scratch,
                 );
             }
             continue;
@@ -346,11 +391,12 @@ fn advance_beam(
             continue;
         }
 
-        prune_beam_slot(
+        prune_beam_slot_with_scratch(
             &mut ws.beam[pos],
             beam_width,
             &ws.spans_by_pos,
             ctx.seed_word,
+            &mut prune_scratch,
         );
         let (mut matches, reach) =
             DatPhraseMatcher::match_ranked_from_with_reach(RankedMatchParams {
@@ -378,7 +424,7 @@ fn advance_beam(
 
         if pos == ctx.start_pos && !fallback_mode {
             collect_start_matches(&matches, len, whole_words, prefix_word_matches, true);
-            filter_and_rank_matches(&mut matches, len, &ctx.options.weights);
+            rank_and_truncate_matches(&mut matches, &ctx.options.weights);
         }
 
         ws.spans_by_pos[pos] = matches;
@@ -387,6 +433,7 @@ fn advance_beam(
         let mut expand_ctx = ExpandContext {
             pos,
             beam_offset: pos + 1,
+            raw_input: &ctx.lattice.raw,
             seed_word: ctx.seed_word,
             spans_by_pos: &ws.spans_by_pos,
             table: ctx.table,

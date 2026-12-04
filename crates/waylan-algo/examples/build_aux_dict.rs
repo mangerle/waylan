@@ -6,6 +6,7 @@ fn main() {
     let start = Instant::now();
 
     let en_paths = [
+        "data/dicts/4_english/waylan.tech.dict.yaml",
         "data/dicts/4_english/rime_ice.en.dict.yaml",
         "data/dicts/4_english/rime_ice.en_ext.dict.yaml",
     ];

@@ -63,13 +63,3 @@ pub fn is_habitual_alias_target(target: &str) -> bool {
 pub fn is_habitual_alias_key(key: &str) -> bool {
     key.split('\'').any(is_habitual_alias_target)
 }
-
-/// 校准习惯音别名候选的得分
-#[inline]
-pub fn calibrate_habitual_alias_score(score: u32, is_single_char: bool) -> u32 {
-    if is_single_char {
-        ((score as f64) * 0.035) as u32
-    } else {
-        ((score as f64) * 0.8) as u32
-    }
-}

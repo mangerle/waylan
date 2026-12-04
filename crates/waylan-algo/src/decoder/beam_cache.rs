@@ -40,6 +40,8 @@ pub struct IncrementalBeamCache {
     pub(super) spans_by_pos: Vec<Vec<PhraseMatch>>,
     /// 上一次各位置 DAT 前缀探索触及的最远字节位置
     pub(super) pos_max_reach: Vec<usize>,
+    /// 上一次完整输入是否可被无界全拼切分（用于识别从“残余声母”补全为合法全拼的边界跃迁）
+    pub(super) last_is_full_pinyin: bool,
     /// 上一次构建的音节格（用于前缀追加时的增量复用）
     pub(super) last_lattice: Option<SyllableLattice>,
 }
@@ -83,6 +85,7 @@ impl IncrementalBeamCache {
         self.arena_len_before_pos.clear();
         self.spans_by_pos.clear();
         self.pos_max_reach.clear();
+        self.last_is_full_pinyin = false;
         self.last_lattice = None;
     }
 
@@ -120,6 +123,20 @@ impl IncrementalBeamCache {
             return None;
         }
 
+        // 若上一轮末尾字母段未构成全拼、而本轮刚刚补全为合法全拼，
+        // 仅当冻结前缀内曾经注入过英文候选边时才回退全量重算，避免纯中文长句每音节反复作废缓存。
+        let trailing_alpha = trailing_alpha_run(&lattice.raw);
+        if !self.last_is_full_pinyin
+            && !trailing_alpha.is_empty()
+            && crate::syllables::can_segment_into_syllables_unbounded(trailing_alpha)
+            && self.spans_by_pos[..freeze]
+                .iter()
+                .flatten()
+                .any(|m| m.is_english)
+        {
+            return None;
+        }
+
         Some(freeze)
     }
 
@@ -140,7 +157,21 @@ impl IncrementalBeamCache {
         self.arena_len_before_pos = snapshot.arena_len_before_pos;
         self.spans_by_pos = snapshot.spans_by_pos;
         self.pos_max_reach = snapshot.pos_max_reach;
+        let trailing_alpha = trailing_alpha_run(raw);
+        self.last_is_full_pinyin = !trailing_alpha.is_empty()
+            && crate::syllables::can_segment_into_syllables_unbounded(trailing_alpha);
     }
+}
+
+/// 提取输入串末尾的连续 ASCII 字母段（若末尾非字母则返回空串）
+#[inline]
+fn trailing_alpha_run(raw: &str) -> &str {
+    let bytes = raw.as_bytes();
+    let mut start = bytes.len();
+    while start > 0 && bytes[start - 1].is_ascii_alphabetic() {
+        start -= 1;
+    }
+    &raw[start..]
 }
 
 /// 打包写入增量缓存的单次解码快照
@@ -179,6 +210,7 @@ pub fn compute_decode_config_sig(
     options.weights.partial_extension_penalty.hash(&mut hasher);
     options.weights.typo_cost_penalty.hash(&mut hasher);
     options.weights.user_boost_scale_permille.hash(&mut hasher);
+    options.active_app.hash(&mut hasher);
     hasher.finish()
 }
 
@@ -273,6 +305,85 @@ mod tests {
                 "退格前缀 '{}' 时首选词不一致",
                 prefix
             );
+        }
+    }
+
+    #[test]
+    fn test_incremental_beam_cache_mixed_english_cross_boundary() {
+        let table = LexiconTable::with_sample_data();
+        let lattice_opts = LatticeOptions {
+            enable_mixed_jianpin: true,
+            enable_typo_edges: true,
+            ..Default::default()
+        };
+        let beam_opts = BeamDecodeOptions::default();
+        let config_sig = compute_decode_config_sig(0, true, true, &beam_opts);
+        let mut cache = IncrementalBeamCache::new();
+
+        for full_input in ["woxiangqugoogle", "bangworeviewzhege"] {
+            cache.invalidate();
+            for end in 1..=full_input.len() {
+                let prefix = &full_input[..end];
+                let lattice = SyllableLattice::build(prefix, &lattice_opts);
+                let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
+                let actual = PositionalBeamDecoder::decode_with_cache(
+                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                );
+                assert_eq!(
+                    actual.sentences.first().map(|s| (&s.text, s.score)),
+                    expected.sentences.first().map(|s| (&s.text, s.score)),
+                    "混输追加前缀 '{}' 时不一致",
+                    prefix
+                );
+            }
+            for end in (1..full_input.len()).rev() {
+                let prefix = &full_input[..end];
+                let lattice = SyllableLattice::build(prefix, &lattice_opts);
+                let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
+                let actual = PositionalBeamDecoder::decode_with_cache(
+                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                );
+                assert_eq!(
+                    actual.sentences.first().map(|s| (&s.text, s.score)),
+                    expected.sentences.first().map(|s| (&s.text, s.score)),
+                    "混输退格前缀 '{}' 时不一致",
+                    prefix
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_incremental_cache_isolated_initial_does_not_leak_english() {
+        let table = LexiconTable::with_sample_data();
+        let lattice_opts = LatticeOptions {
+            enable_mixed_jianpin: true,
+            enable_typo_edges: true,
+            ..Default::default()
+        };
+        let beam_opts = BeamDecodeOptions::default();
+        let config_sig = compute_decode_config_sig(0, true, true, &beam_opts);
+        let mut cache = IncrementalBeamCache::new();
+
+        for full_input in ["meitianjianchipaobu", "2026 meitianjianchipaobu"] {
+            cache.invalidate();
+            for end in 1..=full_input.len() {
+                let prefix = &full_input[..end];
+                if !prefix.is_char_boundary(end) {
+                    continue;
+                }
+                let lattice = SyllableLattice::build(prefix, &lattice_opts);
+                let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
+                let actual = PositionalBeamDecoder::decode_with_cache(
+                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                );
+                assert_eq!(
+                    actual.sentences.first().map(|s| &s.text),
+                    expected.sentences.first().map(|s| &s.text),
+                    "逐字输入 '{}' 时增量缓存与全量解码不一致",
+                    prefix
+                );
+            }
         }
     }
 }

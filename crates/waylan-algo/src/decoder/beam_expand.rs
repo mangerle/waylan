@@ -7,17 +7,25 @@
 
 use super::beam::{BeamWorkspace, InitContext, collect_start_matches};
 use super::beam_cache::{IncrementalBeamCache, MAX_PHRASE_SPAN_BYTES, merge_crossing_matches};
-use super::beam_scoring::{compute_edge_penalty, filter_and_rank_matches, unigram_log_score};
+use super::beam_english::{AlphaRunPinyinCache, append_english_lexicon_edges};
+use super::beam_scoring::{
+    compute_edge_penalty, fnv1a_word_hash, mix_hash, rank_and_truncate_matches, unigram_log_score,
+};
 use super::beam_types::{ArenaNode, BeamDecodeOptions, BeamState};
 use super::language_model::BigramLanguageModel;
 use super::matcher::{DatPhraseMatcher, PhraseMatch, RankedMatchParams};
+use crate::custom_phrase::EnglishSuggestionManager;
 use crate::table::LexiconTable;
 use crate::user_adaptive::UserAdaptiveModel;
+
+/// 无分隔符连续英文拆分惩罚（防止 `cloudflare`、`github`、`swiftui` 等被拆成多个短英文词）
+const CONSECUTIVE_ENGLISH_SPLIT_PENALTY: i64 = 18_000;
 
 /// 单位置束搜索状态扩展上下文
 pub(super) struct ExpandContext<'a> {
     pub(super) pos: usize,
     pub(super) beam_offset: usize,
+    pub(super) raw_input: &'a str,
     pub(super) seed_word: &'a str,
     pub(super) spans_by_pos: &'a [Vec<PhraseMatch>],
     pub(super) table: &'a LexiconTable,
@@ -28,13 +36,10 @@ pub(super) struct ExpandContext<'a> {
     pub(super) beam: &'a mut [Vec<BeamState>],
 }
 
-/// 从增量缓存冻结边界恢复束搜索工作区，并补充跨边界匹配边
-pub(super) fn init_beam_from_cache(
+fn restore_cached_workspace(
     ctx: &InitContext<'_>,
     c: &mut IncrementalBeamCache,
     freeze_pos: usize,
-    whole_words: &mut Vec<PhraseMatch>,
-    prefix_word_matches: &mut Vec<PhraseMatch>,
 ) -> BeamWorkspace {
     let len = ctx.lattice.len;
     let mut beam = vec![Vec::new(); len + 1];
@@ -63,62 +68,6 @@ pub(super) fn init_beam_from_cache(
     let mut pos_max_reach = vec![0usize; len];
     pos_max_reach[..freeze_pos].copy_from_slice(&c.pos_max_reach[..freeze_pos]);
 
-    let bridge_start = freeze_pos.saturating_sub(MAX_PHRASE_SPAN_BYTES);
-    for pos in bridge_start..freeze_pos {
-        if beam[pos].is_empty() || pos_max_reach[pos] < freeze_pos {
-            if pos == ctx.start_pos {
-                collect_start_matches(
-                    &spans_by_pos[ctx.start_pos],
-                    len,
-                    whole_words,
-                    prefix_word_matches,
-                    false,
-                );
-            }
-            continue;
-        }
-        let (mut fresh, reach) =
-            DatPhraseMatcher::match_ranked_from_with_reach(RankedMatchParams {
-                lattice: ctx.lattice,
-                start_pos: pos,
-                table: ctx.table,
-                options: &ctx.options.matcher_options,
-                weights: &ctx.options.weights,
-                keep_start_extras: pos == ctx.start_pos,
-            });
-        pos_max_reach[pos] = reach;
-        if pos == ctx.start_pos {
-            collect_start_matches(&fresh, len, whole_words, prefix_word_matches, true);
-            filter_and_rank_matches(&mut fresh, len, &ctx.options.weights);
-        }
-        merge_crossing_matches(&mut spans_by_pos[pos], fresh, freeze_pos);
-
-        let (left, right) = beam.split_at_mut(pos + 1);
-        let mut expand_ctx = ExpandContext {
-            pos,
-            beam_offset: pos + 1,
-            seed_word: ctx.seed_word,
-            spans_by_pos: &spans_by_pos,
-            table: ctx.table,
-            adaptive: ctx.adaptive,
-            options: ctx.options,
-            fallback_mode: false,
-            node_arena: &mut node_arena,
-            beam: right,
-        };
-        expand_position_states(&left[pos], &mut expand_ctx, Some(freeze_pos));
-    }
-
-    if ctx.start_pos < bridge_start {
-        collect_start_matches(
-            &spans_by_pos[ctx.start_pos],
-            len,
-            whole_words,
-            prefix_word_matches,
-            false,
-        );
-    }
-
     BeamWorkspace {
         beam,
         node_arena,
@@ -129,6 +78,287 @@ pub(super) fn init_beam_from_cache(
     }
 }
 
+struct BridgeReplayEnv<'a> {
+    ctx: &'a InitContext<'a>,
+    freeze_pos: usize,
+    english_suggester: &'a EnglishSuggestionManager,
+    run_cache: &'a AlphaRunPinyinCache,
+}
+
+fn replay_bridge_position(
+    env: &BridgeReplayEnv<'_>,
+    pos: usize,
+    ws: &mut BeamWorkspace,
+    start_matches: (&mut Vec<PhraseMatch>, &mut Vec<PhraseMatch>),
+) {
+    let len = env.ctx.lattice.len;
+    let (whole_words, prefix_word_matches) = start_matches;
+    if ws.beam[pos].is_empty() {
+        if pos == env.ctx.start_pos {
+            collect_start_matches(
+                &ws.spans_by_pos[env.ctx.start_pos],
+                len,
+                whole_words,
+                prefix_word_matches,
+                true,
+            );
+        }
+        return;
+    }
+
+    let need_probe = ws.pos_max_reach[pos] >= env.freeze_pos
+        || env.run_cache.has_crossing_alpha_run(pos, env.freeze_pos);
+    if need_probe {
+        let (mut fresh, reach) =
+            DatPhraseMatcher::match_ranked_from_with_reach(RankedMatchParams {
+                lattice: env.ctx.lattice,
+                start_pos: pos,
+                table: env.ctx.table,
+                options: &env.ctx.options.matcher_options,
+                weights: &env.ctx.options.weights,
+                keep_start_extras: pos == env.ctx.start_pos,
+            });
+        ws.pos_max_reach[pos] = reach;
+        append_english_lexicon_edges(
+            env.ctx.lattice,
+            pos,
+            env.english_suggester,
+            env.run_cache,
+            &mut fresh,
+        );
+        if pos == env.ctx.start_pos {
+            collect_start_matches(&fresh, len, whole_words, prefix_word_matches, true);
+            rank_and_truncate_matches(&mut fresh, &env.ctx.options.weights);
+        }
+        merge_crossing_matches(&mut ws.spans_by_pos[pos], fresh, env.freeze_pos);
+    } else if pos == env.ctx.start_pos {
+        collect_start_matches(
+            &ws.spans_by_pos[env.ctx.start_pos],
+            len,
+            whole_words,
+            prefix_word_matches,
+            true,
+        );
+    }
+
+    // Proposition 1 回放：只要 `spans_by_pos[pos]` 存在跨越 `freeze_pos` 且未超出新串长的出边，
+    // 即使本次未重新探测 DAT，也必须将它们重新注入 `beam[freeze_pos + 1..=len]`。
+    let has_crossing = ws.spans_by_pos[pos]
+        .iter()
+        .any(|m| m.end > env.freeze_pos && m.end <= len);
+    if !has_crossing {
+        return;
+    }
+
+    let (left, right) = ws.beam.split_at_mut(pos + 1);
+    let mut expand_ctx = ExpandContext {
+        pos,
+        beam_offset: pos + 1,
+        raw_input: &env.ctx.lattice.raw,
+        seed_word: env.ctx.seed_word,
+        spans_by_pos: &ws.spans_by_pos,
+        table: env.ctx.table,
+        adaptive: env.ctx.adaptive,
+        options: env.ctx.options,
+        fallback_mode: false,
+        node_arena: &mut ws.node_arena,
+        beam: right,
+    };
+    expand_position_states(&left[pos], &mut expand_ctx, Some(env.freeze_pos));
+}
+
+/// 从增量缓存冻结边界恢复束搜索工作区，并补充跨边界匹配边
+pub(super) fn init_beam_from_cache(
+    ctx: &InitContext<'_>,
+    c: &mut IncrementalBeamCache,
+    freeze_pos: usize,
+    whole_words: &mut Vec<PhraseMatch>,
+    prefix_word_matches: &mut Vec<PhraseMatch>,
+) -> BeamWorkspace {
+    let mut ws = restore_cached_workspace(ctx, c, freeze_pos);
+    let english_suggester = EnglishSuggestionManager::active_or_default();
+    let run_cache = AlphaRunPinyinCache::new(&ctx.lattice.raw);
+    let env = BridgeReplayEnv {
+        ctx,
+        freeze_pos,
+        english_suggester: &english_suggester,
+        run_cache: &run_cache,
+    };
+
+    let bridge_start = freeze_pos.saturating_sub(MAX_PHRASE_SPAN_BYTES);
+    for pos in bridge_start..freeze_pos {
+        replay_bridge_position(&env, pos, &mut ws, (whole_words, prefix_word_matches));
+    }
+
+    if ctx.start_pos < bridge_start {
+        collect_start_matches(
+            &ws.spans_by_pos[ctx.start_pos],
+            ctx.lattice.len,
+            whole_words,
+            prefix_word_matches,
+            false,
+        );
+    }
+    ws
+}
+
+/// 跨边界复合词命中加分（上文末字 + 首词拼成词表收录双字词）
+const CROSS_BOUNDARY_COMPOUND_BOOST: i64 = 6_500;
+
+/// 计算句首跨边界双字复合词加分与透明虚词穿透 `skip_bigram` 增益
+#[inline]
+fn compute_context_extras(
+    pos: usize,
+    _state: &BeamState,
+    pm: &PhraseMatch,
+    ctx: &ExpandContext<'_>,
+) -> i64 {
+    let mut bonus = 0i64;
+    if pos == 0
+        && let Some(prev_ch) = ctx.seed_word.chars().last()
+        && let Some(curr_ch) = pm.word.chars().next()
+    {
+        let mut buf = [0u8; 8];
+        let p_len = prev_ch.encode_utf8(&mut buf).len();
+        let c_len = curr_ch.encode_utf8(&mut buf[p_len..]).len();
+        if let Ok(compound) = std::str::from_utf8(&buf[..p_len + c_len])
+            && ctx.table.get_word_id(compound).is_some()
+        {
+            bonus += CROSS_BOUNDARY_COMPOUND_BOOST;
+        }
+    }
+
+    bonus
+}
+
+fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandContext<'_>) -> i64 {
+    let last_word = match state.last_word_ref {
+        Some((p, idx)) => ctx.spans_by_pos[p][idx].word.as_str(),
+        None => ctx.seed_word,
+    };
+    let pos = ctx.pos;
+    let next_pos = pm.end;
+    let char_len = pm.word_char_len as i64;
+    let curr_unigram = unigram_log_score(pm.freq);
+    let lm_delta = BigramLanguageModel::transition_score_with_weights(
+        (last_word, state.last_word_id),
+        (&pm.word, pm.word_id, char_len),
+        curr_unigram,
+        (ctx.table, &ctx.options.weights),
+    );
+    let pair_boost = ctx
+        .adaptive
+        .filter(|_| !last_word.is_empty())
+        .map(|a| a.pair_boost_score(last_word, &pm.word, ctx.options.eval_ts))
+        .unwrap_or(0);
+    let app_boost = ctx
+        .adaptive
+        .zip(ctx.options.active_app)
+        .map(|(a, app)| a.app_affinity_boost_score(app, &pm.word, ctx.options.eval_ts))
+        .unwrap_or(0);
+    let neg_penalty = compute_adaptive_neg_penalty(ctx, pos, next_pos, pm);
+    let edge_penalty = compute_edge_penalty(pm, &ctx.options.weights);
+    let next_typo = state.typo_count.saturating_add(pm.typo_count);
+    let next_has_initial = state.has_initial || pm.has_initial;
+    // 若路径跨词首次同时出现“纠错 + 简拼”（如 西安+高新），补齐复合惩罚（单边内部已扣过的不再重复扣）
+    let compound_typo_initial_penalty = if !(state.typo_count > 0 && state.has_initial)
+        && next_typo > 0
+        && next_has_initial
+        && !(pm.typo_count > 0 && pm.has_initial)
+    {
+        super::beam_scoring::TYPO_INITIAL_COMPOUND_PENALTY
+    } else {
+        0
+    };
+    let split_eng_penalty = if state.last_was_english
+        && pm.is_english
+        && pos > 0
+        && ctx.raw_input.as_bytes().get(pos - 1) != Some(&b'\'')
+    {
+        CONSECUTIVE_ENGLISH_SPLIT_PENALTY
+    } else {
+        0
+    };
+    let ctx_extras = compute_context_extras(pos, state, pm, ctx);
+    let domain_english_bias = if pm.is_english {
+        ((ctx.options.tech_scale - 0.40) * 4_000.0) as i64
+    } else {
+        0
+    };
+
+    state.score + lm_delta + pair_boost + app_boost + ctx_extras + domain_english_bias
+        - edge_penalty
+        - compound_typo_initial_penalty
+        - split_eng_penalty
+        - neg_penalty
+}
+
+fn compute_adaptive_neg_penalty(
+    ctx: &ExpandContext<'_>,
+    pos: usize,
+    next_pos: usize,
+    pm: &PhraseMatch,
+) -> i64 {
+    ctx.adaptive
+        .map(|a| {
+            let p1 = a.negative_feedback_penalty_score(
+                pm.matched_key.as_ref(),
+                &pm.word,
+                ctx.options.eval_ts,
+            );
+            let slice = &ctx.raw_input[pos..next_pos];
+            let p2 = if slice != pm.matched_key.as_ref() {
+                a.negative_feedback_penalty_score(slice, &pm.word, ctx.options.eval_ts)
+            } else {
+                0
+            };
+            p1.max(p2) as i64
+        })
+        .unwrap_or(0)
+}
+
+fn push_transition_state(
+    ctx: &mut ExpandContext<'_>,
+    state: &BeamState,
+    match_idx: usize,
+    score: i64,
+) {
+    let pos = ctx.pos;
+    let pm = &ctx.spans_by_pos[pos][match_idx];
+    let slot = &mut ctx.beam[pm.end - ctx.beam_offset];
+    let node_idx = ctx.node_arena.len();
+    ctx.node_arena.push(ArenaNode {
+        parent: Some(state.node_idx),
+        word_ref: Some((pos, match_idx)),
+    });
+
+    let curr_hash = fnv1a_word_hash(&pm.word);
+    let next_word_count = state.word_count + 1;
+    let head2_hash = if next_word_count <= 2 {
+        mix_hash(state.head2_hash, curr_hash)
+    } else {
+        state.head2_hash
+    };
+    let prev2_hash = mix_hash(state.prev1_hash, curr_hash);
+
+    slot.push(BeamState {
+        node_idx,
+        score,
+        typo_count: state.typo_count.saturating_add(pm.typo_count),
+        has_initial: state.has_initial || pm.has_initial,
+        has_partial_tail: state.has_partial_tail || pm.has_partial_tail,
+        is_exact_all: state.is_exact_all && pm.is_exact_all,
+        word_count: next_word_count,
+        last_word_ref: Some((pos, match_idx)),
+        last_word_id: pm.word_id,
+        first_word_end: state.first_word_end.or(Some(pm.end)),
+        last_was_english: pm.is_english,
+        head2_hash,
+        prev2_hash,
+        prev1_hash: curr_hash,
+    });
+}
+
 /// 在当前字节位置上扩展所有束状态与候选匹配边
 pub(super) fn expand_position_states(
     cur_states: &[BeamState],
@@ -136,19 +366,18 @@ pub(super) fn expand_position_states(
     min_next_pos: Option<usize>,
 ) {
     let pos = ctx.pos;
-    let pos_matches = &ctx.spans_by_pos[pos];
+    let match_count = ctx.spans_by_pos[pos].len();
     let max_typos = if ctx.fallback_mode {
         u8::MAX
     } else {
         ctx.options.max_typos
     };
     for state in cur_states {
-        let last_word = match state.last_word_ref {
-            Some((p, idx)) => ctx.spans_by_pos[p][idx].word.as_str(),
-            None => ctx.seed_word,
-        };
-
-        for (idx, pm) in pos_matches.iter().enumerate() {
+        for idx in 0..match_count {
+            let pm = &ctx.spans_by_pos[pos][idx];
+            if pm.end > ctx.raw_input.len() {
+                continue;
+            }
             if let Some(freeze) = min_next_pos
                 && pm.end <= freeze
             {
@@ -157,55 +386,11 @@ pub(super) fn expand_position_states(
             if !ctx.fallback_mode && state.has_initial && pm.has_initial && state.word_count > 0 {
                 continue;
             }
-            let next_typo = state.typo_count.saturating_add(pm.typo_count);
-            if next_typo > max_typos {
+            if state.typo_count.saturating_add(pm.typo_count) > max_typos {
                 continue;
             }
-            let next_pos = pm.end;
-            let char_len = pm.word_char_len as i64;
-            let curr_unigram = unigram_log_score(pm.freq);
-            let lm_delta = BigramLanguageModel::transition_score_with_weights(
-                (last_word, state.last_word_id),
-                (&pm.word, pm.word_id, char_len),
-                curr_unigram,
-                (ctx.table, &ctx.options.weights),
-            );
-            let pair_boost = ctx
-                .adaptive
-                .filter(|_| !last_word.is_empty())
-                .map(|a| a.pair_boost_score(last_word, &pm.word, ctx.options.eval_ts))
-                .unwrap_or(0);
-            let edge_penalty = compute_edge_penalty(pm, &ctx.options.weights);
-
-            let score = state.score + lm_delta + pair_boost - edge_penalty;
-            let slot = &mut ctx.beam[next_pos - ctx.beam_offset];
-            let limit = ctx.options.beam_width.max(1);
-            if slot.len() >= limit * 2 {
-                slot.sort_unstable_by_key(|a| std::cmp::Reverse(a.score));
-                slot.truncate(limit);
-            }
-            if slot.len() == limit && slot.last().is_some_and(|worst| score <= worst.score) {
-                continue;
-            }
-
-            let node_idx = ctx.node_arena.len();
-            ctx.node_arena.push(ArenaNode {
-                parent: Some(state.node_idx),
-                word_ref: Some((pos, idx)),
-            });
-
-            slot.push(BeamState {
-                node_idx,
-                score,
-                typo_count: next_typo,
-                has_initial: state.has_initial || pm.has_initial,
-                has_partial_tail: state.has_partial_tail || pm.has_partial_tail,
-                is_exact_all: state.is_exact_all && pm.is_exact_all,
-                word_count: state.word_count + 1,
-                last_word_ref: Some((pos, idx)),
-                last_word_id: pm.word_id,
-                first_word_end: state.first_word_end.or(Some(pm.end)),
-            });
+            let score = compute_transition_score(state, pm, ctx);
+            push_transition_state(ctx, state, idx, score);
         }
     }
 }

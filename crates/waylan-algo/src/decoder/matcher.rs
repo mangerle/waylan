@@ -9,7 +9,6 @@
 
 use std::sync::Arc;
 
-use super::alias::calibrate_habitual_alias_score;
 use super::lattice::{EdgeKind, SyllableEdge, SyllableLattice};
 pub use super::matcher_rank::{MatcherOptions, PhraseMatch};
 use super::matcher_rank::{
@@ -17,7 +16,7 @@ use super::matcher_rank::{
 };
 use super::weights::ScoringWeights;
 use crate::dat::{DatCursor, DatReader, InlineBranchSyllable};
-use crate::pipeline::is_rare_ext_char;
+use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::table::{CompactMmapLexicon, LexiconTable};
 
 /// 基于 DAT 与内存词表的统一词组匹配器
@@ -129,7 +128,6 @@ impl DatPhraseMatcher {
             has_initial: false,
             has_partial_tail: false,
             is_exact_all: true,
-            has_habitual_alias: false,
         };
         dfs_dat_match(&mut ctx, state);
         let max_reach = ctx.max_reach;
@@ -161,7 +159,6 @@ struct DatWalkState {
     has_initial: bool,
     has_partial_tail: bool,
     is_exact_all: bool,
-    has_habitual_alias: bool,
 }
 
 fn dfs_dat_match(ctx: &mut DatSearchCtx<'_>, state: DatWalkState) {
@@ -209,7 +206,6 @@ fn handle_dat_standard_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, ed
     let next_typo = state.typo_count.saturating_add(edge.typo_count);
     let next_cost = state.edge_cost.saturating_add(edge.cost);
     let is_exact = state.is_exact_all && edge.kind == EdgeKind::Exact;
-    let has_alias = state.has_habitual_alias || edge.kind == EdgeKind::RuleNormalized;
 
     if let Some(key_idx) = cursor.terminal_value(&ctx.reader) {
         emit_dat_candidates(
@@ -223,7 +219,6 @@ fn handle_dat_standard_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, ed
                 has_initial: state.has_initial,
                 has_partial_tail: state.has_partial_tail,
                 is_exact_all: is_exact,
-                has_habitual_alias: has_alias,
             },
         );
     }
@@ -242,7 +237,6 @@ fn handle_dat_standard_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, ed
                 has_initial: state.has_initial,
                 has_partial_tail: state.has_partial_tail,
                 is_exact_all: is_exact,
-                has_habitual_alias: has_alias,
             },
         );
     }
@@ -309,7 +303,6 @@ fn handle_dat_initial_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, edg
                     has_initial: true,
                     has_partial_tail: state.has_partial_tail,
                     is_exact_all: false,
-                    has_habitual_alias: state.has_habitual_alias,
                 },
             );
         }
@@ -326,7 +319,6 @@ fn handle_dat_initial_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, edg
                     has_initial: true,
                     has_partial_tail: state.has_partial_tail,
                     is_exact_all: false,
-                    has_habitual_alias: state.has_habitual_alias,
                 },
             );
         }
@@ -371,7 +363,6 @@ fn handle_dat_partial_edge(ctx: &mut DatSearchCtx<'_>, state: &DatWalkState, edg
                     has_initial: state.has_initial,
                     has_partial_tail: true,
                     is_exact_all: false,
-                    has_habitual_alias: state.has_habitual_alias,
                 },
             );
             ctx.key_buf.truncate(saved_len);
@@ -388,7 +379,6 @@ pub(super) struct MatchMeta {
     pub has_initial: bool,
     pub has_partial_tail: bool,
     pub is_exact_all: bool,
-    pub has_habitual_alias: bool,
 }
 
 fn emit_dat_candidates(ctx: &mut DatSearchCtx<'_>, key_idx: usize, meta: MatchMeta) {
@@ -401,16 +391,12 @@ fn emit_dat_candidates(ctx: &mut DatSearchCtx<'_>, key_idx: usize, meta: MatchMe
         Some(0),
         Some(ctx.options.top_k_per_key),
         |word, raw_score, word_id| {
-            if filter_rare && is_rare_ext_char(word) {
+            if filter_rare && is_rare_ext_char_with_freq(word, raw_score) {
                 return;
             }
             let matched_key = Arc::clone(shared_key.get_or_insert_with(|| Arc::from(key_buf_str)));
             let char_count = word.chars().count();
-            let freq = if meta.has_habitual_alias {
-                calibrate_habitual_alias_score(raw_score, char_count == 1)
-            } else {
-                raw_score
-            };
+            let freq = raw_score;
             results.push(RawPhraseMatch {
                 end: meta.end,
                 word_id,

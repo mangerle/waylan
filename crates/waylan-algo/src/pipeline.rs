@@ -1,29 +1,23 @@
 use crate::opencc::OpenCcDict;
-use crate::syllables::can_segment_into_syllables;
+use crate::syllables::can_segment_strict_orthography;
 use crate::types::{AlgoCandidate, AlgoConfig};
 use std::collections::HashSet;
 use waylan_core::candidate::CandidateTier;
 
-/// 扩展 B 区以后在常见字体（Noto CJK、思源黑体等）中可正常渲染的通用规范扩展汉字
-const COMMON_EXT_CHARS: &str = concat!(
-    "𠅤𠙶𠳐𡎚𡐓𣗋𣲗𣲘𣸣𤆵𤧛𤩽𤫉𥔲𥕢𥖨𥻗𦈡𦒍𦙶𦝼𦭜𦰡𧿹𨐈𨙸𨚕𨟠𨭉𨱇𨱏𨱑𨱔𨺙𩽾𩾃𩾌𪟝𪣻𪤗",
-    "𪨰𪨶𪩘𪾢𫄧𫄨𫄷𫄸𫇭𫌀𫍣𫍯𫍲𫍽𫐄𫐐𫐓𫑡𫓧𫓯𫓶𫓹𫔍𫔎𫔶𫖮𫖯𫖳𫗧𫗴𫘜𫘝𫘦𫘧𫘨𫘪𫘬𫚕𫚖𫚭",
-    "𫛭𫞩𫟅𫟦𫟷𫟹𫟼𫠆𫠊𫠜𫢸𫫇𫭟𫭢𫭼𫮃𫰛𫵷𫶇𫷷𫸩𬀩𬀪𬂩𬃊𬇕𬇙𬇹𬉼𬊈𬊤𬌗𬍛𬍡𬍤𬒈𬒔𬒗𬕂𬘓",
-    "𬘘𬘡𬘩𬘫𬘬𬘭𬘯𬙂𬙊𬙋𬜬𬜯𬞟𬟁𬟽𬣙𬣞𬣡𬣳𬤇𬤊𬤝𬨂𬨎𬩽𬪩𬬩𬬭𬬮𬬱𬬸𬬹𬬻𬬿𬭁𬭊𬭎𬭚𬭛𬭤",
-    "𬭩𬭬𬭯𬭳𬭶𬭸𬭼𬮱𬮿𬯀𬯎𬱖𬱟𬳵𬳶𬳽𬳿𬴂𬴃𬴊𬶋𬶍𬶏𬶐𬶟𬶠𬶨𬶭𬶮𬷕𬸘𬸚𬸣𬸦𬸪𬹼𬺈𬺓𰻝",
-);
+/// 生僻 CJK 扩展 B+ 单字词频过滤阈值（高于该词频视为常用扩展字，由词典数据驱动而非源码白名单）
+const RARE_EXT_CHAR_MIN_FREQ: u32 = 50;
 
 /// 判断文本是否为应当默认屏蔽的非常用 CJK 扩展 B+ 生僻单字
 ///
-/// 多字词组放行；单字若码位 >= `U+20000` 且未收录于 `COMMON_EXT_CHARS`，则判定为非常用生僻扩展字。
-pub fn is_rare_ext_char(text: &str) -> bool {
+/// 多字词组放行；单字若码位 >= `U+20000` 且词频低于 `RARE_EXT_CHAR_MIN_FREQ`，则判定为非常用生僻扩展字。
+pub fn is_rare_ext_char_with_freq(text: &str, freq: u32) -> bool {
     if text.len() != 4 || text.as_bytes()[0] < 0xF0 {
         return false;
     }
     let Some(ch) = text.chars().next() else {
         return false;
     };
-    u32::from(ch) >= 0x20000 && !COMMON_EXT_CHARS.contains(ch)
+    u32::from(ch) >= 0x20000 && freq < RARE_EXT_CHAR_MIN_FREQ
 }
 
 /// 判断原始输入拼音串是否包含无法切分为合法音节的非法分段
@@ -41,9 +35,9 @@ pub fn has_illegal_syllable(input: &str) -> bool {
         clean
             .split('\'')
             .filter(|seg| !seg.is_empty())
-            .any(|seg| !can_segment_into_syllables(seg))
+            .any(|seg| !can_segment_strict_orthography(seg))
     } else {
-        !can_segment_into_syllables(clean)
+        !can_segment_strict_orthography(clean)
     }
 }
 
@@ -156,6 +150,10 @@ impl CandidateRanker {
     }
 
     /// 计算候选的实际比较档位
+    ///
+    /// 拆掉 `UserHistory`、`SentenceViterbi` 与 `Acronym` 之间的跨档位硬隔离，
+    /// 让同为全覆盖路径的候选统一按对数似然 `score` 公平竞争，仅保留 `ExactWord`
+    /// 的精确首位保护与 `ProtectedEntity` 的受保护实体置顶。
     #[inline]
     fn effective_tier(cand: &AlgoCandidate, enable_typo_boost: bool) -> CandidateTier {
         if enable_typo_boost && cand.tier == CandidateTier::TypoCorrection && cand.typo_count == 1 {
@@ -163,6 +161,11 @@ impl CandidateRanker {
         } else if cand.tier == CandidateTier::RuleNormalization {
             // 模糊音与规则归一提升至与 ExactWord 同级竞技，由综合词频打分决定展现先后
             CandidateTier::ExactWord
+        } else if matches!(
+            cand.tier,
+            CandidateTier::UserHistory | CandidateTier::Acronym
+        ) {
+            CandidateTier::SentenceViterbi
         } else {
             cand.tier
         }
@@ -178,6 +181,58 @@ impl CandidateRanker {
 /// - **代价与局限**：对长候选列表排序与去重会产生局部内存分配，但在分页阈值（通常 50 条以内）下极为极速。
 #[derive(Debug, Default)]
 pub struct CandidatePipeline;
+
+/// 格式化延迟拼音注释：短词展示完整 `(pinyin)`，长句仅提取与原输入不同的修正音节（最多 2 个）
+fn format_compact_deferred_comment(pinyin: &str, raw_input: Option<&str>) -> Option<String> {
+    let syls: Vec<&str> = pinyin.split('\'').filter(|s| !s.is_empty()).collect();
+    if syls.len() <= 3 || pinyin.len() <= 14 {
+        return Some(format!("({pinyin})"));
+    }
+    let Some(raw) = raw_input else {
+        return Some(format!("({pinyin})"));
+    };
+    let raw_clean: String = raw
+        .bytes()
+        .filter(|&b| b != b'\'' && b.is_ascii_alphabetic())
+        .map(|b| (b as char).to_ascii_lowercase())
+        .collect();
+    let mut cursor = 0usize;
+    let mut diffs: Vec<&str> = Vec::with_capacity(2);
+    for (idx, &syl) in syls.iter().enumerate() {
+        let rest = &raw_clean[cursor..];
+        if rest.starts_with(syl) {
+            cursor += syl.len();
+            continue;
+        }
+        // 末尾半音节补全属于正常预览，不作为纠错注释展开
+        if idx + 1 == syls.len() && !rest.is_empty() && syl.starts_with(rest) {
+            break;
+        }
+        diffs.push(syl);
+        if diffs.len() >= 2 {
+            break;
+        }
+        // 尝试用后续音节重新同步游标，容忍漏字/多字造成的 1~2 字节偏移
+        let mut resynced = false;
+        if let Some(next_syl) = syls.get(idx + 1) {
+            let search_end = (cursor + syl.len() + 3).min(raw_clean.len());
+            for pos in (cursor + 1)..=search_end.saturating_sub(next_syl.len()) {
+                if raw_clean[pos..].starts_with(next_syl) {
+                    cursor = pos;
+                    resynced = true;
+                    break;
+                }
+            }
+        }
+        if !resynced {
+            cursor = (cursor + syl.len()).min(raw_clean.len());
+        }
+    }
+    if diffs.is_empty() {
+        return None;
+    }
+    Some(format!("({})", diffs.join("'")))
+}
 
 impl CandidatePipeline {
     /// 执行完整候选词清洗与排序流水线（使用默认全局简繁词典）
@@ -212,7 +267,7 @@ impl CandidatePipeline {
             candidates.retain(|c| Self::is_standard_chinese_charset(&c.text));
         }
         if config.filter_rare_ext_chars {
-            candidates.retain(|c| !is_rare_ext_char(&c.text));
+            candidates.retain(|c| !is_rare_ext_char_with_freq(&c.text, c.score));
         }
 
         // 2. 预截断并限制进入简繁转换与注释装饰的最大候选窗口，避免短拼长尾候选触发无谓开销
@@ -243,22 +298,58 @@ impl CandidatePipeline {
         if candidates.len() > MAX_PUBLISHED_CANDIDATES {
             candidates.truncate(MAX_PUBLISHED_CANDIDATES);
         }
-        Self::materialize_deferred_comments(&mut candidates);
+        Self::promote_sentence_head_to_second(&mut candidates, raw_input);
+        Self::materialize_deferred_comments(&mut candidates, raw_input);
 
         candidates
     }
 
-    /// 为通过延迟标记（空字符串哨兵）保留的候选词统一格式化 `(pinyin)` 圆括号注释
-    fn materialize_deferred_comments(candidates: &mut [AlgoCandidate]) {
+    /// 结构化编排第 2 候选位：当首位为动态整句且次位非全覆盖整词时，将最高分的多字句首词段置入 #2
+    fn promote_sentence_head_to_second(candidates: &mut [AlgoCandidate], raw_input: Option<&str>) {
+        let Some(raw) = raw_input else {
+            return;
+        };
+        if candidates.len() < 2 || raw.is_empty() {
+            return;
+        }
+        let top_is_sentence = matches!(
+            candidates[0].tier,
+            CandidateTier::SentenceViterbi | CandidateTier::TypoCorrection
+        );
+        if !top_is_sentence {
+            return;
+        }
+        if matches!(
+            candidates[1].tier,
+            CandidateTier::ExactWord | CandidateTier::UserHistory | CandidateTier::Acronym
+        ) {
+            return;
+        }
+        let Some(head_idx) = candidates.iter().enumerate().skip(1).find_map(|(idx, c)| {
+            (c.tier == CandidateTier::PrefixPartial
+                && c.consumed_len.is_some_and(|len| len < raw.len())
+                && c.text != candidates[0].text
+                && c.text.chars().count() >= 2)
+                .then_some(idx)
+        }) else {
+            return;
+        };
+        candidates[1..=head_idx].rotate_right(1);
+    }
+
+    /// 为通过延迟标记（空字符串哨兵）保留的候选词统一格式化精简 `(pinyin)` 圆括号注释
+    fn materialize_deferred_comments(candidates: &mut [AlgoCandidate], raw_input: Option<&str>) {
         for cand in candidates.iter_mut() {
-            if let Some(ref mut comment) = cand.comment
-                && comment.is_empty()
-                && !cand.pinyin.is_empty()
-            {
-                comment.reserve(cand.pinyin.len() + 2);
-                comment.push('(');
-                comment.push_str(&cand.pinyin);
-                comment.push(')');
+            let Some(ref mut comment) = cand.comment else {
+                continue;
+            };
+            if !comment.is_empty() || cand.pinyin.is_empty() {
+                continue;
+            }
+            if let Some(formatted) = format_compact_deferred_comment(&cand.pinyin, raw_input) {
+                *comment = formatted;
+            } else {
+                cand.comment = None;
             }
         }
     }

@@ -10,7 +10,7 @@ use crate::decoder::{
     score_phrase_match, to_positive_score,
 };
 use crate::engine::AlgoEngine;
-use crate::pipeline::is_rare_ext_char;
+use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::types::{AlgoCandidate, CandidateTier, FuzzyConfig};
 use waylan_core::config::TypoCorrectionRules;
 
@@ -34,7 +34,9 @@ impl AlgoEngine {
             && raw_input.bytes().all(|b| b.is_ascii_lowercase())
         {
             for mut cand in self.resources.table.lookup_acronym_top_k(raw_input, 12) {
-                if self.config.filter_rare_ext_chars && is_rare_ext_char(&cand.text) {
+                if self.config.filter_rare_ext_chars
+                    && is_rare_ext_char_with_freq(&cand.text, cand.score)
+                {
                     continue;
                 }
                 cand.tier = CandidateTier::Acronym;
@@ -60,7 +62,9 @@ impl AlgoEngine {
         if let Some((first_syl, rel_end)) = first_matches.last().copied() {
             let consumed = start + rel_end;
             for mut cand in self.resources.table.lookup_top_k(first_syl, 12) {
-                if self.config.filter_rare_ext_chars && is_rare_ext_char(&cand.text) {
+                if self.config.filter_rare_ext_chars
+                    && is_rare_ext_char_with_freq(&cand.text, cand.score)
+                {
                     continue;
                 }
                 cand.tier = CandidateTier::PrefixPartial;
@@ -85,7 +89,7 @@ impl AlgoEngine {
             return;
         };
         for (text, score, word_id) in entries.into_iter().take(limit) {
-            if self.config.filter_rare_ext_chars && is_rare_ext_char(&text) {
+            if self.config.filter_rare_ext_chars && is_rare_ext_char_with_freq(&text, score) {
                 continue;
             }
             out.push(AlgoCandidate {

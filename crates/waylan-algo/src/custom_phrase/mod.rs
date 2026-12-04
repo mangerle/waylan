@@ -4,14 +4,12 @@
 
 mod aux_dict;
 pub mod aux_manager;
-mod data;
 mod dynamic_macro;
 mod manager;
 
 pub use aux_dict::{AUX_DICT_MAGIC, AuxiliaryDict};
 pub use aux_manager::{
-    EnglishSuggestionManager, SymbolSuggestionManager, load_auxiliary_managers,
-    load_auxiliary_managers_from_paths,
+    EnglishSuggestionManager, SymbolSuggestionManager, load_auxiliary_managers_from_paths,
 };
 pub use manager::CustomPhraseManager;
 

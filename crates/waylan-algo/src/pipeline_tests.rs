@@ -83,8 +83,8 @@ fn test_filter_pua_and_replacement_chars_retains_cjk_extensions() {
 fn test_filter_rare_ext_chars_blocks_uncommon_ext_b() {
     let raw = vec![
         AlgoCandidate::new("常用字", "chang'yong'zi", 10_000),
-        AlgoCandidate::new("\u{20000}", "he", 9_000), // 非常用扩展 B 生僻单字，应屏蔽
-        AlgoCandidate::new("𰻝", "biang", 8_500),     // 通用扩展字白名单，应保留
+        AlgoCandidate::new("\u{20000}", "he", 10), // 非常用低频扩展 B 生僻单字，应屏蔽
+        AlgoCandidate::new("𰻝", "biang", 8_500),  // 高频常用扩展字，应保留
         AlgoCandidate::new("𩽾𩾌", "an'kang", 8_000), // 扩展字组成的多字词，应保留
     ];
     let config = AlgoConfig::default();

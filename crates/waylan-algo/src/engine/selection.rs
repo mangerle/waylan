@@ -57,15 +57,6 @@ impl AlgoEngine {
         Some(self.commit_candidate_internal(selected, current_timestamp))
     }
 
-    /// 从当前输入的全量候选词缓存中直接选取指定全局索引的词条上屏（兼容接口）
-    pub fn select_candidate_from_all(
-        &mut self,
-        global_index: usize,
-        current_timestamp: u64,
-    ) -> Option<(String, usize)> {
-        self.select_candidate(global_index, current_timestamp)
-    }
-
     /// 忘记指定索引处的候选词（清除其在用户自适应词库中的记忆与前后搭配）并刷新候选
     pub fn forget_candidate(&mut self, index: usize, current_timestamp: u64) -> bool {
         let Some(cand) = self.candidates.get(index) else {
@@ -83,7 +74,10 @@ impl AlgoEngine {
     }
 
     /// 统一应用盘古之白中英文间距并同步更新跨句历史上下文
-    fn apply_pangu_and_update_context(&mut self, raw_commit: std::borrow::Cow<'_, str>) -> String {
+    pub(crate) fn apply_pangu_and_update_context(
+        &mut self,
+        raw_commit: std::borrow::Cow<'_, str>,
+    ) -> String {
         let trimmed = raw_commit.trim();
         let last_context = if !trimmed.is_empty() {
             Some(trimmed.to_string())
@@ -93,8 +87,11 @@ impl AlgoEngine {
 
         let commit_text = if self.config.auto_pangu_spacing
             && let Some(prev) = self.composition.last_commit_context()
-            && PanguSpacing::should_insert_pangu_space(prev, &raw_commit)
-        {
+            && PanguSpacing::should_insert_pangu_space_with_policy(
+                prev,
+                &raw_commit,
+                self.config.pangu_digit_spacing,
+            ) {
             format!(" {}", raw_commit)
         } else {
             raw_commit.into_owned()
@@ -210,6 +207,13 @@ impl AlgoEngine {
                 self.adaptive
                     .record_pair(prev, &selected.text, current_timestamp);
             }
+            if let Some(app_id) = self.active_app.as_deref() {
+                self.adaptive
+                    .record_app_affinity(app_id, &selected.text, current_timestamp);
+            }
+            self.adaptive
+                .model
+                .clear_negative_feedback(&selected.pinyin, &selected.text);
         }
 
         self.beam_cache.invalidate();

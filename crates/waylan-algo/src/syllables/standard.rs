@@ -82,6 +82,40 @@ fn can_segment_dp(s: &str, reachable: &mut [bool]) -> bool {
     reachable[n]
 }
 
+/// 基于 GB/T 16159 正词法校验字符串是否可无歧义切分为标准拼音音节
+///
+/// 禁止前导音节（非空）后无隔音符紧跟单字母裸元音 `e`，或句中位置紧跟单字母 `a`/`o`，
+/// 防止 `suoyicaimeoqu` 等错键输入被误切为 `me + o + qu` 而跳过容错纠错。
+pub fn can_segment_strict_orthography(s: &str) -> bool {
+    let n = s.len();
+    if n == 0 || n > 64 || !s.is_ascii() {
+        return false;
+    }
+    let bytes = s.as_bytes();
+    let mut reachable = [false; 65];
+    reachable[0] = true;
+    for i in 0..n {
+        if !reachable[i] {
+            continue;
+        }
+        let max_len = (n - i).min(6);
+        for len in 1..=max_len {
+            let seg = &s[i..i + len];
+            if !is_valid_syllable(seg) {
+                continue;
+            }
+            if i > 0
+                && len == 1
+                && (bytes[i] == b'e' || (i + 1 < n && matches!(bytes[i], b'a' | b'o')))
+            {
+                continue;
+            }
+            reachable[i + len] = true;
+        }
+    }
+    reachable[n]
+}
+
 /// 检查字符串是否可以完全由标准合法音节拼接而成（零堆分配，微秒级音节可达性动态规划剪枝）
 ///
 /// # 设计原理

@@ -91,67 +91,23 @@ impl BigramLanguageModel {
         effective_unigram + length_bonus + bigram_bonus - weights.base_word_penalty
     }
 
-    /// v3 绝对折扣动态回退亲和度：结合前驱词真实出度回退权重与词形平滑
-    ///
-    /// 注意：语料未收录的前驱词不得走静态 `estimate_bigram_affinity` 白拿 +4000 奖励，
-    /// 否则会导致“遗精”“支姐”等生僻词在未命中时分数反超“已经”“直接”等高频前驱词。
+    /// v3 绝对折扣动态回退亲和度：纯粹由前驱词真实出度回退权重决定
     #[inline]
     fn v3_backoff_affinity(
         bg: &crate::bigram::CompactMmapBigram,
         prev_id: u32,
         _prev_word: &str,
-        curr_word: &str,
+        _curr_word: &str,
     ) -> i64 {
-        let particle = if matches!(curr_word, "的" | "了" | "着" | "过" | "吗" | "呢" | "吧")
-        {
-            3_000
-        } else {
-            0
-        };
-        let base_backoff = bg.get_backoff_weight(prev_id).unwrap_or(-2_000);
-        base_backoff.saturating_add(particle)
+        bg.get_backoff_weight(prev_id).unwrap_or(-2_000)
     }
 
-    /// 估算二元词对的接续亲和度（未挂载大语料模型时的平滑回退）
+    /// 估算二元词对的接续亲和度（未挂载大语料模型时的通用词长平滑回退）
     pub fn estimate_bigram_affinity(prev: &str, curr: &str) -> i64 {
-        for &(p, c, score) in FALLBACK_BIGRAM_RULES {
-            if prev == p && curr == c {
-                return score;
-            }
-        }
-
-        if matches!(curr, "的" | "了" | "着" | "过" | "吗" | "呢" | "吧") {
-            8_000
-        } else if prev.chars().count() >= 2 && curr.chars().count() >= 2 {
+        if prev.chars().count() >= 2 && curr.chars().count() >= 2 {
             4_000
         } else {
             0
         }
     }
 }
-
-/// 未挂载外部大语料 Bigram 统计表时的静态内置回退亲和度表
-pub const FALLBACK_BIGRAM_RULES: &[(&str, &str, i64)] = &[
-    ("你好", "世界", 18_000),
-    ("我们", "来了", 16_000),
-    ("我们", "走", 16_000),
-    ("我们", "去", 16_000),
-    ("中国", "人民", 18_000),
-    ("中国", "历史", 18_000),
-    ("中国", "特色", 18_000),
-    ("清华", "大学", 20_000),
-    ("北京", "时间", 20_000),
-    ("北京", "大学", 20_000),
-    ("我们的", "时间", 20_000),
-    ("我们的", "世界", 20_000),
-    ("我们共同的", "感觉", 20_000),
-    ("共同的", "感觉", 20_000),
-    ("的", "时间", 18_000),
-    ("的", "世界", 18_000),
-    ("的", "感觉", 18_000),
-    ("开发", "软件", 18_000),
-    ("操作", "系统", 18_000),
-    ("人工", "智能", 18_000),
-    ("永远", "的", 14_000),
-    ("很好", "的", 14_000),
-];

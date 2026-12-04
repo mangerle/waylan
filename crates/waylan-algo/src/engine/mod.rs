@@ -1,6 +1,7 @@
 pub mod adaptive;
 pub mod candidates;
 pub mod composition_buffer;
+pub mod domain_router;
 pub(crate) mod emoji;
 pub mod extension;
 pub mod resources;
@@ -11,6 +12,7 @@ mod tests;
 
 pub use adaptive::UserAdaptiveState;
 pub use composition_buffer::CompositionBuffer;
+pub use domain_router::{DomainRouter, DomainRouterConfig, DomainWeights};
 pub use extension::{
     CandidateExtensionProvider, CustomPhraseProvider, DateTimeProvider, EnglishSuggesterProvider,
     ExtensionContext, ExtensionPipeline, SymbolSuggesterProvider,
@@ -57,6 +59,8 @@ pub struct AlgoEngine {
     pub(crate) beam_cache: IncrementalBeamCache,
     /// 已完成延迟后处理（拼音注释与消费长度标记）的候选前缀长度
     pub(crate) prepared_up_to: usize,
+    /// 当前宿主应用标识（用于应用级词频亲和度加权）
+    pub(crate) active_app: Option<String>,
 }
 
 impl AlgoEngine {
@@ -83,7 +87,54 @@ impl AlgoEngine {
             scratch_candidates: Vec::with_capacity(128),
             beam_cache: IncrementalBeamCache::new(),
             prepared_up_to: 0,
+            active_app: None,
         }
+    }
+
+    /// 设置当前宿主应用标识（变更时自动刷新增量缓存以应用对应亲和度）
+    pub fn set_active_app(&mut self, app_id: Option<&str>) {
+        let normalized = app_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+        if self.active_app != normalized {
+            self.active_app = normalized;
+            self.beam_cache.invalidate();
+        }
+    }
+
+    /// 注入光标左侧上文文本，提取末尾最匹配的中文种子词供快路径 Bigram 与跨边界加分
+    pub fn set_surrounding_prefix(&mut self, prefix: Option<&str>) {
+        let seed = prefix.and_then(|raw| extract_tail_seed_word(raw, &self.resources.table));
+        if self.composition.surrounding_prefix != seed {
+            self.composition.surrounding_prefix = seed;
+            self.beam_cache.invalidate();
+        }
+    }
+
+    /// 记录一次退格改字负反馈并异步持久化至 WAL
+    pub fn record_negative_feedback(
+        &mut self,
+        reading: &str,
+        rejected: &str,
+        current_timestamp: u64,
+    ) {
+        self.adaptive
+            .record_negative_feedback(reading, rejected, current_timestamp);
+        self.beam_cache.invalidate();
+    }
+
+    /// 记录一次对称退格改字反馈（惩罚误选项同时奖励改选项，单字同音替换自动豁免惩罚）
+    pub fn record_symmetric_feedback(
+        &mut self,
+        reading: &str,
+        rejected: &str,
+        preferred: &str,
+        current_timestamp: u64,
+    ) {
+        self.adaptive
+            .record_symmetric_feedback(reading, rejected, preferred, current_timestamp);
+        self.beam_cache.invalidate();
     }
 
     /// 设置用户自适应词库持久化文件路径并自动重放加载已有 WAL 记录
@@ -163,6 +214,16 @@ impl AlgoEngine {
     #[inline]
     pub fn user_adaptive_total_entries(&self) -> usize {
         self.adaptive.model.total_entries()
+    }
+
+    /// 提取与当前拼音串匹配的高频用户词条提示（供神经 Route A 动态实体注入）
+    #[inline]
+    pub fn user_adaptive_entity_hints(
+        &self,
+        raw_pinyin: &str,
+        max_count: usize,
+    ) -> Vec<(String, String, u32)> {
+        self.adaptive.model.top_entity_hints(raw_pinyin, max_count)
     }
 
     /// 获取用户词库归并自写入时间戳追踪器（供外部 file watcher 抑制自身写盘触发的热重载）
@@ -357,9 +418,38 @@ impl AlgoEngine {
         PanguSpacing::should_insert_pangu_space(prev_context, curr_commit)
     }
 
-    /// 判断是否属于常见中文量词或单位
+    /// 评估当前宿主应用与上文语境的动态领域路由权重
     #[inline]
-    pub fn is_chinese_classifier(word: &str) -> bool {
-        PanguSpacing::is_chinese_classifier(word)
+    pub fn domain_weights(&self) -> DomainWeights {
+        DomainRouter::evaluate(
+            self.active_app.as_deref(),
+            self.composition.surrounding_prefix.as_deref(),
+            &self.config.domain_router,
+        )
     }
+}
+
+/// 从光标左侧上文文本提取末尾最匹配的中文种子词供快路径 Bigram 与跨边界加分
+fn extract_tail_seed_word(raw: &str, table: &LexiconTable) -> Option<String> {
+    let trimmed = raw.trim_end();
+    let tail_cjk: String = trimmed
+        .chars()
+        .rev()
+        .take_while(|&c| ('\u{4E00}'..='\u{9FFF}').contains(&c))
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    if tail_cjk.is_empty() {
+        return None;
+    }
+    let chars: Vec<char> = tail_cjk.chars().collect();
+    for len in (2..=chars.len()).rev() {
+        let cand: String = chars[chars.len() - len..].iter().collect();
+        if table.get_word_id(&cand).is_some() {
+            return Some(cand);
+        }
+    }
+    chars.last().map(|c| c.to_string())
 }

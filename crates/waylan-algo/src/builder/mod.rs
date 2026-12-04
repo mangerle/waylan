@@ -39,8 +39,10 @@ pub(crate) fn parse_dict_entry_score(parts: &[&str]) -> Option<u32> {
 /// 词库编译过滤与索引瘦身配置
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DictBuildOptions {
-    /// 2~3 字词条最低保留词频（0 表示不限制）
+    /// 2 字词条最低保留词频（0 表示不限制）
     pub min_phrase_score: u32,
+    /// 3 字词条最低保留词频（0 表示沿用 `min_phrase_score`）
+    pub min_three_char_score: u32,
     /// 4 字及以上长词条最低保留词频（0 表示不限制）
     pub min_long_phrase_score: u32,
     /// 是否剔除词频为 0 的无效条目
@@ -49,19 +51,25 @@ pub struct DictBuildOptions {
     pub max_acronym_len: usize,
     /// 简拼缩写索引最低保留词频（0 表示沿用默认阈值）
     pub min_acronym_score: u32,
+    /// 是否继承既有 `base.dict.bin` / `vocab.bin` 的历史词表（全量瘦身重编时应关闭以剔除僵尸词）
+    pub inherit_existing_vocab: bool,
 }
 
 impl DictBuildOptions {
     /// 返回面向生产主词库的清洗与瘦身配置
     ///
-    /// 过滤零频词、低频碎片拼接词以及 4 字以上低频长词，并收缩冗余长简拼键空间。
+    /// - 100% 保留全部单字（含生僻字兜底）；
+    /// - 2 字核心词保留 `score >= 100`，3 字词保留 `score >= 500`，4 字及以上长词保留 `score >= 800`；
+    /// - 关闭历史僵尸词表继承，收缩冗余长简拼键空间。
     pub const fn production() -> Self {
         Self {
-            min_phrase_score: 10,
-            min_long_phrase_score: 20,
+            min_phrase_score: 100,
+            min_three_char_score: 200,
+            min_long_phrase_score: 400,
             drop_zero_score: true,
             max_acronym_len: 4,
             min_acronym_score: 500,
+            inherit_existing_vocab: false,
         }
     }
 
@@ -75,11 +83,17 @@ impl DictBuildOptions {
         if char_len >= 4 && self.min_long_phrase_score > 0 && score < self.min_long_phrase_score {
             return false;
         }
-        if (2..=3).contains(&char_len) && self.min_phrase_score > 0 && score < self.min_phrase_score
-        {
-            return false;
+        if char_len == 3 {
+            let threshold = if self.min_three_char_score > 0 {
+                self.min_three_char_score
+            } else {
+                self.min_phrase_score
+            };
+            if threshold > 0 && score < threshold {
+                return false;
+            }
         }
-        true
+        !(char_len == 2 && self.min_phrase_score > 0 && score < self.min_phrase_score)
     }
 }
 
@@ -135,14 +149,10 @@ impl DictBuilder {
         sym_paths: &[Q],
         output_path: R,
     ) -> Result<AuxiliaryDict, AlgoError> {
-        let mut dict = AuxiliaryDict::with_default_data();
-        let mut seen_en: HashSet<String> = dict
-            .english_words
-            .iter()
-            .map(|(w, _)| w.to_lowercase())
-            .collect();
+        let mut dict = AuxiliaryDict::default();
+        let mut seen_en: HashSet<String> = HashSet::new();
 
-        // 若提供了外部英文词库，增量解析合并
+        // 优先加载外部英文词库，保留精选大小写规范与高权重
         Self::merge_external_english_words(en_paths, &mut dict, &mut seen_en);
 
         // 若提供了外部符号词库（Emoji/颜文字/特殊符号），增量解析合并

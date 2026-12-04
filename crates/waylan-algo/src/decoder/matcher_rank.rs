@@ -35,6 +35,8 @@ pub struct PhraseMatch {
     pub has_partial_tail: bool,
     /// 是否整条词边完全由精确全拼构成
     pub is_exact_all: bool,
+    /// 是否为英文混输合成边
+    pub is_english: bool,
 }
 
 /// 词组匹配配置选项
@@ -196,6 +198,7 @@ pub(super) fn materialize_raw_matches(
                 has_initial: r.has_initial,
                 has_partial_tail: r.has_partial_tail,
                 is_exact_all: r.is_exact_all,
+                is_english: false,
             });
         }
     }

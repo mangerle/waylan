@@ -164,3 +164,36 @@ fn test_bigram_mmap_end_to_end_typing() {
     println!("  微澜输入法高密度 CSR Bigram 端到端实测 100% 验证通过！");
     println!("========================================================");
 }
+
+#[test]
+fn test_fuzzy_shenm_keeps_shenme_first() {
+    let dict_path = if Path::new("data/base.dict.bin").exists() {
+        "data/base.dict.bin"
+    } else if Path::new("../../data/base.dict.bin").exists() {
+        "../../data/base.dict.bin"
+    } else {
+        return;
+    };
+    let table = LexiconTable::load_binary(dict_path).expect("载入主词库");
+    let mut cfg = AlgoConfig::default();
+    cfg.fuzzy.c_ch = true;
+    cfg.fuzzy.z_zh = true;
+    cfg.fuzzy.s_sh = true;
+    cfg.fuzzy.en_eng = true;
+    cfg.fuzzy.in_ing = true;
+    let mut engine = AlgoEngine::new(table, cfg);
+    for ch in "shenm".chars() {
+        engine.push_char(ch);
+    }
+    let cands = engine.candidates();
+    let top6: Vec<String> = cands
+        .iter()
+        .take(6)
+        .map(|c| format!("{}({:?}, {}, {})", c.text, c.tier, c.pinyin, c.score))
+        .collect();
+    println!("fuzzy shenm top6: {}", top6.join(" | "));
+    assert_eq!(
+        cands[0].text, "什么",
+        "shenm 开启模糊音后首选应仍为‘什么’，实际: {top6:?}"
+    );
+}

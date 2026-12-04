@@ -13,13 +13,24 @@ fn test_pangu_spacing_helper_rules() {
     assert!(AlgoEngine::should_insert_pangu_space("Rust", "语言"));
     assert!(AlgoEngine::should_insert_pangu_space("Waylan", "输入法"));
 
-    // 3. 数字接量词豁免 vs 数字接普通汉字
-    assert!(!AlgoEngine::should_insert_pangu_space("100", "米"));
-    assert!(!AlgoEngine::should_insert_pangu_space("20", "个"));
-    assert!(!AlgoEngine::should_insert_pangu_space("5", "折"));
-    assert!(!AlgoEngine::should_insert_pangu_space("2026", "年"));
+    // 3. 标准盘古之白下数字与中文统一留白；AlphaOnly 策略下数字与汉字紧贴
+    assert!(AlgoEngine::should_insert_pangu_space("100", "米"));
     assert!(AlgoEngine::should_insert_pangu_space("100", "苹果"));
     assert!(AlgoEngine::should_insert_pangu_space("2026", "你好"));
+    assert!(
+        !waylan_core::PanguSpacing::should_insert_pangu_space_with_policy(
+            "100",
+            "米",
+            waylan_core::DigitCjkSpacing::AlphaOnly
+        )
+    );
+    assert!(
+        !waylan_core::PanguSpacing::should_insert_pangu_space_with_policy(
+            "100",
+            "个苹果",
+            waylan_core::DigitCjkSpacing::AlphaOnly
+        )
+    );
 
     // 4. 同类别不插入空格
     assert!(!AlgoEngine::should_insert_pangu_space("北京", "时间"));
@@ -89,7 +100,7 @@ fn test_engine_auto_pangu_spacing_integration() {
     let (c3, _) = engine.select_candidate(0, 1_700_000_000).expect("选中我们");
     assert_eq!(c3, " 我们", "英文接中文应自动补齐半角空格");
 
-    // 步骤 C：数字接量词白名单豁免（100 -> 个）
+    // 步骤 C：标准盘古之白（AlwaysSpace）下数字接汉字统一加空格
     engine.reset();
     for ch in "100".chars() {
         engine.push_char(ch);
@@ -100,10 +111,25 @@ fn test_engine_auto_pangu_spacing_integration() {
     for ch in "ge".chars() {
         engine.push_char(ch);
     }
-    let (clf_c, _) = engine
-        .select_candidate(0, 1_700_000_000)
-        .expect("选中量词个");
-    assert_eq!(clf_c, "个", "数字接中文量词白名单应豁免，不加空格");
+    let (clf_c, _) = engine.select_candidate(0, 1_700_000_000).expect("选中个");
+    assert_eq!(
+        clf_c, " 个",
+        "标准盘古之白 AlwaysSpace 下数字接汉字应统一加空格"
+    );
+
+    // AlphaOnly 策略下数字接汉字紧贴
+    engine.config.pangu_digit_spacing = waylan_core::DigitCjkSpacing::AlphaOnly;
+    engine.reset();
+    for ch in "100".chars() {
+        engine.push_char(ch);
+    }
+    let _ = engine.select_candidate(0, 1_700_000_000).expect("选中100");
+    for ch in "ge".chars() {
+        engine.push_char(ch);
+    }
+    let (compact_c, _) = engine.select_candidate(0, 1_700_000_000).expect("选中个");
+    assert_eq!(compact_c, "个", "AlphaOnly 策略下数字接汉字应紧贴");
+    engine.config.pangu_digit_spacing = waylan_core::DigitCjkSpacing::AlwaysSpace;
 
     // 步骤 D：数字接普通中文词（100 -> 苹果）
     engine.reset();
@@ -293,4 +319,103 @@ fn test_engine_rgzn_multi_acronyms_and_prefix_injection() {
     assert_eq!(rem_len, 2);
     assert_eq!(engine.raw_input(), "zn");
     assert_eq!(engine.candidates()[0].text, "智能");
+}
+
+#[test]
+fn test_engine_pingy_does_not_split_nasal_g_into_pin_g_y() {
+    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.table_mut().insert("ping'yong", "平庸", 20_000);
+    engine.table_mut().insert("ping'yuan", "平原", 18_000);
+    engine.table_mut().insert("pin'guan'yu", "品关于", 5_000);
+
+    for ch in "pingy".chars() {
+        engine.push_char(ch);
+    }
+
+    let cands = engine.candidates();
+    assert!(!cands.is_empty(), "pingy 应召回候选词");
+    assert_ne!(
+        cands[0].text,
+        "品关于",
+        "pingy 不应撕裂后鼻音切分为 pin'g'y 产出 3 字伪词‘品关于’，实际候选: {:?}",
+        cands.iter().take(5).map(|c| &c.text).collect::<Vec<_>>()
+    );
+    assert_eq!(cands[0].text, "平庸");
+}
+
+#[test]
+fn test_engine_shenm_does_not_split_nasal_n_into_she_n_m() {
+    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.table_mut().insert("shen'me", "什么", 80_000);
+    engine.table_mut().insert("she'na'me", "设那么", 5_000);
+
+    for ch in "shenm".chars() {
+        engine.push_char(ch);
+    }
+
+    let cands = engine.candidates();
+    assert!(!cands.is_empty(), "shenm 应召回候选词");
+    assert_ne!(
+        cands[0].text,
+        "设那么",
+        "shenm 不应撕裂韵尾 n 切分为 she'n'm 产出伪词‘设那么’，实际候选: {:?}",
+        cands.iter().take(5).map(|c| &c.text).collect::<Vec<_>>()
+    );
+    assert_eq!(cands[0].text, "什么");
+}
+
+#[test]
+fn test_engine_shenme_does_not_split_me_into_m_and_e() {
+    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.table_mut().insert("shen'me", "什么", 80_000);
+    engine.table_mut().insert("shen'me'e", "什么恶", 1_000);
+    engine.table_mut().insert("shen'me'ei", "什么诶", 1_000);
+    engine.table_mut().insert("shen", "什", 30_000);
+    engine.table_mut().insert("me", "么", 30_000);
+    engine.table_mut().insert("e", "恶", 20_000);
+    engine.table_mut().insert("ei", "诶", 15_000);
+
+    for ch in "shenme".chars() {
+        engine.push_char(ch);
+    }
+
+    let cands = engine.candidates();
+    assert!(!cands.is_empty(), "shenme 应召回候选词");
+    assert_eq!(cands[0].text, "什么");
+    for forbidden in ["什恶", "什么恶", "什么诶"] {
+        assert!(
+            !cands.iter().take(6).any(|c| c.text == forbidden),
+            "shenme 前 6 候选不应将完整音节 me 拆为 m+e 产出 '{forbidden}': {:?}",
+            cands.iter().take(6).map(|c| &c.text).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn test_engine_zheg_demotes_fuzzy_partial_tail_below_exact_initial() {
+    let mut config = AlgoConfig::default();
+    config.fuzzy.z_zh = true;
+    let mut engine = AlgoEngine::with_sample_data(config);
+    engine.table_mut().insert("zhe'ge", "这个", 90_000);
+    engine.table_mut().insert("zhe'gen", "这跟", 8_000);
+    engine.table_mut().insert("ze'guai", "责怪", 12_000);
+
+    for ch in "zheg".chars() {
+        engine.push_char(ch);
+    }
+
+    let cands = engine.candidates();
+    let idx_zhege = cands.iter().position(|c| c.text == "这个");
+    let idx_zhegen = cands.iter().position(|c| c.text == "这跟");
+    let idx_zeguai = cands.iter().position(|c| c.text == "责怪");
+    assert_eq!(idx_zhege, Some(0), "zheg 首选应为 '这个': {:?}", cands);
+    if let (Some(i_exact), Some(i_fuzzy_partial)) = (idx_zhegen, idx_zeguai) {
+        assert!(
+            i_exact < i_fuzzy_partial,
+            "精确全覆盖简拼 '这跟'({}) 应排在模糊+半成品 '责怪'({}) 之前: {:?}",
+            i_exact,
+            i_fuzzy_partial,
+            cands.iter().take(6).map(|c| &c.text).collect::<Vec<_>>()
+        );
+    }
 }

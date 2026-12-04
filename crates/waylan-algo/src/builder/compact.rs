@@ -58,8 +58,12 @@ impl CompactDictBuilder {
         let start = Instant::now();
         let out_ref = output_path.as_ref();
 
-        // 1. 初始化或继承全局 Word ID 词表
-        let (word_to_id, words) = Self::init_vocab(out_ref);
+        // 1. 初始化或继承全局 Word ID 词表（仅当显式允许继承时才复用历史词表）
+        let (word_to_id, words) = if options.inherit_existing_vocab {
+            Self::init_vocab(out_ref)
+        } else {
+            (HashMap::new(), Vec::new())
+        };
         let mut vocab = VocabState { word_to_id, words };
 
         // 2. 解析文本词库源文件并更新词表

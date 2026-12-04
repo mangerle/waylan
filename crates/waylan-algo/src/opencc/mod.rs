@@ -4,7 +4,6 @@
 
 pub mod compact;
 mod converter;
-mod data;
 mod storage;
 pub mod tsv;
 
@@ -104,21 +103,13 @@ impl OpenCcDict {
             }
         }
 
-        info!("[简繁词库] 未检测到外部词库文件，启用内置核心简繁映射兜底表。");
-        Self::with_builtin_fallback()
+        info!("[简繁词库] 未检测到外部词库文件，降级为空简繁字典。");
+        Self::new()
     }
 
-    /// 内置核心简繁单字与一简多繁短语兜底表（供无外部词库文件时的轻量环境使用）
+    /// 兼容空字典回退入口（不再内置硬编码简繁表）
     pub fn with_builtin_fallback() -> Self {
-        let mut dict = Self::new();
-        for &(simp, trads) in self::data::BUILTIN_CHARS {
-            dict.insert_char_mapping(simp, trads.to_vec());
-        }
-        for &(simp, trad) in self::data::BUILTIN_PHRASES {
-            dict.insert_phrase_mapping(simp.to_string(), trad.to_string());
-        }
-
-        dict
+        Self::new()
     }
 
     /// 插入一条单字简繁映射
@@ -170,12 +161,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_opencc_builtin_fallback_conversion() {
-        let dict = OpenCcDict::with_builtin_fallback();
-        assert!(!dict.chars.is_empty());
-        assert!(!dict.phrases.is_empty());
-
-        let converted = dict.convert_text("发展自然语言处理");
-        assert!(converted.contains('展') || converted.contains('展'));
+    fn test_opencc_empty_and_manual_insert_conversion() {
+        let mut dict = OpenCcDict::with_builtin_fallback();
+        dict.insert_char_mapping('发', vec!['發', '髮']);
+        dict.insert_phrase_mapping("发展".to_string(), "發展".to_string());
+        let converted = dict.convert_text("发展");
+        assert_eq!(converted, "發展");
     }
 }

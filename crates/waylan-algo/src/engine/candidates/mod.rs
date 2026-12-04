@@ -9,6 +9,7 @@
 
 mod collector;
 mod fallback;
+mod single_syllable;
 
 use super::AlgoEngine;
 use crate::decoder::{
@@ -94,6 +95,7 @@ impl AlgoEngine {
             enable_typo_edges: self.config.typo_rules.enable,
         };
 
+        let domain = self.domain_weights();
         let beam_opts = BeamDecodeOptions {
             beam_width: 24,
             max_typos: 2,
@@ -107,7 +109,12 @@ impl AlgoEngine {
             },
             weights: self.config.scoring_weights,
             eval_ts: self.adaptive.last_timestamp,
-            last_commit_context: self.composition.last_commit_context(),
+            last_commit_context: self
+                .composition
+                .last_commit_context()
+                .or(self.composition.surrounding_prefix.as_deref()),
+            active_app: self.active_app.as_deref(),
+            tech_scale: domain.tech_scale,
         };
         let f = &self.config.fuzzy;
         let fuzzy_mask = (u16::from(f.c_ch))
@@ -162,6 +169,7 @@ impl AlgoEngine {
         );
 
         self.inject_page_zero_extensions(raw_input, &best_units, &mut candidates);
+        single_syllable::append_monotone_single_char_tail(self, raw_input, &mut candidates);
 
         // 仅对首页可见窗口预先执行拼音注释挂载与 consumed_len 计算，其余页延迟至翻页/展开时按需处理
         let initial_window = self.config.page_size.max(7).min(candidates.len());
