@@ -269,6 +269,9 @@ pub struct PinyinConfig {
     pub traditional_chinese: bool,
     /// 是否开启中西文智能空格（盘古之白）
     pub auto_pangu_spacing: bool,
+    /// 数字与中文交界处的盘古之白策略（标准留白 vs 仅中英文留白）
+    #[serde(default)]
+    pub pangu_digit_spacing: crate::text::DigitCjkSpacing,
     /// 是否过滤超出常用规范汉字范围的生僻字符
     pub filter_uncommon_charset: bool,
     /// 是否开启多路候选词自动去重
@@ -295,6 +298,7 @@ impl Default for PinyinConfig {
             typo_rules: TypoCorrectionRules::default(),
             traditional_chinese: false,
             auto_pangu_spacing: false,
+            pangu_digit_spacing: crate::text::DigitCjkSpacing::default(),
             filter_uncommon_charset: false,
             auto_dedup: true,
         }
@@ -335,6 +339,22 @@ pub struct DesktopConfig {
     /// 自定义默认使用英文模式的应用标识列表（按 app_id/wm_class 忽略大小写子串匹配，如 code、zed、idea、obsidian）
     #[serde(default)]
     pub default_english_apps: Vec<String>,
+    /// 终端类应用标识关键词列表（供窗口默认英文模式与终端识别使用）
+    #[serde(default)]
+    pub terminal_apps: Vec<String>,
+    /// 开发者工具与 IDE 应用标识关键词列表（用于动态领域路由提高技术词权重）
+    #[serde(default)]
+    pub dev_apps: Vec<String>,
+    /// 社交聊天软件应用标识关键词列表（用于动态领域路由收敛英文混输权重）
+    #[serde(default)]
+    pub chat_apps: Vec<String>,
+    /// 代码语境特征串列表（光标前出现这些标记时自动提高技术词权重）
+    #[serde(default)]
+    pub code_cues: Vec<String>,
+}
+
+fn to_string_vec(items: &[&str]) -> Vec<String> {
+    items.iter().map(|&s| s.to_string()).collect()
 }
 
 impl Default for DesktopConfig {
@@ -348,6 +368,53 @@ impl Default for DesktopConfig {
             window_mode_memory: true,
             terminal_default_english: true,
             default_english_apps: Vec::new(),
+            terminal_apps: to_string_vec(&[
+                "terminal",
+                "pty",
+                "alacritty",
+                "kitty",
+                "wezterm",
+                "konsole",
+                "terminator",
+                "tilix",
+                "tabby",
+                "xterm",
+                "foot",
+                "urxvt",
+            ]),
+            dev_apps: to_string_vec(&[
+                "code",
+                "vscode",
+                "codium",
+                "zed",
+                "cursor",
+                "alacritty",
+                "kitty",
+                "wezterm",
+                "foot",
+                "ghostty",
+                "konsole",
+                "gnome-terminal",
+                "terminal",
+                "iterm",
+                "neovim",
+                "nvim",
+                "vim",
+                "emacs",
+                "jetbrains",
+                "idea",
+                "clion",
+                "rustrover",
+                "pycharm",
+            ]),
+            chat_apps: to_string_vec(&[
+                "wechat", "weixin", "qq", "telegram", "discord", "feishu", "lark", "dingtalk",
+                "slack",
+            ]),
+            code_cues: to_string_vec(&[
+                "::", "->", "=>", "fn ", "let ", "pub ", "impl ", "cargo ", "git ", "http://",
+                "https://",
+            ]),
         }
     }
 }

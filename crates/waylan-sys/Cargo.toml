@@ -8,7 +8,6 @@ description = "微澜 (WayLan) 平台操作系统底层原语抽象（inotify、
 [dependencies]
 rustix.workspace = true
 log.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

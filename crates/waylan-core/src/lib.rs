@@ -26,5 +26,8 @@ pub use constants::{
 };
 pub use input::*;
 pub use state::{InputStateSnapshot, SharedInputFlags};
-pub use text::pangu::{PanguSpacing, apply_pangu_spacing, should_insert_pangu_space};
+pub use text::pangu::{
+    DigitCjkSpacing, PanguSpacing, apply_pangu_spacing, apply_pangu_spacing_with_policy,
+    should_insert_pangu_space, should_insert_pangu_space_with_policy,
+};
 pub use text::{is_cjk_character, to_full_width_char, to_full_width_string};
