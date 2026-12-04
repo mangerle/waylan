@@ -1,0 +1,1339 @@
+# category	scheme	left_ctx	keys	expected
+daily_spoken	full		jintiantianqizhenbucuo	今天天气真不错
+daily_spoken	full		nichifanlemeiyou	你吃饭了没有
+daily_spoken	full		wowanshangyoudianshi	我晚上有点事
+daily_spoken	full		mingtianzaoshangbadianjian	明天早上八点见
+daily_spoken	full		zuijingongzuomangbumang	最近工作忙不忙
+daily_spoken	full		zhoumodasuanqunaliwan	周末打算去哪里玩
+daily_spoken	full		waimianhaoxiangxiayule	外面好像下雨了
+daily_spoken	full		jidechumendaibasan	记得出门带把伞
+daily_spoken	full		womashangjiudaolouxiale	我马上就到楼下了
+daily_spoken	full		shaoweidengwowufenzhong	稍微等我五分钟
+daily_spoken	full		zhejianshijiaogeiwoba	这件事交给我吧
+daily_spoken	full		buyongtaidanxinzhegewenti	不用太担心这个问题
+daily_spoken	full		nijuedezhegezhuyizenmeyang	你觉得这个主意怎么样
+daily_spoken	full		wowanquantongyinidekanfa	我完全同意你的看法
+daily_spoken	full		lushangzhuyianquan	路上注意安全
+daily_spoken	full		daolegeiwofagexiaoxi	到了给我发个消息
+daily_spoken	full		zuowanshuidehaihaoma	昨晚睡得还好吗
+daily_spoken	full		jintianxiawuyougehuiyi	今天下午有个会议
+daily_spoken	full		woyijingbawenjianfageinile	我已经把文件发给你了
+daily_spoken	full		mafanbangwoshunbiandaibeikafei	麻烦帮我顺便带杯咖啡
+daily_spoken	full		zhejiacantingdeweidaozhenbucuo	这家餐厅的味道真不错
+daily_spoken	full		xiaciwomenzaiquchiyici	下次我们再去吃一次
+daily_spoken	full		haojiubujianzuijinhaihaoma	好久不见最近还好吗
+daily_spoken	full		shijianguodezhenkuaia	时间过得真快啊
+daily_spoken	full		yizhuanyanyoudaoniandile	一转眼又到年底了
+daily_spoken	full		jinnianguoniandasuanhuijiama	今年过年打算回家吗
+daily_spoken	full		chepiaoyijingmaihaole	车票已经买好了
+daily_spoken	full		gaosushangjintianyoudianduche	高速上今天有点堵车
+daily_spoken	full		zuoditieguoquhuigengkuaiyixie	坐地铁过去会更快一些
+daily_spoken	full		shoujikuaiyaomeidianle	手机快要没电了
+daily_spoken	full		niyoudaichongdianbaoma	你有带充电宝吗
+daily_spoken	full		bangwokanyixiajidianle	帮我看一下几点了
+daily_spoken	full		xianzaichabuduokuaishidianle	现在差不多快十点了
+daily_spoken	full		zaodianxiuxibieaoyele	早点休息别熬夜了
+daily_spoken	full		shenticaishizuizhongyaode	身体才是最重要的
+daily_spoken	full		zuijinjiangwenyaozhuyibaonuan	最近降温要注意保暖
+daily_spoken	full		duohedianreshuixiuxiyixia	多喝点热水休息一下
+daily_spoken	full		zhegezhoumozaijiakanshu	这个周末在家看书
+daily_spoken	full		shunbianbafangjianzhengliyixia	顺便把房间整理一下
+daily_spoken	full		chaoshijintianyouhenduoshuiguodazhe	超市今天有很多水果打折
+daily_spoken	full		womaileyidiancaomeihepingguo	我买了一点草莓和苹果
+daily_spoken	full		wanshangzijizaijiazuofanchi	晚上自己在家做饭吃
+daily_spoken	full		zhedaocaizuoqilaiqishihenjiandan	这道菜做起来其实很简单
+daily_spoken	full		zhiyaofangyidianyanhejiangyou	只要放一点盐和酱油
+daily_spoken	full		weidaowenqilaizhenxianga	味道闻起来真香啊
+daily_spoken	full		nipingshixihuanshenmeyundong	你平时喜欢什么运动
+daily_spoken	full		womeizhoudouhuiqupaobuliangci	我每周都会去跑步两次
+daily_spoken	full		oueryehuiquyouyongguanyouyong	偶尔也会去游泳馆游泳
+daily_spoken	full		jianchiduanlianshentihenyouhaochu	坚持锻炼身体很有好处
+daily_spoken	full		zhebudianyingzhendefeichangganren	这部电影真的非常感人
+daily_spoken	full		qianglietuijianniyoukongqukankan	强烈推荐你有空去看看
+daily_spoken	full		dianyingyuandezuoweiyijingxuanhaole	电影院的座位已经选好了
+daily_spoken	full		womentiqianshifenzhongguoquba	我们提前十分钟过去吧
+daily_spoken	full		gangcainagedianhuashishuidalaide	刚才那个电话是谁打来的
+daily_spoken	full		kuaidiyijingfangzaimenkouguizilile	快递已经放在门口柜子里了
+daily_spoken	full		wodaihuierxialouqunayixia	我待会儿下楼去拿一下
+daily_spoken	full		yaoshihaoxiangwangzaizhuozishangle	钥匙好像忘在桌子上了
+daily_spoken	full		haihaojialihaiyouyibabeiyongyaoshi	还好家里还有一把备用钥匙
+daily_spoken	full		jintianxinqingtebiehao	今天心情特别好
+daily_spoken	full		yangguangshaizaishenshangnuanyangyangde	阳光晒在身上暖洋洋的
+daily_spoken	full		gongyuanliyouhenduorenzaisanbu	公园里有很多人在散步
+daily_spoken	full		chuntianlailehuadoukaile	春天来了花都开了
+daily_spoken	full		paichulaidezhaopiantebiehaokan	拍出来的照片特别好看
+daily_spoken	full		fadaopengyouquangeidajiakankan	发到朋友圈给大家看看
+daily_spoken	full		nishuodezhenshitaiyoudaolile	你说的真是太有道理了
+daily_spoken	full		wozhiqianzenmemeixiangdaone	我之前怎么没想到呢
+daily_spoken	full		haishinixiangdebijiaozhoudao	还是你想得比较周到
+daily_spoken	full		nawomenjiuzhemedingleba	那我们就这么定了吧
+daily_spoken	full		youshenmebianhuasuishilianxiwo	有什么变化随时联系我
+daily_spoken	full		buhaoyisirangnijiudengle	不好意思让你久等了
+daily_spoken	full		meiguanxiwoyegangdaoyihuier	没关系我也刚到一会儿
+daily_spoken	full		womenzhaogeanjingdedifangliaoliaotian	我们找个安静的地方聊聊天
+daily_spoken	full		zhefujinyouyijiahenanjingdechaguan	这附近有一家很安静的茶馆
+daily_spoken	full		niyaohelvchahaishihongcha	你要喝绿茶还是红茶
+daily_spoken	full		suibianlaiyibeiwenshuijiukeyi	随便来一杯温水就可以
+daily_spoken	full		zuijinzaixueyimenxindekecheng	最近在学一门新的课程
+daily_spoken	full		meitianwanshangchouyigexiaoshixuexi	每天晚上抽一个小时学习
+daily_spoken	full		suiranyoudiannandanshihenyouyisi	虽然有点难但是很有意思
+daily_spoken	full		manmanlaibuyaogeizijitaidayali	慢慢来不要给自己太大压力
+daily_spoken	full		xiangxinniyidingkeyizuodaode	相信你一定可以做到的
+daily_spoken	full		xiexieniyizhiyilaidezhichi	谢谢你一直以来的支持
+daily_spoken	full		dajiayiqinulibashiqingzuohao	大家一起努力把事情做好
+daily_spoken	full		zhegewentiqishimeiyounamefuza	这个问题其实没有那么复杂
+daily_spoken	full		huangejiaoduxiangjiuhuihuorankailang	换个角度想就会豁然开朗
+daily_spoken	full		nijintiankanqilaijingshenhenhao	你今天看起来精神很好
+daily_spoken	full		zuotianwanshangzhongyushuilegehaojue	昨天晚上终于睡了个好觉
+daily_spoken	full		zaoshangqilaiheleyiwanxiaomizhou	早上起来喝了一碗小米粥
+daily_spoken	full		louxiaxinkaileyijiamianbaodian	楼下新开了一家面包店
+daily_spoken	full		gangchuludemianbaotebiesongruan	刚出炉的面包特别松软
+daily_spoken	full		woshunlumailelianggedaihuilai	我顺路买了两个带回来
+daily_spoken	full		xiawuedeshihoukeyidiandianduzi	下午饿的时候可以垫垫肚子
+daily_spoken	full		waimianfenghendabachuanghuguanshangba	外面风很大把窗户关上吧
+daily_spoken	full		kongtiaowendubuyaotiaodetaidi	空调温度不要调得太低
+daily_spoken	full		ershiliudushizuishufudewendu	二十六度是最舒服的温度
+daily_spoken	full		zheshougedexuanlvzhenhaoting	这首歌的旋律真好听
+daily_spoken	full		woyijingxunhuanbofanghaojibianle	我已经循环播放好几遍了
+daily_spoken	full		gecixiedeyehendadongrenxin	歌词写得也很打动人心
+daily_spoken	full		niyoukongdeshihoubangwokanyiyan	你有空的时候帮我看一眼
+daily_spoken	full		buzhaojimingtianhuifuwojiuxing	不着急明天回复我就行
+daily_spoken	full		xinkunilezaodianxiabanhuijiaba	辛苦你了早点下班回家吧
+daily_spoken	full		jintianzongsuanbarenwuquanbuwanchengle	今天总算把任务全部完成了
+daily_spoken	full		keyiananxinxinguogezhoumole	可以安安心心过个周末了
+daily_spoken	full		mingtianshuidaoziranxingzhenxingfu	明天睡到自然醒真幸福
+daily_spoken	full		youshenmexuyaobangmangdejinguanshuo	有什么需要帮忙的尽管说
+daily_spoken	full		dajiadoushilaopengyoubuyongkeqi	大家都是老朋友不用客气
+daily_spoken	full		zhunishengrikuailexinxiangshicheng	祝你生日快乐心想事成
+daily_spoken	full		xiwangxindeyinianyiqieshunli	希望新的一年一切顺利
+daily_spoken	full		pingpingananjiushizuidadefuqi	平平安安就是最大的福气
+daily_spoken	full		zhejianshishuolaihuazhang	这件事说来话长
+daily_spoken	full		dengjianmianlewozaimanmangennishuo	等见面了我再慢慢跟你说
+daily_spoken	full		jintianxianliaodaozheliba	今天先聊到这里吧
+daily_spoken	full		wananzuogehaomeng	晚安做个好梦
+daily_spoken	full		mingtianjianbujianbusan	明天见不见不散
+daily_spoken	full		zhenshiyichangyukuaidelvxing	真是一场愉快的旅行
+daily_spoken	full		xiaciyoujihuihaiyaozailaiyici	下次有机会还要再来一次
+daily_spoken	full		fengjingmeiderangrenliulianwangfan	风景美得让人流连忘返
+daily_spoken	full		kongqiqingxinrangrenxinqingshuchang	空气清新让人心情舒畅
+daily_spoken	full		shandingshangdeshiyefeichangkaikuo	山顶上的视野非常开阔
+daily_spoken	full		yuanchukeyikandaolianmiandequnshan	远处可以看到连绵的群山
+daily_spoken	full		xiaoxilideshuiqingchejiandi	小溪里的水清澈见底
+copula_classifier	full		woshiyigebing	我是一个兵
+copula_classifier	full		woshiyigechengxuyuan	我是一个程序员
+copula_classifier	full		woshiyigexuesheng	我是一个学生
+copula_classifier	full		woshiyigeputongren	我是一个普通人
+copula_classifier	full		tashiyigehaoren	他是一个好人
+copula_classifier	full		tashiyigehenrenzhenderen	他是一个很认真的人
+copula_classifier	full	我姐姐在医院工作，	tashiyigeyisheng	她是一个医生
+copula_classifier	full	王阿姨退休前在学校教书，	tashiyigehaolaoshi	她是一个好老师
+copula_classifier	full		nishishui	你是谁
+copula_classifier	full		tashishui	他是谁
+copula_classifier	full		zheshishuideshouji	这是谁的手机
+copula_classifier	full		nashishenmedongxi	那是什么东西
+copula_classifier	full		zheshiyigehenhaodejihui	这是一个很好的机会
+copula_classifier	full		zheshiyigezhongyaodewenti	这是一个重要的问题
+copula_classifier	full		nashiyiduannanwangdehuiyi	那是一段难忘的回忆
+copula_classifier	full		tashiyiweijingyanfengfudezhuanjia	他是一位经验丰富的专家
+copula_classifier	full		laileyiweixintongshi	来了一位新同事
+copula_classifier	full		jialiyangleyizhixiaomao	家里养了一只小猫
+copula_classifier	full		yuanziliyouyizhixiaogou	院子里有一只小狗
+copula_classifier	full		shushangtingzheyizhixiaoniao	树上停着一只小鸟
+copula_classifier	full		heliyouzheyitiaoyu	河里游着一条鱼
+copula_classifier	full		jieshangxinkaileyijiashudian	街上新开了一家书店
+copula_classifier	full		womaileyijianxinyifu	我买了一件新衣服
+copula_classifier	full		chuanleyijianbaisedechenshan	穿了一件白色的衬衫
+copula_classifier	full		zhuoshangfangzheyibenshu	桌上放着一本书
+copula_classifier	full		wozuijinduleyibenhaoshu	我最近读了一本好书
+copula_classifier	full		qiangshangguazheyizhangditu	墙上挂着一张地图
+copula_classifier	full		paileyizhangquanjiafuzhaopian	拍了一张全家福照片
+copula_classifier	full		maileyizhangqubeijingdegaotiepiao	买了一张去北京的高铁票
+copula_classifier	full		heleyibeireniunai	喝了一杯热牛奶
+copula_classifier	full		daoleyibeiwenkaishui	倒了一杯温开水
+copula_classifier	full		chileyiwanniuroumian	吃了一碗牛肉面
+copula_classifier	full		shengleyiwanmifan	盛了一碗米饭
+copula_classifier	full		qieleyikuaixigua	切了一块西瓜
+copula_classifier	full		chileyikuaiqiaokelidangao	吃了一块巧克力蛋糕
+copula_classifier	full		menkoutingzheyiliangzixingche	门口停着一辆自行车
+copula_classifier	full		lubiankaiguoyilianggongjiaoche	路边开过一辆公交车
+copula_classifier	full		xialeyichangdayu	下了一场大雨
+copula_classifier	full		kanleyichangjingcaidebisai	看了一场精彩的比赛
+copula_classifier	full		zuoleyichangqiguaidemeng	做了一场奇怪的梦
+copula_classifier	full		chileyidunfengshengdewancan	吃了一顿丰盛的晚餐
+copula_classifier	full		maileyishuangpaobuxie	买了一双跑步鞋
+copula_classifier	full		daizheyifuyanjing	戴着一副眼镜
+copula_classifier	full		xieleyipianwenzhang	写了一篇文章
+copula_classifier	full		changleyishoulaoge	唱了一首老歌
+copula_classifier	full		hualeyifushanshuihua	画了一幅山水画
+copula_classifier	full		zhongleyikepingguoshu	种了一棵苹果树
+copula_classifier	full		zhaileyiduoxiaohonghua	摘了一朵小红花
+copula_classifier	full		chileyikecaomei	吃了一颗草莓
+copula_classifier	full		fuleyiliganmaoyao	服了一粒感冒药
+copula_classifier	full		paileyibujilupian	拍了一部纪录片
+copula_classifier	full		maileyitaibijibendiannao	买了一台笔记本电脑
+copula_classifier	full		zhuangleyitaoxinjiaju	装了一套新家具
+copula_classifier	full		qianleyifenhetong	签了一份合同
+copula_classifier	full		liuleyiduanyuyinxiaoxi	留了一段语音消息
+copula_classifier	full		xiuleyizuokuahaidaqiao	修了一座跨海大桥
+copula_classifier	full		gaileyidongjiaoxuelou	盖了一栋教学楼
+copula_classifier	full		zheshiyizhongzhengchangdexianxiang	这是一种正常的现象
+copula_classifier	full		meigerendouyouzijidexiangfa	每个人都有自己的想法
+copula_classifier	full		zhegewentiyoulianggejiejuefangan	这个问题有两个解决方案
+copula_classifier	full		womensangeyiqiqutushuguan	我们三个一起去图书馆
+copula_classifier	full		zhejitiantianqidouhenqinglang	这几天天气都很晴朗
+copula_classifier	full		najigetongxuedouyijingdaole	那几个同学都已经到了
+copula_classifier	full		bangexiaoshijiunengzouwan	半个小时就能走完
+copula_classifier	full		zhenggechengshidouanjingxialaile	整个城市都安静下来了
+copula_classifier	full		chilelianggeshaobing	吃了两个烧饼
+copula_classifier	full		laoleyizhangcongyoubing	烙了一张葱油饼
+copula_classifier	full		maileyiheyuebing	买了一盒月饼
+copula_classifier	full		geiniyikuaibinggan	给你一块饼干
+copula_classifier	full		shengleyichangdabing	生了一场大病
+copula_classifier	full		kanwangyiweibingren	看望一位病人
+copula_classifier	full		fangleliangkuaibing	放了两块冰
+copula_classifier	full		tashiyiminglaobing	他是一名老兵
+copula_classifier	full		duiwuliyouhaojigexinbing	队伍里有好几个新兵
+copula_classifier	full		zhebadaodedaobinghenjieshi	这把刀的刀柄很结实
+copula_classifier	full		shoulinazheyibayusan	手里拿着一把雨伞
+copula_classifier	full		banleyibayiziguolai	搬了一把椅子过来
+copula_classifier	full		duanzheyipanshuiguo	端着一盘水果
+copula_classifier	full		paoleyihulongjingcha	泡了一壶龙井茶
+copula_classifier	full		dianleyizhilazhu	点了一支蜡烛
+copula_classifier	full		nazheyizhigangbi	拿着一支钢笔
+copula_classifier	full	今天是妈妈生日，	songletayishuxianhua	送了她一束鲜花
+copula_classifier	full		tizheyilanzijidan	提着一篮子鸡蛋
+copula_classifier	full		beizheyigeshuangjianbao	背着一个双肩包
+copula_classifier	full		daizheyidingcaomao	戴着一顶草帽
+copula_classifier	full		xizheyitiaohonglingjin	系着一条红领巾
+copula_classifier	full		puleyitiaoganjingdemaojin	铺了一条干净的毛巾
+copula_classifier	full		xieleyifengganxiexin	写了一封感谢信
+copula_classifier	full		jileyigekuaidibaoguo	寄了一个快递包裹
+copula_classifier	full		tichuleyigeguanjianwenti	提出了一个关键问题
+copula_classifier	full		yangchengleyigehaoxiguan	养成了一个好习惯
+copula_classifier	full		zhangwoleyimenwaiyu	掌握了一门外语
+copula_classifier	full		xuedaoleyixiangxinjineng	学到了一项新技能
+copula_classifier	full		wanchengleyijiandashi	完成了一件大事
+copula_classifier	full		jiejueleyigedananti	解决了一个大难题
+copula_classifier	full		zheshiyigequanxindekaishi	这是一个全新的开始
+copula_classifier	full		nashiyigeyangguangmingmeidezaochen	那是一个阳光明媚的早晨
+copula_classifier	full		woyouyigexiaoxiaodeyuanwang	我有一个小小的愿望
+copula_classifier	full		niyoushenmehaodejianyima	你有什么好的建议吗
+copula_classifier	full		tayouyikeshanliangdexin	他有一颗善良的心
+de_di_de_zai	full		renzhendetaidurangrenjingpei	认真的态度让人敬佩
+de_di_de_zai	full		renzhenditinglaoshijiangke	认真地听老师讲课
+de_di_de_zai	full		jintianzuoyexiedefeichangrenzhen	今天作业写得非常认真
+de_di_de_zai	full		kaixindexiaorongguazailianshang	开心的笑容挂在脸上
+de_di_de_zai	full		kaixindixiaoleqilai	开心地笑了起来
+de_di_de_zai	full		dajiawandefeichangkaixin	大家玩得非常开心
+de_di_de_zai	full		feikuaidesuduchongguozhongdian	飞快的速度冲过终点
+de_di_de_zai	full		feikuaidipaoxiangcaochang	飞快地跑向操场
+de_di_de_zai	full		shijianguodefeikuai	时间过得飞快
+de_di_de_zai	full		anjingdetushuguanshihekanshu	安静的图书馆适合看书
+de_di_de_zai	full		anjingdizuozaijiaoluolikanshu	安静地坐在角落里看书
+de_di_de_zai	full		fangjianlidasaodeganganjingjing	房间里打扫得干干净净
+de_di_de_zai	full		naixindijiedameiyigewenti	耐心地解答每一个问题
+de_di_de_zai	full		zaixidijianchaleyibiandaima	仔细地检查了一遍代码
+de_di_de_zai	full		manmandizouhuiqule	慢慢地走回去了
+de_di_de_zai	full		qiaoqiaodituikailefangmen	悄悄地推开了房门
+de_di_de_zai	full		qingqingdifangzaizhuozishang	轻轻地放在桌子上
+de_di_de_zai	full		jinjindiwozhutadeshuangshou	紧紧地握住他的双手
+de_di_de_zai	full		jianjiandimingbaileqizhongdedaoli	渐渐地明白了其中的道理
+de_di_de_zai	full		buduanditigaozijideshuiping	不断地提高自己的水平
+de_di_de_zai	full		yonggandimianduigezhongtiaozhan	勇敢地面对各种挑战
+de_di_de_zai	full		shunliditongguoleqimokaoshi	顺利地通过了期末考试
+de_di_de_zai	full		chenggongdijiejuelejishunanti	成功地解决了技术难题
+de_di_de_zai	full		qingchudijidenatiandeqingjing	清楚地记得那天的情景
+de_di_de_zai	full		tashuodefeichangyoudaoli	他说得非常有道理
+de_di_de_zai	full		zhedunfanzuodezhenhaochi	这顿饭做得真好吃
+de_di_de_zai	full		hanzixiedefeichangpiaoliang	汉字写得非常漂亮
+de_di_de_zai	full		gechangdezhenhaoting	歌唱得真好听
+de_di_de_zai	full		paodebishuidoukuai	跑得比谁都快
+de_di_de_zai	full		tiaodefeichanggao	跳得非常高
+de_di_de_zai	full		xiangdetaijiandanle	想得太简单了
+de_di_de_zai	full		gandepiaoliang	干得漂亮
+de_di_de_zai	full		leidezhibuqiyaolai	累得直不起腰来
+de_di_de_zai	full		jidetuantuanzhuan	急得团团转
+de_di_de_zai	full		xiaodehebulongzui	笑得合不拢嘴
+de_di_de_zai	full		qideshuobuchuhualai	气得说不出话来
+de_di_de_zai	full		lengdesesefadou	冷得瑟瑟发抖
+de_di_de_zai	full		redemantoudahan	热得满头大汗
+de_di_de_zai	full		mangdebukekaijiao	忙得不可开交
+de_di_de_zai	full		meidexiangyifuhua	美得像一幅画
+de_di_de_zai	full		wozaijialikanshune	我在家里看书呢
+de_di_de_zai	full		qingzaishuoyibianhaoma	请再说一遍好吗
+de_di_de_zai	full		tazhengzaihuiyishikaihui	他正在会议室开会
+de_di_de_zai	full		womenxiacizailiaoba	我们下次再聊吧
+de_di_de_zai	full		wenjianfangzaizhuozishang	文件放在桌子上
+de_di_de_zai	full		zaijiezailijixunuli	再接再厉继续努力
+de_di_de_zai	full		buyaozaiyouyubujuele	不要再犹豫不决了
+de_di_de_zai	full		xianzaizaichufakenenglaibujile	现在再出发可能来不及了
+de_di_de_zai	full		xianchifanzaiqusanbu	先吃饭再去散步
+de_di_de_zai	full		jintianbuzaibangongshi	今天不在办公室
+de_di_de_zai	full		guojitianwozaiqukanwangni	过几天我再去看望你
+de_di_de_zai	full		yizaiqiangdiaoanquanwenti	一再强调安全问题
+de_di_de_zai	full		shizaibuhaoyisidaraole	实在不好意思打扰了
+de_di_de_zai	full		zaisanquerenmeiyouyilou	再三确认没有遗漏
+de_di_de_zai	full		buzaihubierenzenmekan	不在乎别人怎么看
+de_di_de_zai	full		zaiguowufenzhongjiudaole	再过五分钟就到了
+de_di_de_zai	full		nixianzaizainalishangban	你现在在哪里上班
+de_di_de_zai	full		yihouyoujihuizaihezuo	以后有机会再合作
+de_di_de_zai	full		cunzaiyidingdejishufengxian	存在一定的技术风险
+de_di_de_zai	full		bunengzaituoyanxiaqule	不能再拖延下去了
+de_di_de_zai	full		qingwenxishoujianzainali	请问洗手间在哪里
+de_di_de_zai	full		bashufangzainalijiuxing	把书放在那里就行
+de_di_de_zai	full		nishinayinianbiyede	你是哪一年毕业的
+de_di_de_zai	full		nayiniandongtiantebieleng	那一年冬天特别冷
+de_di_de_zai	full		nagefangangengheliyixie	哪个方案更合理一些
+de_di_de_zai	full		nagefanganyijingbeifoujuele	那个方案已经被否决了
+de_di_de_zai	full		jintianzhongwuqunalichifan	今天中午去哪里吃饭
+de_di_de_zai	full		woyiqianquguonagechengshi	我以前去过那个城市
+de_di_de_zai	full		nayouzhemepianyideshiqing	哪有这么便宜的事情
+de_di_de_zai	full		najiuanzhaonishuodebanba	那就按照你说的办吧
+de_di_de_zai	full		buguanshinazhongqingkuangdouyaozhunbeihao	不管是哪种情况都要准备好
+de_di_de_zai	full		naxiewentidouyijingjiejuele	那些问题都已经解决了
+de_di_de_zai	full		jintianwanshangzaijiazuofan	今天晚上在家做饭
+de_di_de_zai	full		renzhenwanchengjiatingzuoye	认真完成家庭作业
+de_di_de_zai	full		zuoyigechengshishouxinderen	做一个诚实守信的人
+de_di_de_zai	full		zuochuzhengquedejueding	做出正确的决定
+de_di_de_zai	full		zhejianshiyounilaizuozhu	这件事由你来做主
+de_di_de_zai	full		meitianjianchizuozaocao	每天坚持做早操
+de_di_de_zai	full		zheshiyibujingdiandewenxuezuopin	这是一部经典的文学作品
+de_di_de_zai	full		zaituanduizhongfahuizhongyaozuoyong	在团队中发挥重要作用
+de_di_de_zai	full		zuoweiyiminggongchengshiyaoyanjin	作为一名工程师要严谨
+de_di_de_zai	full		shuangfangdachenglezhanlvehezuo	双方达成了战略合作
+de_di_de_zai	full		gongzuotaidufeichangjiji	工作态度非常积极
+de_di_de_zai	full		zhuangmozuoyangshimeiyouyongde	装模作样是没有用的
+de_di_de_zai	full		zhoumoqupengyoujializuoke	周末去朋友家里做客
+de_di_de_zai	full		tapingshixiezuofenggehenjianjie	他平时写作风格很简洁
+de_di_de_zai	full		tazhangdehaoxiangtababa	他长得好像他爸爸
+de_di_de_zai	full		dongwuyuanliyouliangtoudaxiang	动物园里有两头大象
+de_di_de_zai	full		wowanquanxiangxinnidenengli	我完全相信你的能力
+de_di_de_zai	full		womenyaohuxiangbangzhugongtongjinbu	我们要互相帮助共同进步
+de_di_de_zai	full		haoxiangyaoxiayudeyangzi	好像要下雨的样子
+de_di_de_zai	full		geiquanbantongxuepaiyizhanghezhaoxiangpian	给全班同学拍一张合照相片|给全班同学拍一张合照
+de_di_de_zai	full		xiangxianglibizhishigengzhongyao	想象力比知识更重要
+de_di_de_zai	full		shishizhenxiangzhongyushuiluoshichule	事实真相终于水落石出了
+de_di_de_zai	full		anxufenpeigonggongziyuan	按需分配公共资源
+de_di_de_zai	full		yuediqianbazhebizhangjieqing	月底前把这笔账结清
+de_di_de_zai	full		chumenzaiwaiyaobaoguanhaosuishencaiwu	出门在外要保管好随身财物
+de_di_de_zai	full		tayijingbaqiankuanquanbuhaiqingle	他已经把欠款全部还清了
+de_di_de_zai	full		zhejianshigentayidianguanxidoumeiyou	这件事跟他一点关系都没有
+de_di_de_zai	full	我姐姐工作很有条理，	tameitianbarichenganpaidejingjingyoutiao	她每天把日程安排得井井有条
+verbal_complements	full		woturanxiangqilaiyijianshi	我突然想起来一件事
+verbal_complements	full		zhejuhuawoshizaitingbudong	这句话我实在听不懂
+verbal_complements	full		zuotianwanshangyizhishuibuzhao	昨天晚上一直睡不着
+verbal_complements	full		daochudouzhaobudaowodeyanjing	到处都找不到我的眼镜
+verbal_complements	full		zaibuzoujiulaibujiganhuochele	再不走就来不及赶火车了
+verbal_complements	full		zhezhongzaoyinzhenrangrenshoubuliao	这种噪音真让人受不了
+verbal_complements	full		shizhongxindefangzishizaimaibuqi	市中心的房子实在买不起
+verbal_complements	full		zhemeduodanciyixiazijibuzhu	这么多单词一下子记不住
+verbal_complements	full		zitaixiaolegenbenkanbuqingchu	字太小了根本看不清楚
+verbal_complements	full		bazhegewentichedigaoqingchu	把这个问题彻底搞清楚
+verbal_complements	full		zhongyubalailongqumainongmingbaile	终于把来龙去脉弄明白了
+verbal_complements	full		tacongfangjianlizoulechulai	他从房间里走了出来
+verbal_complements	full		bashoujicongkoudailinachulai	把手机从口袋里拿出来
+verbal_complements	full		xianbaxinglifangxialaixiuxiyixia	先把行李放下来休息一下
+verbal_complements	full		kuaidianpaoguoqubangtayiba	快点跑过去帮他一把
+verbal_complements	full		yibuyibupashangshanding	一步一步爬上山顶
+verbal_complements	full		bashufanghuiyuanlaidejiazishang	把书放回原来的架子上
+verbal_complements	full		balajishunshoudaixiaqurengdiao	把垃圾顺手带下去扔掉
+verbal_complements	full		jianchibazhebenshuduwan	坚持把这本书读完
+verbal_complements	full		jintianyidingyaobabaogaoxiewan	今天一定要把报告写完
+verbal_complements	full		bazhuozicaganjingzaichifan	把桌子擦干净再吃饭
+verbal_complements	full		yifuyijingxiganjingliangqilaile	衣服已经洗干净晾起来了
+verbal_complements	full		menchuangdouyijingsuohaole	门窗都已经锁好了
+verbal_complements	full		dongxiquanbushoushituodangle	东西全部收拾妥当了
+verbal_complements	full		zhedaoshuxuetiwozuochulaile	这道数学题我做出来了
+verbal_complements	full		xiangbuchugenghaodebanfale	想不出更好的办法了
+verbal_complements	full		mangleyizhengtianshizaichibuxiao	忙了一整天实在吃不消
+verbal_complements	full		rentaiduolegenbenjibushangqu	人太多了根本挤不上去
+verbal_complements	full		zhepinggainingdetaijindabukai	这瓶盖拧得太紧打不开
+verbal_complements	full		chuanghuguanbuyanyoudianloufeng	窗户关不严有点漏风
+verbal_complements	full		zhemeduocaiwomenlianggerenchibuwan	这么多菜我们两个人吃不完
+verbal_complements	full		yigerenshizaimangbuguolai	一个人实在忙不过来
+verbal_complements	full		wanquancaibudaogushidejieju	完全猜不到故事的结局
+verbal_complements	full		duobukaiyingmianchuilaidelengfeng	躲不开迎面吹来的冷风
+verbal_complements	full		fangbuxiaxinlidenafenqiangua	放不下心里的那份牵挂
+verbal_complements	full		kandechutajintianfeichanggaoxing	看得出他今天非常高兴
+verbal_complements	full		tingdechutahualiyouhua	听得出他话里有话
+verbal_complements	full		shuobudingmingtianjiuhuichutaiyang	说不定明天就会出太阳
+verbal_complements	full		guaibudejintianlushangzhemedu	怪不得今天路上这么堵
+verbal_complements	full		henbudemashangfeidaohaibianqudujia	恨不得马上飞到海边去度假
+verbal_complements	full		shebudelikaishenghuoduoniandechengshi	舍不得离开生活多年的城市
+verbal_complements	full		gubushangchiwufanjiuganqukaihui	顾不上吃午饭就赶去开会
+verbal_complements	full		tanbushangyouduomejingtong	谈不上有多么精通
+verbal_complements	full		suandeshangshihangyelidejiaojiaozhe	算得上是行业里的佼佼者
+verbal_complements	full		bibushangyiqiannamerenaole	比不上以前那么热闹了
+verbal_complements	full		genbushanglaoshidejiangkejiezou	跟不上老师的讲课节奏
+verbal_complements	full		peideshangzhefenrongyuhezhangsheng	配得上这份荣誉和掌声
+verbal_complements	full		duideqizijideliangxin	对得起自己的良心
+verbal_complements	full		jinbuqishijiandekaoyan	禁不起时间的考验|经不起时间的考验
+verbal_complements	full		tibuqiyidianjingshenlai	提不起一点精神来
+verbal_complements	full		dabuqijingshenlaigongzuo	打不起精神来工作
+verbal_complements	full		qiaobuqirenhenulishenghuoderenshibuduide	瞧不起任何努力生活的人是不对的
+verbal_complements	full		jiaobuxingyigezhuangshuideren	叫不醒一个装睡的人
+verbal_complements	full		liubuzhucongcongliushideshiguang	留不住匆匆流逝的时光
+verbal_complements	full		dangbuzhuchuntiandejiaobu	挡不住春天的脚步
+verbal_complements	full		cangbuzhulianshangdexiyue	藏不住脸上的喜悦
+verbal_complements	full		renbuzhuxiaochushenglai	忍不住笑出声来
+verbal_complements	full		tingbuxiaqianjindejiaobu	停不下前进的脚步
+verbal_complements	full		wangbulenaduanmeihaodesuiyue	忘不了那段美好的岁月
+verbal_complements	full		gaidiaotuoyandehuaimaobing	改掉拖延的坏毛病
+verbal_complements	full		guandiaoshoujianxinshuijiao	关掉手机安心睡觉
+verbal_complements	full		shandiaoduoyudechongfuwenjian	删掉多余的重复文件
+verbal_complements	full		tuodiaohouhoudewaitao	脱掉厚厚的外套
+verbal_complements	full		heguangbeizilideniunai	喝光杯子里的牛奶
+verbal_complements	full		huaguangleshenshangsuoyoudelinghuaqian	花光了身上所有的零花钱
+verbal_complements	full		yongwanlezuihouyigedian	用完了最后一格电
+verbal_complements	full		xuehuidulisikaowenti	学会独立思考问题
+verbal_complements	full		yangchengzaoshuizaoqidehaoxiguan	养成早睡早起的好习惯
+verbal_complements	full		xiechengyipianwanzhengdediaochabaogao	写成一篇完整的调查报告
+verbal_complements	full		fanyichengtongshunliuchangdezhongwen	翻译成通顺流畅的中文
+verbal_complements	full		badawentichaifenchengxiaorenwu	把大问题拆分成小任务
+verbal_complements	full		huizongchengyizhangqingxidebiaoge	汇总成一张清晰的表格
+verbal_complements	full		shengjidaozuixindexitongbanben	升级到最新的系统版本
+verbal_complements	full		qiehuandaojingyinmoshi	切换到静音模式
+verbal_complements	full		lianjiedaogongsidewuxianwangluo	连接到公司的无线网络
+verbal_complements	full		baocundaobendicipanmulu	保存到本地磁盘目录
+verbal_complements	full		fasonggeixiangmuzudesuoyouchengyuan	发送给项目组的所有成员
+verbal_complements	full		tijiaogeishangjibumenshenpi	提交给上级部门审批
+verbal_complements	full		zhuanjiaogeifuzeshouhoufuwudetongshi	转交给负责售后服务的同事
+verbal_complements	full		fenxianggeishenbiandepengyoumen	分享给身边的朋友们
+verbal_complements	full		zhanqilaihuodongyixiajingu	站起来活动一下筋骨
+verbal_complements	full		zuoxialaihaohaoshangliangyixia	坐下来好好商量一下
+verbal_complements	full		jingxiaxinlairenzhendujiyeshu	静下心来认真读几页书
+verbal_complements	full		tingxialaixinshanglubiandefengjing	停下来欣赏路边的风景
+verbal_complements	full		liuxialaiyiqichiwanfanba	留下来一起吃晚饭吧
+verbal_complements	full		huoxiaqujiuyouwuxianxiwang	活下去就有无限希望
+verbal_complements	full		jianchixiaquyidingnengkandaochengxiao	坚持下去一定能看到成效
+verbal_complements	full		bayouliangchuantongchuanchengxiaqu	把优良传统传承下去
+verbal_complements	full		bahuiyijingshenluoshidaowei	把会议精神落实到位
+verbal_complements	full		bagexiangzhunbeigongzuozuozhashi	把各项准备工作做扎实
+context_homophones	full	依法保障公民的合法	quanli	权利
+context_homophones	full	严禁任何部门滥用公共	quanli	权力
+context_homophones	full	大家齐心协力竭尽	quanli	全力
+context_homophones	full	群众向上级部门如实地	fanying	反映
+context_homophones	full	吃海鲜之后身体出现了过敏	fanying	反应
+context_homophones	full	空气和水是人类生存所	bixu	必需
+context_homophones	full	我们每个人都	bixu	必须
+context_homophones	full	本次统计数据时间	jiezhi	截至
+context_homophones	full	网上报名通道已经正式	jiezhi	截止
+context_homophones	full	面对复杂多变的国际	xingshi	形势
+context_homophones	full	展现出丰富多样的艺术表现	xingshi	形式
+context_homophones	full	国家立法机关依法	zhiding	制定
+context_homophones	full	双方经过协商共同	zhiding	制订|制定
+context_homophones	full	公安机关对这起案件立案	zhencha	侦查
+context_homophones	full	前线部队派出精锐小分队潜入敌后	zhencha	侦察
+context_homophones	full	数学家在黑板上推导出新的	gongshi	公式
+context_homophones	full	前线部队向敌军阵地发起了猛烈	gongshi	攻势
+context_homophones	full	我明天要去外地出差办点	gongshi	公事
+context_homophones	full	这位老医生一辈子坚守高尚的	yide	医德
+context_homophones	full	请调整一下表格里的参数	shuzhi	数值
+context_homophones	full	春风吹绿了柳树的	shuzhi	树枝
+context_homophones	full	请输入账号和密码点击	denglu	登录
+context_homophones	full	台风预计今天傍晚在沿海地区	denglu	登陆
+context_homophones	full	系统从明天起正式	qiyong	启用
+context_homophones	full	大胆提拔和	qiyong	起用|启用
+context_homophones	full	健全社会主义民主与	fazhi	法治
+context_homophones	full	加强企业内部的规章与	fazhi	法制
+context_homophones	full	在家人陪伴下愉快地	duguo	度过
+context_homophones	full	齐心协力帮助受灾群众	duguo	渡过
+context_homophones	full	出门约会前她对着镜子精心	huazhuang	化妆
+context_homophones	full	特工人员巧妙地	huazhuang	化装
+context_homophones	full	火山在沉寂百年之后突然	baofa	爆发
+context_homophones	full	山洪在暴雨之后突然	baofa	暴发
+context_homophones	full	这家创业公司今年首次实现了	yingli	盈利
+context_homophones	full	公立医院是不以赚钱为目的的非	yingli	营利
+context_homophones	full	春天的阳光让山顶的积雪慢慢	ronghua	融化
+context_homophones	full	上千度的高温把钢铁彻底	ronghua	熔化
+context_homophones	full	把一勺白糖放进温水里慢慢	ronghua	溶化|融化
+context_homophones	full	这在公司发展史上是一个重要的	licheng	里程
+context_homophones	full	回顾过去几十年艰苦奋斗的光辉	licheng	历程
+context_homophones	full	必须划清合法与非法的明确	jiexian	界限
+context_homophones	full	两条跑道之间画着清晰的白色	jiexian	界线
+context_homophones	full	他为科学事业奋斗了	zhongsheng	终生|终身
+context_homophones	full	享有这项荣誉称号	zhongshen	终身
+context_homophones	full	打字的过程中要维护一个上下文窗口，这样才能推荐出来最	heshi	合适
+context_homophones	full	请问明天的航班	heshi	何时
+context_homophones	full	不知找我究竟所为何事，到底有	heshi	何事
+context_homophones	full	感觉第一候选字有时候不那么	kaopu	靠谱
+context_homophones	full	第四和第五个候选究竟有	duoda	多大
+context_homophones	full	参加本次大会的代表人数	duoda	多达
+context_homophones	full	现在的排序算法还有很大的提升	kongjian	空间
+context_homophones	full	伞兵部队在夜间成功实施了	kongjiang	空降
+context_homophones	full	界面上摆放了几个交互按钮	kongjian	控件
+context_homophones	full	端侧神经网络模型的四比特	lianghua	量化
+context_homophones	full	推进城市夜景照明与街道	lianghua	亮化
+context_homophones	full	为什么不用更新的软件	banben	版本
+context_homophones	full	我哥哥平时为人特别热心，	tashiyigehaoren	他是一个好人
+context_homophones	full	我妹妹平时性格特别温柔，	tashiyigehaoren	她是一个好人
+context_homophones	full	我家小猫咪特别粘人，	tazhenkeai	它真可爱
+context_homophones	full	李老师在讲台上讲了三十年课，	tashenshouxueshengaidai	他深受学生爱戴
+context_homophones	full	张护士每天细心照顾病房里的老人，	tafeichangyounaixin	她非常有耐心
+context_homophones	full	这件衣服的款式和颜色都很显	pinwei	品味|品位
+context_homophones	full	细细品尝这道菜独特的	pinwei	品味|味道
+context_homophones	full	老师耐心地纠正学生的错误	fayin	发音
+context_homophones	full	法院对这起民事纠纷作出了公正	panjue	判决
+context_homophones	full	医院为患者安排了全面的身体	jiancha	检查
+context_homophones	full	检察院依法对犯罪嫌疑人提起	gongsu	公诉
+context_homophones	full	签署这份商业保密	xieyi	协议
+context_homophones	full	向灾区人民表达诚挚的	weiwen	慰问
+context_homophones	full	保持室内空气流通和环境	weisheng	卫生
+context_homophones	full	在激烈的市场竞争中占据绝对	youshi	优势
+context_homophones	full	经过长达三年的刻苦	zuanyan	钻研
+context_homophones	full	取得了令人瞩目的科研	chengguo	成果
+context_homophones	full	承担起应尽的社会	zeren	责任
+context_homophones	full	不断完善基础设施	jianshe	建设
+context_homophones	full	提高全社会的节约环保	yishi	意识
+context_homophones	full	在关键时刻保持清醒的	tounao	头脑
+context_homophones	full	仔细阅读产品使用	shuoming	说明
+context_homophones	full	严格遵守交通规则保障出行	anquan	安全
+context_homophones	full	提供高质量的客户售后	fuwu	服务
+context_homophones	full	深入剖析问题产生的根本	yuanyin	原因
+context_homophones	full	制定切实可行的改进	cuoshi	措施
+context_homophones	full	充分调动员工的工作	jijixing	积极性
+context_homophones	full	营造风清气正的良好	fenwei	氛围
+context_homophones	full	推动传统制造业数字化	zhuanxing	转型
+context_homophones	full	保护珍稀野生动植物的栖息	huanjing	环境
+context_homophones	full	传承和弘扬中华优秀传统	wenhua	文化
+context_homophones	full	培养学生独立思考和解决问题的	nengli	能力
+context_homophones	full	建立长期稳定的合作伙伴	guanxi	关系
+context_homophones	full	这场及时雨缓解了农田的严重	hanqing	旱情
+context_homophones	full	手术进行得非常顺利患者已经脱离	weixian	危险
+context_homophones	full	火车缓缓驶入北京南站	zhantai	站台
+context_homophones	full	飞机准时降落在首都国际	jichang	机场
+context_homophones	full	轮船缓缓靠岸停泊在	matou	码头
+context_homophones	full	阳光透过茂密的树叶洒下斑驳的	guangying	光影
+context_homophones	full	秋风吹过金黄色的稻田翻起层层	daolang	稻浪|波浪
+context_homophones	full	夜空中闪烁着无数颗明亮的	xingxing	星星
+context_homophones	full	海浪拍打着岸边坚硬的	jiaoshi	礁石
+context_homophones	full	图书馆里弥漫着淡淡的油墨	shuxiang	书香
+context_homophones	full	茶杯里飘出一阵清新的茉莉	chaxiang	茶香|花香
+context_homophones	full	妈妈端上一碗热气腾腾的鸡汤	hundun	混沌|馄饨
+context_homophones	full	宇宙大爆炸之初处于一片	hundun	混沌
+context_homophones	full	我们需要认真总结这次失败的	jiaoxun	教训
+context_homophones	full	吸取前人宝贵的历史	jingyan	经验
+context_homophones	full	这幅古画保存得相当	wanzheng	完整
+context_homophones	full	给出了准确无误的标准	daan	答案
+context_homophones	full	双方在友好坦诚的气氛中交换了	yijian	意见
+context_homophones	full	对未来的发展前景充满	xinxin	信心
+context_homophones	full	展现出青年一代昂扬向上的精神	fengmao	风貌
+context_homophones	full	为实现共同的目标而不懈	fendou	奋斗
+polyphones_heteronyms	full		woquyinhangbanlicunkuanyewu	我去银行办理存款业务
+polyphones_heteronyms	full		zhegehangyedefazhanqianjinghenhao	这个行业的发展前景很好
+polyphones_heteronyms	full		chiyousuoduancunyousuozhang	尺有所短寸有所长|各有所长
+polyphones_heteronyms	full		haiziyizhuanyanjiuzhangdale	孩子一转眼就长大了
+polyphones_heteronyms	full		wanlichangchengshishijieqiji	万里长城是世界奇迹
+polyphones_heteronyms	full		womenduihexindaimajinxinglechonggou	我们对核心代码进行了重构
+polyphones_heteronyms	full		qingbuyaochongfutijiaoxiangtongdebiaodan	请不要重复提交相同的表单
+polyphones_heteronyms	full		shentijiankangbishenmedouzhongyao	身体健康比什么都重要
+polyphones_heteronyms	full		chongqingdehuoguoquanguowenming	重庆的火锅全国闻名
+polyphones_heteronyms	full		zhoumozaijiatinggudianyinyue	周末在家听古典音乐
+polyphones_heteronyms	full		taxuehuilesanzhongminzuyueqi	他学会了三种民族乐器
+polyphones_heteronyms	full		zhudajiajierikuaile	祝大家节日快乐
+polyphones_heteronyms	full		jiebierendeshuyidingyaoanshiguihuan	借别人的书一定要按时归还
+polyphones_heteronyms	full		wohaiyoujigewentixiangqingjiao	我还有几个问题想请教
+polyphones_heteronyms	full		jintianwanshangshidianbanzhunshishuijiao	今天晚上十点半准时睡觉
+polyphones_heteronyms	full		zhongwuzaibangongshishuileyijiao	中午在办公室睡了一觉
+polyphones_heteronyms	full		wogerenjuedezhegefanganhenkexing	我个人觉得这个方案很可行
+polyphones_heteronyms	full		taturanchajuedaoqingkuangyouxiebudui	他突然察觉到情况有些不对
+polyphones_heteronyms	full		yudaotufaqingkuangqianwanbuyaozhaoji	遇到突发情况千万不要着急
+polyphones_heteronyms	full		helenongchawanshangfanlaifuqushuibuzhao	喝了浓茶晚上翻来覆去睡不着
+polyphones_heteronyms	full		tianlenglechumenduochuandianbiezhaoliang	天冷了出门多穿点别着凉
+polyphones_heteronyms	full		tachuanzheyijianshenlansedewaitao	他穿着一件深蓝色的外套
+polyphones_heteronyms	full		feijiyijingpingwenzhuolule	飞机已经平稳着陆了
+polyphones_heteronyms	full		womenxianzaijiuzhuoshouzhunbeicailiao	我们现在就着手准备材料
+polyphones_heteronyms	full		yudaokunnanyaobaochichenzhuolengjing	遇到困难要保持沉着冷静
+polyphones_heteronyms	full		beijingshizhongguodeshoudu	北京是中国的首都
+polyphones_heteronyms	full		dajiadoushilaiziwuhusihaidepengyou	大家都是来自五湖四海的朋友
+polyphones_heteronyms	full		woxiazhouyaoqushanghaichuchaisantian	我下周要去上海出差三天
+polyphones_heteronyms	full		zhelianggebanbendexingnengchabuduo	这两个版本的性能差不多
+polyphones_heteronyms	full		shulinlideshumugaoaicencibuqi	树林里的树木高矮参差不齐
+polyphones_heteronyms	full		zhangbaishanshengchanyouzhirenshen	长白山盛产优质人参
+polyphones_heteronyms	full		huanyingdajiayongyuecanjiataolun	欢迎大家踊跃参加讨论
+polyphones_heteronyms	full		genjufankuiyijianjishitiaozhengjihua	根据反馈意见及时调整计划
+polyphones_heteronyms	full		gongchengshizhengzaijifangtiaoshishebei	工程师正在机房调试设备
+polyphones_heteronyms	full		youguanbumenyijingzhankaishenrudiaocha	有关部门已经展开深入调查
+polyphones_heteronyms	full		tongyidiaoduquanwangdejisuanziyuan	统一调度全网的计算资源
+polyphones_heteronyms	full		zhejiachaoshideshucaifeichangpianyi	这家超市的蔬菜非常便宜
+polyphones_heteronyms	full		zuoditiequjichangfeichangfangbian	坐地铁去机场非常方便
+polyphones_heteronyms	full		qianwanbuyaotantuxiaopianyi	千万不要贪图小便宜
+polyphones_heteronyms	full	我妹妹学了十年琴，	tazaiyinyuehuishangtangangqin	她在音乐会上弹钢琴
+polyphones_heteronyms	full		zhezhongxinxingcailiaotanxingfeichanghao	这种新型材料弹性非常好
+polyphones_heteronyms	full		zhanshimenmaozheqianglindanyuchongfeng	战士们冒着枪林弹雨冲锋
+polyphones_heteronyms	full		wozuijinzaiduyibenkexuejiazizhuan	我最近在读一本科学家自传
+polyphones_heteronyms	full		zunlaoaiyoushiyouliangchuantong	尊老爱幼是优良传统
+polyphones_heteronyms	full		womenmeigerendouyinggaijingchangfanxingziji	我们每个人都应该经常反省自己
+polyphones_heteronyms	full		yangchengjieyueyongshuijieshengdianlidexiguan	养成节约用水节省电力的习惯
+polyphones_heteronyms	full		mamabangwochengfan	妈妈帮我盛饭
+polyphones_heteronyms	full		longzhongjuxingshengdadekaimuyishi	隆重举行盛大的开幕仪式
+polyphones_heteronyms	full		tacongxiaojiufeichangxihuanxueshuxue	他从小就非常喜欢学数学
+polyphones_heteronyms	full		tianshangdexingxingduodeshubuqing	天上的星星多得数不清
+polyphones_heteronyms	full		zhegewentisihumeiyoubiaomiannamejiandan	这个问题似乎没有表面那么简单
+polyphones_heteronyms	full		woduizhengtiqingkuangyijingjibenliaojiele	我对整体情况已经基本了解了
+polyphones_heteronyms	full		zhezhenshiyixiangliaobuqideweidachengjiu	这真是一项了不起的伟大成就
+polyphones_heteronyms	full		yiyanwangqusuoyoushujuyimuliaoran	一眼望去所有数据一目了然
+polyphones_heteronyms	full		womenxuyaotuoshanchulikehutousu	我们需要妥善处理客户投诉
+polyphones_heteronyms	full		tongshizhijianpingshixiangchudehenrongqia	同事之间平时相处得很融洽
+polyphones_heteronyms	full		daxuesinianwomenzhuzaitongyijiansushe	大学四年我们住在同一间宿舍
+polyphones_heteronyms	full		tazaizhengbudianyinglibanyanzhujue	他在整部电影里扮演主角
+polyphones_heteronyms	full		congbutongjiaodufenxitongyigewenti	从不同角度分析同一个问题
+polyphones_heteronyms	full		yongchongfendeshishishujushuofuduifang	用充分的事实数据说服对方
+polyphones_heteronyms	full		jintianchuletaiyangwuzilizhennuanhuo	今天出了太阳屋子里真暖和
+polyphones_heteronyms	full		reaihepingfanduizhanzheng	热爱和平反对战争
+polyphones_heteronyms	full		dianjianniuxiazaizuixinanzhuangbao	点击按钮下载最新安装包
+polyphones_heteronyms	full		cheduimanzaierguishunlifanhuijidi	车队满载而归顺利返回基地
+polyphones_heteronyms	full		shehuigejiejiyuledalizhichi	社会各界给予了大力支持
+polyphones_heteronyms	full		shixianliangshizijizizu	实现粮食自给自足
+polyphones_heteronyms	full		bazhefenshengriliwusonggeihaopengyou	把这份生日礼物送给好朋友
+polyphones_heteronyms	full		shijianbuzaolewodeizoule	时间不早了我得走了
+polyphones_heteronyms	full		bafangjiandasaodeganganjingjing	把房间打扫得干干净净
+polyphones_heteronyms	full		tashiyanfatuanduilidejishugugan	他是研发团队里的技术骨干
+polyphones_heteronyms	full		jintianzaiyinhangpailehenchangdedui	今天在银行排了很长的队
+polyphones_heteronyms	full		bianxieyihangdaimajiejuehexinloudong	编写一行代码解决核心漏洞
+polyphones_heteronyms	full		gongsideyewubaochiwenbuzengzhang	公司的业务保持稳步增长
+polyphones_heteronyms	full		tafeichangshanchangjiejuebingfananti	他非常擅长解决并发难题
+polyphones_heteronyms	full		laopengyouduonianzhihouzaiyixiangchongfeng	老朋友多年之后在异乡重逢
+polyphones_heteronyms	full		bixuzunzhongkeguankexueguilv	必须尊重客观科学规律
+polyphones_heteronyms	full		baochileguanjijideshenghuotaidu	保持乐观积极的生活态度
+polyphones_heteronyms	full		tiqianchanghuanquanbuyinhangdaikuan	提前偿还全部银行贷款
+polyphones_heteronyms	full		chuangwaixiazhexixililidexiaoyu	窗外下着淅淅沥沥的小雨
+polyphones_heteronyms	full		yanzhehebiandexiaoluyizhiwangqianzou	沿着河边的小路一直往前走
+polyphones_heteronyms	full		chengdushiyizuoshenghuojiezoushushidechengshi	成都是一座生活节奏舒适的城市
+polyphones_heteronyms	full		lixianghexianshizhijiancunzaiyidingchaju	理想和现实之间存在一定差距
+polyphones_heteronyms	full		zhefenwenxianjuyouhengaodecankaojiazhi	这份文献具有很高的参考价值
+polyphones_heteronyms	full		xiatianfangjianlikaizhekongtiaohenliangkuai	夏天房间里开着空调很凉快
+polyphones_heteronyms	full		baogaolifanfuqiangdiaoshujuanquan	报告里反复强调数据安全
+polyphones_heteronyms	full		shunbianqulouxiabianlidianmaipingshui	顺便去楼下便利店买瓶水
+polyphones_heteronyms	full		gushizaijinglixiadiezhihouchuxianfantan	股市在经历下跌之后出现反弹
+polyphones_heteronyms	full		bazhenglihaodewendangshangchuandaofuwuqi	把整理好的文档上传到服务器
+polyphones_heteronyms	full		shenglvezhongjianfansuodetuidaobuzhou	省略中间繁琐的推导步骤
+polyphones_heteronyms	full		xiatianhuayuanlidecaomushifenmaosheng	夏天花园里的草木十分茂盛
+hiatus_segmentation	full		xian	西安|先
+hiatus_segmentation	full		quxianlvxing	去西安旅行
+hiatus_segmentation	full		xianzai	现在
+hiatus_segmentation	full		fangan	方案
+hiatus_segmentation	full		shejifangan	设计方案
+hiatus_segmentation	full		fanganzhezhongzuofa	反感这种做法
+hiatus_segmentation	full		tiananmen	天安门
+hiatus_segmentation	full		beijingtiananmen	北京天安门
+hiatus_segmentation	full		changan	长安
+hiatus_segmentation	full		changanjie	长安街
+hiatus_segmentation	full		pingan	平安
+hiatus_segmentation	full		yilupingan	一路平安
+hiatus_segmentation	full		dangan	档案
+hiatus_segmentation	full		renshidangan	人事档案
+hiatus_segmentation	full		beian	备案
+hiatus_segmentation	full		wangzhanbeian	网站备案
+hiatus_segmentation	full		minge	名额
+hiatus_segmentation	full		baomingminge	报名名额
+hiatus_segmentation	full		jine	金额
+hiatus_segmentation	full		jiaoyijine	交易金额
+hiatus_segmentation	full		chae	差额
+hiatus_segmentation	full		fene	份额
+hiatus_segmentation	full		shichangfene	市场份额
+hiatus_segmentation	full		xieyi	协议
+hiatus_segmentation	full		qianshuxieyi	签署协议
+hiatus_segmentation	full		fanyi	翻译
+hiatus_segmentation	full		zhongyingwenfanyi	中英文翻译
+hiatus_segmentation	full		yuanyi	愿意
+hiatus_segmentation	full		wohenyuanyi	我很愿意
+hiatus_segmentation	full		zhuyi	注意|主意
+hiatus_segmentation	full		zhuyianquan	注意安全
+hiatus_segmentation	full		haozhuyi	好主意
+hiatus_segmentation	full		jiaoao	骄傲
+hiatus_segmentation	full		weinigandaojiaoao	为你感到骄傲
+hiatus_segmentation	full		haiou	海鸥
+hiatus_segmentation	full		haishangdehaiou	海上的海鸥
+hiatus_segmentation	full		nver	女儿
+hiatus_segmentation	full		tadenver	他的女儿
+hiatus_segmentation	full		keai	可爱
+hiatus_segmentation	full		feichangkeai	非常可爱
+hiatus_segmentation	full		aihao	爱好
+hiatus_segmentation	full		gerenaihao	个人爱好
+hiatus_segmentation	full		ouer	偶尔
+hiatus_segmentation	full		ouerqukandianying	偶尔去看电影
+hiatus_segmentation	full		erqie	而且
+hiatus_segmentation	full		budanerqie	不但而且
+hiatus_segmentation	full		daan	答案
+hiatus_segmentation	full		biaozhundaan	标准答案
+hiatus_segmentation	full		tian	天|提案
+hiatus_segmentation	full		tijiaotian	提交提案
+hiatus_segmentation	full		jintian	今天
+hiatus_segmentation	full		jie	姐|借|节|接|街|解|届|界
+hiatus_segmentation	full		jiejuewenti	解决问题
+hiatus_segmentation	full		jiekuan	借款
+hiatus_segmentation	full		renshoujie	忍受饥饿
+hiatus_segmentation	full		boai	博爱
+hiatus_segmentation	full		kuai	快|块
+hiatus_segmentation	full		kuaile	快乐
+hiatus_segmentation	full		kuaisu	快速
+hiatus_segmentation	full		liangan	两岸
+hiatus_segmentation	full		haixialiangan	海峡两岸
+hiatus_segmentation	full		dingan	定案
+hiatus_segmentation	full		poan	破案
+hiatus_segmentation	full		banan	办案
+hiatus_segmentation	full		yifabanan	依法办案
+hiatus_segmentation	full		yuanan	原案|冤案
+hiatus_segmentation	full		xingan	新案|心安
+hiatus_segmentation	full		xinanlide	心安理得
+hiatus_segmentation	full		gongan	公安
+hiatus_segmentation	full		gonganjiguan	公安机关
+hiatus_segmentation	full		jianan	建安
+hiatus_segmentation	full		huairou	怀柔
+hiatus_segmentation	full		xiou	西欧
+hiatus_segmentation	full		beiou	北欧
+hiatus_segmentation	full		dongou	东欧
+hiatus_segmentation	full		chaoe	超额
+hiatus_segmentation	full		chaoewancheng	超额完成
+hiatus_segmentation	full		peie	配额
+hiatus_segmentation	full		xiane	限额
+hiatus_segmentation	full		quane	全额
+hiatus_segmentation	full		quanejiaokuan	全额交款|全额缴款
+tech_prose_writing	full		bendiyuyanmoxing	本地语言模型
+tech_prose_writing	full		rengongzhinengjishu	人工智能技术
+tech_prose_writing	full		daguimobingxingjisuan	大规模并行计算
+tech_prose_writing	full		shenduxuexishenjingwangluo	深度学习神经网络
+tech_prose_writing	full		ziranyuyanchuli	自然语言处理
+tech_prose_writing	full		duancetuiliyanchiyouhua	端侧推理延迟优化
+tech_prose_writing	full		tongyineicunjiagou	统一内存架构
+tech_prose_writing	full		lingkaobeineicunyingsheciku	零拷贝内存映射词库
+tech_prose_writing	full		dizhizishiyingweitiao	低秩自适应微调
+tech_prose_writing	full		sibitequanzhonglianghuayasuo	四比特权重量化压缩
+tech_prose_writing	full		zhuyilijizhiyuweizhibianma	注意力机制与位置编码
+tech_prose_writing	full		jianzhihuancunzengliangfuyong	键值缓存增量复用
+tech_prose_writing	full		fenbushiyizhixingxieyi	分布式一致性协议
+tech_prose_writing	full		gaobingfadiyanchifuwu	高并发低延迟服务
+tech_prose_writing	full		shujukushiwugelijibie	数据库事务隔离级别
+tech_prose_writing	full		suoyinchaxunxingnengyouhua	索引查询性能优化
+tech_prose_writing	full		neicunanquanyulingchengbenchouxiang	内存安全与零成本抽象
+tech_prose_writing	full		suoyouquanyushengmingzhouqijiancha	所有权与生命周期检查
+tech_prose_writing	full		yiburenwudiaoduyinqing	异步任务调度引擎
+tech_prose_writing	full		wusuobingfashujujiegou	无锁并发数据结构
+tech_prose_writing	full		bianyiqijingtaileixingjiancha	编译器静态类型检查
+tech_prose_writing	full		chixujichengyuzidonghuaceshi	持续集成与自动化测试
+tech_prose_writing	full		rongqibianpaiyutanxingshensuo	容器编排与弹性伸缩
+tech_prose_writing	full		weifuwuzhiliyulianluzhuizong	微服务治理与链路追踪
+tech_prose_writing	full		duandaoduanjiamitongxinbaozhangyinsi	端到端加密通信保障隐私
+tech_prose_writing	full		lingyaocelixianyunxingjiagou	零遥测离线运行架构
+tech_prose_writing	full		caozuoxitongneihetaiyuyonghutai	操作系统内核态与用户态
+tech_prose_writing	full		xunineicunyemianzhihuansuanfa	虚拟内存页面置换算法
+tech_prose_writing	full		wenjianxitongrizhibengkuihuifu	文件系统日志崩溃恢复
+tech_prose_writing	full		wangluoyongsaikongzhisuanfa	网络拥塞控制算法
+tech_prose_writing	full		hongguanjingjiyunxingbaochizongtipingwen	宏观经济运行保持总体平稳
+tech_prose_writing	full		huobizhengcebaochiliudongxinghelichongyu	货币政策保持流动性合理充裕
+tech_prose_writing	full		gongyinglianxietongxiaolvxianzhutisheng	供应链协同效率显著提升
+tech_prose_writing	full		kejichuangxinqudonggaozhiliangfazhan	科技创新驱动高质量发展
+tech_prose_writing	full		zhishichanquanbaohuliduchixujiaqiang	知识产权保护力度持续加强
+tech_prose_writing	full		yangelvxinghetongyuedingdegexiangyiwu	严格履行合同约定的各项义务
+tech_prose_writing	full		baohuxiaofeizhehefazhiqingquan	保护消费者合法知情权
+tech_prose_writing	full		qiyecaiwubaobiaoshenjijieguo	企业财务报表审计结果
+tech_prose_writing	full		zichanfuzhailvbaochizaijiankangqujian	资产负债率保持在健康区间
+tech_prose_writing	full		xianjinliuchongpeizhichengchangqiyanfatouru	现金流充沛支撑长期研发投入
+tech_prose_writing	full		linchuangshiyanshujubiaomingliaoxiaoxianzhu	临床试验数据表明疗效显著
+tech_prose_writing	full		zaoqishaichayouzhuyuyufangmanxingjibing	早期筛查有助于预防慢性疾病
+tech_prose_writing	full		baochiguilvzuoxizengqiangjitimianyili	保持规律作息增强机体免疫力
+tech_prose_writing	full		jiyincexujishuqudelezhongdatupo	基因测序技术取得了重大突破
+tech_prose_writing	full		kezaishengnengyuanfadianzhanbiwenbutigao	可再生能源发电占比稳步提高
+tech_prose_writing	full		xinnengyuanqichechanyeliankuaisufazhan	新能源汽车产业链快速发展
+tech_prose_writing	full		tandafengyutanzhonghezhanlvemubiao	碳达峰与碳中和战略目标
+tech_prose_writing	full		jiduantianqishijianpinfayinfaguanzhu	极端天气事件频发引发关注
+tech_prose_writing	full		hangkonghangtiantanceqichenggongjinruyudingguidao	航空航天探测器成功进入预定轨道
+tech_prose_writing	full		liangzitongxinweixingshixianqiangonglijimiyaofenfa	量子通信卫星实现千公里级密钥分发
+tech_prose_writing	full		chanpinjiaohutiyanjianjiezhiguan	产品交互体验简洁直观
+tech_prose_writing	full		jiangdixinyonghudeshangshouxueximenkan	降低新用户的上手学习门槛
+tech_prose_writing	full		baochishijuepaibancengciqingxiyizhi	保持视觉排版层次清晰一致
+tech_prose_writing	full		xiangyingshibujushipeiduozhongpingmuchicun	响应式布局适配多种屏幕尺寸
+tech_prose_writing	full		tongguoyonghufankuichixudiedaichanpingongneng	通过用户反馈持续迭代产品功能
+tech_prose_writing	full		goujiangaokeyongderongzaibeifentixi	构建高可用的容灾备份体系
+tech_prose_writing	full		xiaochudandianguzhangbaozhangyewulianxuxing	消除单点故障保障业务连续性
+tech_prose_writing	full		rizhijiankonggaojingjishidingweixianshangyichang	日志监控告警及时定位线上异常
+tech_prose_writing	full		daimashenchanenggouyouxiaotishenggongchengzhiliang	代码审查能够有效提升工程质量
+tech_prose_writing	full		mokuaihuashejijiangdilezujianzhijiandeouhedu	模块化设计降低了组件之间的耦合度
+tech_prose_writing	full		qingxidejiekoudingyibianyuhouxukuozhanweihu	清晰的接口定义便于后续扩展维护
+tech_prose_writing	full		danyuanceshifugaihexinyewuluojifenzhi	单元测试覆盖核心业务逻辑分支
+tech_prose_writing	full		jizhunpingcekeguanhengliangxitongtuntuliang	基准评测客观衡量系统吞吐量
+tech_prose_writing	full		zaibuxishengzhunquelvdeqiantixiayasuotiji	在不牺牲准确率的前提下压缩体积
+tech_prose_writing	full		jiehetongjicipinyushangxiawenyuyichongpai	结合统计词频与上下文语义重排
+tech_prose_writing	full		shuangxiangjianguchangjuzhengjushuruyuduancixiangying	双向兼顾长句整句输入与短词响应
+tech_prose_writing	full		dongtaitiaozhengbutonglingyudeshipeiqiquanzhong	动态调整不同领域的适配器权重
+tech_prose_writing	full		bimianduogeshipeiqitongshijihuochanshengpiaoyi	避免多个适配器同时激活产生漂移
+tech_prose_writing	full		duimingangerenxinxijinxingbendituominguolv	对敏感个人信息进行本地脱敏过滤
+tech_prose_writing	full		suoyouyonghuxiguanshujujinbaocunzaibendishujuku	所有用户习惯数据仅保存在本地数据库
+tech_prose_writing	full		zhichidaorudisanfangcikugeshi	支持导入第三方词库格式
+tech_prose_writing	full		tuigejianzidongchufacuowujiyihuigun	退格键自动触发错误记忆回滚
+tech_prose_writing	full		houxuanlanzhichihengxiangjincoumoshiyuwanggezhankai	候选栏支持横向紧凑模式与网格展开
+tech_prose_writing	full		tongguozengliangjisuanjiangshouzhenxiangyingkongzhizaishihaomiaoyinei	通过增量计算将首帧响应控制在十毫秒以内
+tech_prose_writing	full		fangzhihouxuancizaishijueganzhichuangkouzhihoufashengtiaobian	防止候选词在视觉感知窗口之后发生跳变
+tech_prose_writing	full		shuzihoumianjingenxiaoshudianshibaochiyingwenbanjiaojudian	数字后面紧跟小数点时保持英文半角句点
+tech_prose_writing	full		zhongwenyuyingwendancizhijianzidongcharubanjiaokongge	中文与英文单词之间自动插入半角空格
+tech_prose_writing	full		zhishizhengliuyouxiaobaoliulejiaoshimoxingdeyuyipanbieli	知识蒸馏有效保留了教师模型的语义判别力
+tech_prose_writing	full		cengjianyinzhuangtaiduiqijiasulexueshengmoxingdeshoulian	层间隐状态对齐加速了学生模型的收敛
+tech_prose_writing	full		yuxianxiangshiduhengliangshuchubiaozhengkongjiandeduiqichengdu	余弦相似度衡量输出表征空间的对齐程度
+tech_prose_writing	full		jiaochashangsunshiyusandusunshilianheyouhua	交叉熵损失与散度损失联合优化
+tech_prose_writing	full		cibiaocaijiandafusuojianleqianrucengcanshuguimo	词表裁剪大幅缩减了嵌入层参数规模
+tech_prose_writing	full		fenzufangshelianghuajiangulejingduyufangcundaikuan	分组仿射量化兼顾了精度与访存带宽
+tech_prose_writing	full		juzhenchengfasuanzironghexianzhujianshaoleneiheqidongkaixiao	矩阵乘法算子融合显著减少了内核启动开销
+tech_prose_writing	full		gongxiangqianzhuijisuanbimianleduimeigehouxuanchongfubianma	共享前缀计算避免了对每个候选重复编码
+tech_prose_writing	full		yufayueshuyouxiaoguolvlebufuhejufadehouxuanzuhe	语法约束有效过滤了不符合句法的候选组合
+tech_prose_writing	full		youbianjiebihegailvzhunqueshibieweiwanchengdejieduanduanyu	右边界闭合概率准确识别未完成的截断短语
+tech_prose_writing	full		yuyanxueguizeyutongjiyuyanmoxingxiangfuxiangcheng	语言学规则与统计语言模型相辅相成
+tech_prose_writing	full		congxinxilundiyixingyuanlishenshipinyinjiemaguocheng	从信息论第一性原理审视拼音解码过程
+tech_prose_writing	full		bafuzadegongchengwentichaijieweizhengjiaodezimokuai	把复杂的工程问题拆解为正交的子模块
+code_switching	full		woshiyongmacoshegithub	我使用 macOS 和 GitHub
+code_switching	full		bangworeviewzhegepr	帮我 review 这个 PR
+code_switching	full		tiaozhengchatgptyinggai	调整 ChatGPT 应该
+code_switching	full		useEffect	useEffect
+code_switching	full		useState	useState
+code_switching	full		kubern	Kubernetes
+code_switching	full		chatg	ChatGPT
+code_switching	full		postgre	PostgreSQL
+code_switching	full		typesc	TypeScript
+code_switching	full		javasc	JavaScript
+code_switching	full		tensorf	TensorFlow
+code_switching	full		huggingf	HuggingFace
+code_switching	full		yongrustxiedaimazhenkuai	用 Rust 写代码真快
+code_switching	full		zhegeapiyoubug	这个 API 有 bug|这个 API 有 Bug
+code_switching	full		tijiaoyigecommit	提交一个 commit
+code_switching	full		hebingzhegebranch	合并这个 branch
+code_switching	full		zaidockerliyunxing	在 Docker 里运行
+code_switching	full		bushudaokubernetesjiqun	部署到 Kubernetes 集群
+code_switching	full		shiyongswiftkaifamacosyingyong	使用 Swift 开发 macOS 应用
+code_switching	full		zhegejsonwenjiangeshicuole	这个 JSON 文件格式错了
+code_switching	full		peizhiyamlwenjian	配置 YAML 文件
+code_switching	full		xiugaitomlpeizhi	修改 TOML 配置
+code_switching	full		lianjiepostgresqlshujuku	连接 PostgreSQL 数据库
+code_switching	full		yongredishuancunshuju	用 Redis 缓存数据
+code_switching	full		zaivscodelitiaoshidaima	在 VSCode 里调试代码
+code_switching	full		dakaighosttyzhongduan	打开 Ghostty 终端
+code_switching	full		shiyongclaudehedeepseek	使用 Claude 和 DeepSeek
+code_switching	full		diaoyongopenaideapi	调用 OpenAI 的 API
+code_switching	full		xunlianpytorchmoxing	训练 PyTorch 模型
+code_switching	full		zaiappledemetalgpushangyunxing	在 Apple 的 Metal GPU 上运行|在苹果的 Metal GPU 上运行
+code_switching	full		wodeiphonehemacbook	我的 iPhone 和 MacBook
+code_switching	full		shengjidaoioszuixinbanben	升级到 iOS 最新版本
+code_switching	full		daochupdfwendang	导出 PDF 文档
+code_switching	full		yongmarkdownxiewendang	用 Markdown 写文档
+code_switching	full		yonglatexpaibanlunwen	用 LaTeX 排版论文
+code_switching	full		jianchasshlianjie	检查 SSH 连接
+code_switching	full		kaiqihttpsjiami	开启 HTTPS 加密
+code_switching	full		tongguogrpcjinxingtongxin	通过 gRPC 进行通信
+code_switching	full		dingyiprotobufjiekou	定义 Protobuf 接口
+code_switching	full		shiyongwebsocketshishituisong	使用 WebSocket 实时推送
+code_switching	full		jichengoauthdenglu	集成 OAuth 登录
+code_switching	full		zaifigmalishejijiemian	在 Figma 里设计界面
+code_switching	full		zainotionlijilubiji	在 Notion 里记录笔记
+code_switching	full		zaiobsidianlixiewenzhang	在 Obsidian 里写文章
+code_switching	full		yongpythonxiejiaoben	用 Python 写脚本
+code_switching	full		yongtypescriptxieqianduan	用 TypeScript 写前端
+code_switching	full		jiyureactgoujianzujian	基于 React 构建组件
+code_switching	full		shiyongtailwindyangshi	使用 Tailwind 样式
+code_switching	full		bianyichengwebassembly	编译成 WebAssembly
+code_switching	full		guazailorashipeiqi	挂载 LoRA 适配器
+code_switching	full		daochusafetensorsquanzhong	导出 Safetensors 权重|导出 safetensors 权重
+code_switching	full		zaicolabshangxunlianmoxing	在 Colab 上训练模型
+code_switching	full		bushudaoawshecloudflare	部署到 AWS 和 Cloudflare
+code_switching	full		yongterraformguanlijichusheshi	用 Terraform 管理基础设施
+code_switching	full		yongpulumibushuyunziyuan	用 Pulumi 部署云资源
+code_switching	full		jianchacpuhegpuzhanyong	检查 CPU 和 GPU 占用
+code_switching	full		youhuallmdetuilitokensudu	优化 LLM 的推理 token 速度
+code_switching	full		goujianragjiansuoxitong	构建 RAG 检索系统
+code_switching	full		anzhuanghomebrewruanjianbao	安装 Homebrew 软件包
+code_switching	full		dakaixcodebianyigongcheng	打开 Xcode 编译工程
+code_switching	full		shiyongswiftuibuju	使用 SwiftUI 布局
+code_switching	full		diaoyongappkitchuangkou	调用 AppKit 窗口
+code_switching	full		yunxingcargotestceshi	运行 Cargo test 测试|运行 cargo test 测试
+code_switching	full		shiyongtokioxieyibufuwu	使用 Tokio 写异步服务
+code_switching	full		qianrushiyingyongshiyongsqlite	嵌入式应用使用 SQLite
+code_switching	full		fenxishujushiyongduckdb	分析数据使用 DuckDB
+code_switching	full		zaichromeliulanqiliceshi	在 Chrome 浏览器里测试
+code_switching	full		bushudaovercelpingtai	部署到 Vercel 平台
+code_switching	full		shiyonggitguanlibanben	使用 Git 管理版本
+code_switching	full		zailinearliguanlirenwu	在 Linear 里管理任务
+code_switching	full		shiyongneovimbianjidaima	使用 Neovim 编辑代码
+code_switching	full		yongcursorfuzhubiancheng	用 Cursor 辅助编程
+code_switching	full		ceshigraphqlchaxunjiekou	测试 GraphQL 查询接口
+code_switching	full		xunlianqwenmoxing	训练 Qwen 模型
+code_switching	full		shiyongmlxkuangjia	使用 MLX 框架
+idioms_proverbs_poetry	full		chunnuanhuakai	春暖花开
+idioms_proverbs_poetry	full		quanshenguanzhu	全神贯注
+idioms_proverbs_poetry	full		shishiqiushi	实事求是
+idioms_proverbs_poetry	full		xunxujianjin	循序渐进
+idioms_proverbs_poetry	full		chizhiyiheng	持之以恒
+idioms_proverbs_poetry	full		pobujidai	迫不及待
+idioms_proverbs_poetry	full		qingbuzijin	情不自禁
+idioms_proverbs_poetry	full		buyouzizhu	不由自主
+idioms_proverbs_poetry	full		huangrandawu	恍然大悟
+idioms_proverbs_poetry	full		huorankailang	豁然开朗
+idioms_proverbs_poetry	full		momingqimiao	莫名其妙
+idioms_proverbs_poetry	full		bukesiyi	不可思议
+idioms_proverbs_poetry	full		lisuodangran	理所当然
+idioms_proverbs_poetry	full		mingfuqishi	名副其实
+idioms_proverbs_poetry	full		yijuliangde	一举两得
+idioms_proverbs_poetry	full		shibangongbei	事半功倍
+idioms_proverbs_poetry	full		jiaotashidi	脚踏实地
+idioms_proverbs_poetry	full		jingyiqiujing	精益求精
+idioms_proverbs_poetry	full		yisibugou	一丝不苟
+idioms_proverbs_poetry	full		zhuanxinzhizhi	专心致志
+idioms_proverbs_poetry	full		quanliyifu	全力以赴
+idioms_proverbs_poetry	full		yingnanershang	迎难而上
+idioms_proverbs_poetry	full		jianchibuxie	坚持不懈
+idioms_proverbs_poetry	full		baizhebunao	百折不挠
+idioms_proverbs_poetry	full		shuidaoqucheng	水到渠成
+idioms_proverbs_poetry	full		tuoyingerchu	脱颖而出
+idioms_proverbs_poetry	full		xiangfuxiangcheng	相辅相成
+idioms_proverbs_poetry	full		juyifansan	举一反三
+idioms_proverbs_poetry	full		ronghuiguantong	融会贯通
+idioms_proverbs_poetry	full		qianyimohua	潜移默化
+idioms_proverbs_poetry	full		errumuran	耳濡目染
+idioms_proverbs_poetry	full		weiyuchoumou	未雨绸缪
+idioms_proverbs_poetry	full		fangweidujian	防微杜渐
+idioms_proverbs_poetry	full		yindizhiyi	因地制宜
+idioms_proverbs_poetry	full		lianglierxing	量力而行
+idioms_proverbs_poetry	full		shihuashishuo	实话实说
+idioms_proverbs_poetry	full		huashetianzu	画蛇添足
+idioms_proverbs_poetry	full		shouzhudaitu	守株待兔
+idioms_proverbs_poetry	full		yanerdaoling	掩耳盗铃
+idioms_proverbs_poetry	full		wangyangbulao	亡羊补牢
+idioms_proverbs_poetry	full		kezhouqiujian	刻舟求剑
+idioms_proverbs_poetry	full		jingdizhiwa	井底之蛙
+idioms_proverbs_poetry	full		zixiangmaodun	自相矛盾
+idioms_proverbs_poetry	full		bantuerfei	半途而废
+idioms_proverbs_poetry	full		jigongjinli	急功近利
+idioms_proverbs_poetry	full		xinkuangshenyi	心旷神怡
+idioms_proverbs_poetry	full		liulianwangfan	流连忘返
+idioms_proverbs_poetry	full		luoyibujue	络绎不绝
+idioms_proverbs_poetry	full		chuanliubuxi	川流不息
+idioms_proverbs_poetry	full		wanzhongyixin	万众一心
+idioms_proverbs_poetry	full		tongzhougongji	同舟共济
+idioms_proverbs_poetry	full		xuezhongsongtan	雪中送炭
+idioms_proverbs_poetry	full		jinshangtianhua	锦上添花
+idioms_proverbs_poetry	full		yinshuisiyuan	饮水思源
+idioms_proverbs_poetry	full		zhientubao	知恩图报
+idioms_proverbs_poetry	full		chuangqianmingyueguang	床前明月光
+idioms_proverbs_poetry	full		yishidishangshuang	疑是地上霜
+idioms_proverbs_poetry	full		jutouwangmingyue	举头望明月
+idioms_proverbs_poetry	full		ditousiguxiang	低头思故乡
+idioms_proverbs_poetry	full		chunmianbujuexiao	春眠不觉晓
+idioms_proverbs_poetry	full		chuchuwentiniao	处处闻啼鸟
+idioms_proverbs_poetry	full		bairiyishanjin	白日依山尽
+idioms_proverbs_poetry	full		huangheruhailiu	黄河入海流
+idioms_proverbs_poetry	full		yuqiongqianlimu	欲穷千里目
+idioms_proverbs_poetry	full		gengshangyicenglou	更上一层楼
+idioms_proverbs_poetry	full		kongshanxinyuhou	空山新雨后
+idioms_proverbs_poetry	full	空山新雨后，	tianqiwanlaiqiu	天气晚来秋
+idioms_proverbs_poetry	full		mingyuesongjianzhao	明月松间照
+idioms_proverbs_poetry	full	明月松间照，	qingquanshishangliu	清泉石上流
+idioms_proverbs_poetry	full		haineicunzhiji	海内存知己
+idioms_proverbs_poetry	full	海内存知己，	tianyaruobilin	天涯若比邻
+idioms_proverbs_poetry	full		wubianluomuxiaoxiaoxia	无边落木萧萧下
+idioms_proverbs_poetry	full	无边落木萧萧下，	bujinchangjianggungunlai	不尽长江滚滚来
+idioms_proverbs_poetry	full		lianggehuanglimingcuiliu	两个黄鹂鸣翠柳
+idioms_proverbs_poetry	full	两个黄鹂鸣翠柳，	yixingbailushangqingtian	一行白鹭上青天
+idioms_proverbs_poetry	full		damoguyanzhi	大漠孤烟直
+idioms_proverbs_poetry	full	大漠孤烟直，	zhangheluoriyuan	长河落日圆
+idioms_proverbs_poetry	full		yehuoshaobujin	野火烧不尽
+idioms_proverbs_poetry	full	野火烧不尽，	chunfengchuiyousheng	春风吹又生
+idioms_proverbs_poetry	full		suifengqianruye	随风潜入夜
+idioms_proverbs_poetry	full	随风潜入夜，	runwuxiwusheng	润物细无声
+idioms_proverbs_poetry	full		junbujianhuanghezhishuitianshanglai	君不见黄河之水天上来
+idioms_proverbs_poetry	full		tianshengwocaibiyouyong	天生我材必有用
+idioms_proverbs_poetry	full		mingyuejishiyou	明月几时有
+idioms_proverbs_poetry	full		danyuanrenzhangjiu	但愿人长久
+idioms_proverbs_poetry	full	但愿人长久，	qianligongchanjuan	千里共婵娟
+idioms_proverbs_poetry	full	月有悲欢离合，	renyoudanxihuofu	人有旦夕祸福
+idioms_proverbs_poetry	full		xiantianxiazhiyoueryou	先天下之忧而忧
+idioms_proverbs_poetry	full	先天下之忧而忧，	houtianxiazhileerle	后天下之乐而乐
+idioms_proverbs_poetry	full		luoxiayuguwuqifei	落霞与孤鹜齐飞
+fuzzy_pinyin	full		zidao	知道
+fuzzy_pinyin	full		wozidaole	我知道了
+fuzzy_pinyin	full		feican	非常
+fuzzy_pinyin	full		feicanganxie	非常感谢
+fuzzy_pinyin	full	使用	yinwen	英文
+fuzzy_pinyin	full		zongguo	中国
+fuzzy_pinyin	full		zongguoren	中国人
+fuzzy_pinyin	full		cifan	吃饭
+fuzzy_pinyin	full		yiqicifan	一起吃饭
+fuzzy_pinyin	full		sanban	上班
+fuzzy_pinyin	full		jintiansanban	今天上班
+fuzzy_pinyin	full		sengyin	声音
+fuzzy_pinyin	full		zhenzheng	真正
+fuzzy_pinyin	full		zenzeng	真正
+fuzzy_pinyin	full		cenggong	成功
+fuzzy_pinyin	full		zunicenggong	祝你成功
+fuzzy_pinyin	full		penyou	朋友
+fuzzy_pinyin	full		haopenyou	好朋友
+fuzzy_pinyin	full		xianzhai	现在
+fuzzy_pinyin	full		surufa	输入法
+fuzzy_pinyin	full		suangpin	双拼
+fuzzy_pinyin	full		zhiji	自己
+fuzzy_pinyin	full		zuozhe	作者|坐着
+fuzzy_pinyin	full		zhegefangfa	这个方法
+fuzzy_pinyin	full		zegefangfa	这个方法
+fuzzy_pinyin	full		sijian	时间
+fuzzy_pinyin	full		meiyousijian	没有时间
+fuzzy_pinyin	full		sijie	世界
+fuzzy_pinyin	full		nihaosijie	你好世界
+fuzzy_pinyin	full		zaoshanghao	早上好
+fuzzy_pinyin	full		zhaosanghao	早上好
+fuzzy_pinyin	full		wansanghao	晚上好
+fuzzy_pinyin	full		yinggai	应该
+fuzzy_pinyin	full		yingai	应该
+fuzzy_pinyin	full		yijing	已经
+fuzzy_pinyin	full		yijinwanchengle	已经完成了
+fuzzy_pinyin	full		gaoxing	高兴
+fuzzy_pinyin	full		hengaoxin	很高兴
+fuzzy_pinyin	full		dianying	电影
+fuzzy_pinyin	full		kandianyin	看电影
+fuzzy_pinyin	full		beijin	北京
+fuzzy_pinyin	full		sanghai	上海
+fuzzy_pinyin	full		guangzou	广州
+fuzzy_pinyin	full		senzen	深圳
+fuzzy_pinyin	full		hangzou	杭州
+fuzzy_pinyin	full		wenti	问题
+fuzzy_pinyin	full		meiyouwenti	没有问题
+fuzzy_pinyin	full		zongyao	重要
+fuzzy_pinyin	full		feichangzongyao	非常重要
+fuzzy_pinyin	full		zici	支持
+fuzzy_pinyin	full		ganxiezici	感谢支持
+fuzzy_pinyin	full		sishiqiusi	实事求是
+fuzzy_pinyin	full		canseng	产生
+fuzzy_pinyin	full		fazhan	发展
+fuzzy_pinyin	full		fazan	发展
+fuzzy_pinyin	full		zengzhang	增长
+fuzzy_pinyin	full		zenzang	增长
+fuzzy_pinyin	full		bangzu	帮助
+fuzzy_pinyin	full		huxiangbangzu	互相帮助
+fuzzy_pinyin	full		zuanxin	专心
+fuzzy_pinyin	full		zuanxinxuexi	专心学习
+fuzzy_pinyin	full		changshi	尝试|常识
+fuzzy_pinyin	full		cangsi	尝试|常识
+fuzzy_pinyin	full		shenghuo	生活
+fuzzy_pinyin	full		senghuo	生活
+fuzzy_pinyin	full		xinqing	心情
+fuzzy_pinyin	full		xinqinhao	心情好
+fuzzy_pinyin	full		mingtian	明天
+fuzzy_pinyin	full		mintianjian	明天见
+fuzzy_pinyin	full		jingyan	经验
+fuzzy_pinyin	full		jinyanfengfu	经验丰富
+fuzzy_pinyin	full		anquan	安全
+fuzzy_pinyin	full		zhuyianquan	注意安全
+fuzzy_pinyin	full		zuyianquan	注意安全
+motor_typos	full		shaungpin	双拼
+motor_typos	full		shaungpinshurufa	双拼输入法
+motor_typos	full		shuruaf	输入法
+motor_typos	full		nihao	你好
+motor_typos	full		niaho	你好
+motor_typos	full		nihaoshiije	你好世界
+motor_typos	full		zhongugo	中国
+motor_typos	full		rengongzhienng	人工智能
+motor_typos	full		jisuanij	计算机
+motor_typos	full		chenguxyuan	程序员
+motor_typos	full		diannoa	电脑
+motor_typos	full		shouij	手机
+motor_typos	full		pengyuo	朋友
+motor_typos	full		jintina	今天
+motor_typos	full		mingtina	明天
+motor_typos	full		xiazai	下载
+motor_typos	full		xiazia	下载
+motor_typos	full		wenti	问题
+motor_typos	full		ewnti	问题
+motor_typos	full		fangan	方案
+motor_typos	full		xeixie	谢谢
+motor_typos	full		kaixni	开心
+motor_typos	full		dianynig	电影
+motor_typos	full		yinyue	音乐
+motor_typos	full		yniyue	音乐
+motor_typos	full		nohaoshijie	你好世界
+motor_typos	full		shulufa	输入法
+motor_typos	full		shuruga	输入法
+motor_typos	full		woshiyigechengxuyusn	我是一个程序员
+motor_typos	full		jintianwimenshiyong	今天我们使用
+motor_typos	full		bendiyuyanmoxung	本地语言模型
+motor_typos	full		renfongzhineng	人工智能
+motor_typos	full		feichabg	非常
+motor_typos	full		xianzsi	现在
+motor_typos	full		shenmr	什么
+motor_typos	full		zenmrban	怎么办
+motor_typos	full		keyu	可以
+motor_typos	full		zhudao	知道|主导
+motor_typos	full		xihusn	喜欢
+motor_typos	full		gaoxung	高兴
+motor_typos	full		mohuyign	模糊音
+motor_typos	full		shuruffa	输入法
+motor_typos	full		nihaao	你好
+motor_typos	full		jintiann	今天
+motor_typos	full		xianzaai	现在
+motor_typos	full		feichangg	非常
+motor_typos	full		diannaoo	电脑
+motor_typos	full		chengxuyuann	程序员
+motor_typos	full		chunuanhuakai	春暖花开
+motor_typos	full	无边落木萧萧下，	bujinchangjiangungunlai	不尽长江滚滚来
+motor_typos	full		xiniankuaile	新年快乐
+motor_typos	full		jianankunku	艰难困苦
+motor_typos	full		zhonguoren	中国人
+motor_typos	full		rengongzhineng	人工智能
+motor_typos	full		yuanyin	原因
+motor_typos	full		zhinengongju	智能工具
+motor_typos	full		qingongjianxue	勤工俭学
+motor_typos	full		ankang	安康
+motor_typos	full		xining	西宁
+motor_typos	full		jining	济宁
+motor_typos	full		nanning	南宁
+motor_typos	full		naning	南宁
+motor_typos	full		yunnan	云南
+motor_typos	full		yunan	云南
+motor_typos	full		henan	河南
+motor_typos	full		hunan	湖南
+motor_typos	full		jinan	济南
+motor_typos	full		fujian	福建
+motor_typos	full		guangdong	广东
+motor_typos	full		shandong	山东
+motor_typos	full		liaoning	辽宁
+motor_typos	full		heilongjiang	黑龙江
+motor_typos	full		zhejiang	浙江
+motor_typos	full		jiangsu	江苏
+motor_typos	full		sichuan	四川
+shuangpin_xiaohe	xiaohe		ulpbuurufa	双拼输入法
+shuangpin_ziranma	ziranma		udpnuurufa	双拼输入法
+shuangpin_microsoft	microsoft		udpnuurufa	双拼输入法
+shuangpin_xiaohe	xiaohe		jbtmtmqivfhc	今天天气真好
+shuangpin_ziranma	ziranma		jntmtmqivfhk	今天天气真好
+shuangpin_microsoft	microsoft		jntmtmqivfhk	今天天气真好
+shuangpin_xiaohe	xiaohe		wouiyigeigxvyr	我是一个程序员
+shuangpin_ziranma	ziranma		wouiyigeigxvyr	我是一个程序员
+shuangpin_microsoft	microsoft		wouiyigeigxyyr	我是一个程序员
+shuangpin_xiaohe	xiaohe		bfdiyvyjmoxk	本地语言模型
+shuangpin_ziranma	ziranma		bfdiyvyjmoxy	本地语言模型
+shuangpin_microsoft	microsoft		bfdiyyyjmox;	本地语言模型
+shuangpin_xiaohe	xiaohe		rfgsvingjiuu	人工智能技术
+shuangpin_ziranma	ziranma		rfgsvingjiuu	人工智能技术
+shuangpin_microsoft	microsoft		rfgsvingjiuu	人工智能技术
+shuangpin_xiaohe	xiaohe		womfyiqiqviifjba	我们一起去吃饭吧
+shuangpin_ziranma	ziranma		womfyiqiqviifjba	我们一起去吃饭吧
+shuangpin_microsoft	microsoft		womfyiqiqyiifjba	我们一起去吃饭吧
+shuangpin_xiaohe	xiaohe		iynrhxkd	春暖花开
+shuangpin_ziranma	ziranma		ipnrhwkl	春暖花开
+shuangpin_microsoft	microsoft		ipnrhwkl	春暖花开
+shuangpin_xiaohe	xiaohe		vuniugrikkle	祝你生日快乐
+shuangpin_ziranma	ziranma		vuniugrikyle	祝你生日快乐
+shuangpin_microsoft	microsoft		vuniugrikyle	祝你生日快乐
+shuangpin_xiaohe	xiaohe		vegewftihfvsyc	这个问题很重要
+shuangpin_ziranma	ziranma		vegewftihfvsyk	这个问题很重要
+shuangpin_microsoft	microsoft		vegewftihfvsyk	这个问题很重要
+shuangpin_xiaohe	xiaohe		mktmzcuhbadmjm	明天早上八点见
+shuangpin_ziranma	ziranma		mytmzkuhbadmjm	明天早上八点见
+shuangpin_microsoft	microsoft		m;tmzkuhbadmjm	明天早上八点见
+shuangpin_xiaohe	xiaohe		fwihgjxpnideviii	非常感谢你的支持
+shuangpin_ziranma	ziranma		fzihgjxxnideviii	非常感谢你的支持
+shuangpin_microsoft	microsoft		fzihgjxxnideviii	非常感谢你的支持
+shuangpin_xiaohe	xiaohe		vuyiuftijmkh	注意身体健康
+shuangpin_ziranma	ziranma		vuyiuftijmkh	注意身体健康
+shuangpin_microsoft	microsoft		vuyiuftijmkh	注意身体健康
+shuangpin_xiaohe	xiaohe		vzmozdjxxqxi	周末在家休息
+shuangpin_ziranma	ziranma		vbmozljwxqxi	周末在家休息
+shuangpin_microsoft	microsoft		vbmozljwxqxi	周末在家休息
+shuangpin_xiaohe	xiaohe		rfvfwjiggszorfwu	认真完成工作任务
+shuangpin_ziranma	ziranma		rfvfwjiggszorfwu	认真完成工作任务
+shuangpin_microsoft	microsoft		rfvfwjiggszorfwu	认真完成工作任务
+shuangpin_xiaohe	xiaohe		bciillhcdexbtd	保持良好的心态
+shuangpin_ziranma	ziranma		bkiildhkdexntl	保持良好的心态
+shuangpin_microsoft	microsoft		bkiildhkdexntl	保持良好的心态
+shuangpin_xiaohe	xiaohe		ufduxtxisrfa	深度学习算法
+shuangpin_ziranma	ziranma		ufduxtxisrfa	深度学习算法
+shuangpin_microsoft	microsoft		ufduxtxisrfa	深度学习算法
+shuangpin_xiaohe	xiaohe		lkkcbwnwcyykue	零拷贝内存映射
+shuangpin_ziranma	ziranma		lykkbznzcpyyue	零拷贝内存映射
+shuangpin_microsoft	microsoft		l;kkbznzcpy;ue	零拷贝内存映射
+shuangpin_xiaohe	xiaohe		drcetvliyjiijidi	端侧推理延迟极低
+shuangpin_ziranma	ziranma		drcetvliyjiijidi	端侧推理延迟极低
+shuangpin_microsoft	microsoft		drcetvliyjiijidi	端侧推理延迟极低
+shuangpin_xiaohe	xiaohe		hdnwcyviji	海内存知己
+shuangpin_ziranma	ziranma		hlnzcpviji	海内存知己
+shuangpin_microsoft	microsoft		hlnzcpviji	海内存知己
+shuangpin_xiaohe	xiaohe		qmligsijjr	千里共婵娟
+shuangpin_ziranma	ziranma		qmligsijjr	千里共婵娟
+shuangpin_microsoft	microsoft		qmligsijjr	千里共婵娟
+shuangpin_xiaohe	xiaohe		uiuiqqui	实事求是
+shuangpin_ziranma	ziranma		uiuiqqui	实事求是
+shuangpin_microsoft	microsoft		uiuiqqui	实事求是
+shuangpin_xiaohe	xiaohe		xyxvjmjb	循序渐进
+shuangpin_ziranma	ziranma		xpxvjmjn	循序渐进
+shuangpin_microsoft	microsoft		xpxyjmjn	循序渐进
+shuangpin_xiaohe	xiaohe		jntauidi	脚踏实地
+shuangpin_ziranma	ziranma		jctauidi	脚踏实地
+shuangpin_microsoft	microsoft		jctauidi	脚踏实地
+shuangpin_xiaohe	xiaohe		qrliyifu	全力以赴
+shuangpin_ziranma	ziranma		qrliyifu	全力以赴
+shuangpin_microsoft	microsoft		qrliyifu	全力以赴
+skeleton_abbr	full		wsm	为什么
+skeleton_abbr	full		zm	怎么
+skeleton_abbr	full		sm	什么
+skeleton_abbr	full		rgzn	人工智能
+skeleton_abbr	full		zgr	中国人
+skeleton_abbr	full		srf	输入法
+skeleton_abbr	full		cx	程序|出现|创新
+skeleton_abbr	full		cxy	程序员
+skeleton_abbr	full		bzd	不知道
+skeleton_abbr	full		mywt	没有问题
+skeleton_abbr	full		jttq	今天天气
+dangling_trap_adversarial	full		woshiyigebing	我是一个兵
+dangling_trap_adversarial	full	如果把人比作食物的话，	woshiyigebing	我是一个饼
+dangling_trap_adversarial	full		chilelianggebing	吃了两个饼
+dangling_trap_adversarial	full		maileyigebing	买了一个饼
+dangling_trap_adversarial	full		geiwoyigebing	给我一个饼
+dangling_trap_adversarial	full		womenyiqiquba	我们一起去吧
+dangling_trap_adversarial	full		jintianjiudaozheliba	今天就到这里吧
+dangling_trap_adversarial	full		nikuaidianguolaiba	你快点过来吧
+dangling_trap_adversarial	full		dajiayiqichufaba	大家一起出发吧
+dangling_trap_adversarial	full		haishisuanleba	还是算了吧
+dangling_trap_adversarial	full		nijuedezheyangkeyima	你觉得这样可以吗
+dangling_trap_adversarial	full		mingtianhaihuixiayuma	明天还会下雨吗
+dangling_trap_adversarial	full		nizuijinzaimangshenmene	你最近在忙什么呢
+dangling_trap_adversarial	full		wodeyaoshifangzainaerne	我的钥匙放在哪儿呢|我的钥匙放在哪呢
+dangling_trap_adversarial	full		zheduohuazhenhaokana	这朵花真好看啊
+dangling_trap_adversarial	full		woyijingzhidaozhejianshile	我已经知道这件事了
+dangling_trap_adversarial	full		tazuotianyijinghuiqule	他昨天已经回去了
+dangling_trap_adversarial	full		womenzaojiurenshile	我们早就认识了
+dangling_trap_adversarial	full		waimiandeyuzhongyutingle	外面的雨终于停了
+dangling_trap_adversarial	full		wochadianwanglegennishuo	我差点忘了跟你说
+dangling_trap_adversarial	full		geinitianmafanle	给你添麻烦了
+dangling_trap_adversarial	full		rangnijianxiaole	让你见笑了
+dangling_trap_adversarial	full		woshizuotiangangdaode	我是昨天刚到的
+dangling_trap_adversarial	full		tashiwomenbandebanzhang	他是我们班的班长
+dangling_trap_adversarial	full		nishizenmezhidaode	你是怎么知道的
+dangling_trap_adversarial	full		zheshiwogeinimaideliwu	这是我给你买的礼物
+dangling_trap_adversarial	full		nashitazijizuodejueding	那是他自己做的决定
+dangling_trap_adversarial	full		woyouyigedadandexiangfa	我有一个大胆的想法
+dangling_trap_adversarial	full		niyoumeiyoukongbangwoyixia	你有没有空帮我一下
+dangling_trap_adversarial	full		tajintianmeilaigongsishangban	他今天没来公司上班
+dangling_trap_adversarial	full		wobuzhidaogaizenmeban	我不知道该怎么办
+dangling_trap_adversarial	full		zhejianshiyidianyeburongyi	这件事一点也不容易
+dangling_trap_adversarial	full		qinggeiwoyibeibingshui	请给我一杯冰水
+dangling_trap_adversarial	full		bangwonayixianagebeizi	帮我拿一下那个杯子
+dangling_trap_adversarial	full		bachuanghudakaitongtongfeng	把窗户打开通通风
+dangling_trap_adversarial	full		bazhezhangzhuozibanguoqu	把这张桌子搬过去
+dangling_trap_adversarial	full		tabeidajiaxuanweidaibiao	他被大家选为代表
+dangling_trap_adversarial	full		buyaobeibiaomianxianxiangmihuo	不要被表面现象迷惑
+dangling_trap_adversarial	full		tabiwodaliangsui	他比我大两岁
+dangling_trap_adversarial	full		jintianbizuotianliangkuaiduole	今天比昨天凉快多了
+dangling_trap_adversarial	full		genwoyiqizouba	跟我一起走吧
+dangling_trap_adversarial	full		youshisuishigenwoshuo	有事随时跟我说
+dangling_trap_adversarial	full		tiwoxiangnifumuwenhao	替我向你父母问好
+dangling_trap_adversarial	full		xiangxianjinbangyangxuexi	向先进榜样学习
+dangling_trap_adversarial	full		congmingtiankaishizaoqiduanlian	从明天开始早起锻炼
+dangling_trap_adversarial	full		wangzuobianzouliangbaimijiudaole	往左边走两百米就到了
+dangling_trap_adversarial	full		liditiezhanzhiyouwufenzhonglucheng	离地铁站只有五分钟路程
+dangling_trap_adversarial	full		weilegongtongdemubiaonuli	为了共同的目标努力
+dangling_trap_adversarial	full		anzhaojidingjihuatuijin	按照既定计划推进
+dangling_trap_adversarial	full		tongguozheciceshifaxianlewenti	通过这次测试发现了问题
+dangling_trap_adversarial	full		guanyuzhegehuatiyihouzailiao	关于这个话题以后再聊
+dangling_trap_adversarial	full		duiyuxinshoulaishuofeichangyouhao	对于新手来说非常友好
+dangling_trap_adversarial	full		chulegongzuohaiyaozhaogujiating	除了工作还要照顾家庭
+dangling_trap_adversarial	full		lianxiaohaizidoumingbaizhegedaoli	连小孩子都明白这个道理
+dangling_trap_adversarial	full		napayudaokunnanyebuyaofangqi	哪怕遇到困难也不要放弃
+dangling_trap_adversarial	full		jiranxuanzelejiuyaojianchidaodi	既然选择了就要坚持到底
+dangling_trap_adversarial	full		suiranxiazhedayudanshitahaishizhunshidaole	虽然下着大雨但是他还是准时到了
+dangling_trap_adversarial	full		buguanjieguoruhewomendoujinlile	不管结果如何我们都尽力了
+dangling_trap_adversarial	full		zhiyoujiaotashidicainengqudechenggong	只有脚踏实地才能取得成功
+dangling_trap_adversarial	full		zhiyaogongfushentiechumochengzhen	只要功夫深铁杵磨成针
+dangling_trap_adversarial	full		yuqilinyuanxianyuburutuierjiewang	与其临渊羡鱼不如退而结网
+dangling_trap_adversarial	full		ningkemanyidianyeyaobaozhengzhiliang	宁可慢一点也要保证质量
+dangling_trap_adversarial	full		napazhiyoubaifenzhiyidexiwangyeyaojinbaifenzhibaidenuli	哪怕只有百分之一的希望也要尽百分之百的努力
+dangling_trap_adversarial	full		tabudanxuexihaoerqieleyuzhuren	他不但学习好而且乐于助人
+dangling_trap_adversarial	full		woshijinnianjiadalejichusheshitouru	我市今年加大了基础设施投入
+dangling_trap_adversarial	full		woshilidedengguangfeichangrouhe	卧室里的灯光非常柔和
+dangling_trap_adversarial	full		womengongsijinniantuichulexinchanpin	我们公司今年推出了新产品
+dangling_trap_adversarial	full		woshileyixiaxiaoguohaitingbucuode	我试了一下效果还挺不错的
+dangling_trap_adversarial	full		zuorenyidingyaojiaotashidi	做人一定要脚踏实地
+dangling_trap_adversarial	full		tazuoshiyixianghentashi	他做事一向很踏实
+dangling_trap_adversarial	full		shisuinaniantadiyicikanjiandahai	十岁那年他第一次看见大海
+dangling_trap_adversarial	full		yundonghoudaliangchuhanrongyidaozhishentishishui	运动后大量出汗容易导致身体失水
+dangling_trap_adversarial	full		zheqishijianyinqileguangfanguanzhu	这起事件引起了广泛关注
+dangling_trap_adversarial	full		zhenxiyanqiandemeiyicunshiguang	珍惜眼前的每一寸时光
+dangling_trap_adversarial	full		baochimeitianyuedubanxiaoshidexiguan	保持每天阅读半小时的习惯
+dangling_trap_adversarial	full		zheshuangxiezichuanqilaifeichanghejiao	这双鞋子穿起来非常合脚
+dangling_trap_adversarial	full		wanfanhouyanzhehebiansanbubanxiaoshi	晚饭后沿着河边散步半小时
+dangling_trap_adversarial	full		geijialidehuacaojiaoyidianshui	给家里的花草浇一点水
+dangling_trap_adversarial	full		bahuanxialaideyifufangjinxiyiji	把换下来的衣服放进洗衣机
+dangling_trap_adversarial	full		zhoumoyuelejigelaotongxuejucan	周末约了几个老同学聚餐
+full_sentence	full		beijingshijian	北京时间
+full_sentence	full		rengongzhineng	人工智能
+full_sentence	full		caozuoxitong	操作系统
+full_sentence	full		ziranyuyanchuli	自然语言处理
+full_sentence	full		xi'an	西安
+full_sentence	full		fangan	方案
+full_sentence	full		jintianxingqitian	今天星期天
+full_sentence	full		womengongtongdenuli	我们共同的努力
+full_sentence	full		zhonghuarenmingongheguo	中华人民共和国
+full_sentence	full		shujujiegouyusuanfa	数据结构与算法
+full_sentence	full		ruanjiangongchengshi	软件工程师
+full_sentence	full		kaifazhegongju	开发者工具
+full_sentence	full		xingnengyouhua	性能优化
+full_sentence	full		neicunanquan	内存安全
+full_sentence	full		bingfabiancheng	并发编程
+full_sentence	full		qingfengfumian	清风拂面
+full_sentence	full		wenjianguanliqi	文件管理器
+full_sentence	full		jiaohushijiemian	交互式界面
+full_sentence	full		yuyinshuru	语音输入
+full_sentence	full		pingtaikuozhan	平台扩展
+code_switch	full		woxiangqugoogle	我想去Google
+code_switch	full		bangworeview	帮我review
+code_switch	full		yongrustxie	用Rust写
+code_switch	full		bushudocker	部署Docker
+code_switch	full		cloudflarebushu	Cloudflare部署
+code_switch	full		githubshang	GitHub上
+code_switch	full		swiftuikaifa	SwiftUI开发
+code_switch	full		dakaivscode	打开VSCode
+code_switch	full		tijiaogit	提交Git
+code_switch	full		chakanapi	查看API
+code_switch	full		xiugaibug	修改bug
+code_switch	full		duqujson	读取JSON
+code_switch	full		xiepython	写Python
+code_switch	full		ceshicpu	测试CPU
+code_switch	full		peizhissl	配置SSL
+pinyin_no_hijack	full		xiguapi	西瓜皮
+pinyin_no_hijack	full		meimeide	美美的
+pinyin_no_hijack	full		beijing	北京
+pinyin_no_hijack	full		kaifang	开放
+pinyin_no_hijack	full		shijian	时间
+pinyin_no_hijack	full		pinpai	品牌
+pinyin_no_hijack	full		dapingmu	大屏幕
+pinyin_no_hijack	full		jinrong	金融
+pinyin_no_hijack	full		xinxi	信息
+pinyin_no_hijack	full		guanggao	广告
+pinyin_no_hijack	full		fenzhong	分钟
+pinyin_no_hijack	full		dianhua	电话
+pinyin_no_hijack	full		wendang	文档
+pinyin_no_hijack	full		fangshi	方式
+pinyin_no_hijack	full		zhengque	正确
+single_char_rare	full		yan	妍
+single_char_rare	full		yu	玙
+single_char_rare	full		sheng	晟
+single_char_rare	full		han	晗
+single_char_rare	full		xuan	煊
+single_char_rare	full		ze	泽
+single_char_rare	full		yi	祎
+single_char_rare	full		qi	琪
+single_char_rare	full		lin	琳
+single_char_rare	full		cheng	澄
+single_char_rare	full		mo	墨
+single_char_rare	full		xi	曦
+single_char_rare	full		jin	瑾
+single_char_rare	full		yao	瑶
+single_char_rare	full		zhe	喆
+incremental_cross	full		woxiangqugoogle	我想去Google
+incremental_cross	full		beijingshijianwomen	北京时间我们
+incremental_cross	full		zhonghuarenmingongheguo	中华人民共和国
+incremental_cross	full		bangworeviewzhegedaima	帮我review这个代码
+incremental_cross	full		yongrustxieyigeshurufa	用Rust写一个输入法
+incremental_cross	full		feikuaidipaoxiangyuanfang	飞快地跑向远方
+incremental_cross	full		tushuguanliyouhenduoshu	图书馆里有很多书
+incremental_cross	full		xiandaihuajianshe	现代化建设
+incremental_cross	full		zhegechengxuxingnenghenhao	这个程序性能很好
+incremental_cross	full		womenyiqiquchifanba	我们一起去吃饭吧
+adaptive_context	full		daima	代码
+adaptive_context	full		jiekou	接口
+adaptive_context	full		bianyi	编译
+adaptive_context	full		ceshi	测试
+adaptive_context	full		wendang	文档
