@@ -240,14 +240,9 @@ fn feed_vad_and_recognition(
     }
 
     // 录音开启前 500ms 内不触发 VAD 自动截断，防止环境初始微弱底噪导致瞬间误切
-    if should_finish
+    !(should_finish
         && now.duration_since(state.session_start_time) >= Duration::from_millis(500)
-        && !handle_vad_segment(state, ctx)
-    {
-        return false;
-    }
-
-    true
+        && !handle_vad_segment(state, ctx))
 }
 
 /// 处理接收到的单块 16kHz PCM 音频切片，返回是否继续录音

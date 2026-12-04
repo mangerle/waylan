@@ -87,6 +87,7 @@ impl WaylanV1Session {
     }
 
     /// 计算事件循环下一次 poll 的等待超时毫秒数
+    #[inline]
     pub(crate) fn next_poll_timeout_ms(&self, default_ms: i32) -> i32 {
         default_ms
     }

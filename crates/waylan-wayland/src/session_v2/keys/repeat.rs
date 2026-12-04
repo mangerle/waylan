@@ -16,20 +16,21 @@ pub(super) fn update_key_repeat(session: &mut WaylanV2Session, key: u32, consume
     }
 }
 
-/// 计算事件循环下一次 poll 的等待超时毫秒数（若存在活跃按键连击，按剩余到期时间缩短超时）
+/// 计算事件循环下一次 poll 的等待超时毫秒数（若存在活跃按键连击，缩短超时）
 pub(crate) fn next_poll_timeout_ms(session: &WaylanV2Session, default_ms: i32) -> i32 {
+    let base_ms = default_ms;
     let Some((_, next_fire)) = session.keyboard.repeat_state else {
-        return default_ms;
+        return base_ms;
     };
     let now = Instant::now();
     if next_fire <= now {
         return 0;
     }
     let remain_ms = next_fire.duration_since(now).as_millis() as i32;
-    if default_ms < 0 {
+    if base_ms < 0 {
         remain_ms.max(1)
     } else {
-        remain_ms.clamp(1, default_ms)
+        remain_ms.clamp(1, base_ms)
     }
 }
 

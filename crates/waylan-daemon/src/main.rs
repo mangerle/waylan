@@ -1,8 +1,11 @@
-use log::{info, warn};
+use log::{error, info, warn};
+use std::backtrace::Backtrace;
 use std::env;
+use std::panic;
 use std::process;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::thread;
 
 use waylan_core::config::AppConfig;
 use waylan_daemon::cli::{self, CliCommand, DaemonOptions};
@@ -96,6 +99,27 @@ fn is_greeter_or_system_session() -> bool {
     false
 }
 
+/// 注册全局 Panic 日志钩子，确保后台线程发生异常时将完整堆栈写入 waylan.log
+fn register_panic_logger_hook() {
+    let prev_hook = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        let thread_name = thread::current().name().unwrap_or("unnamed").to_string();
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "未知位置".to_string());
+        let msg = info
+            .payload()
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("<非字符串 panic>");
+        let bt = Backtrace::force_capture();
+        error!("[致命异常] 线程 `{thread_name}` 在 {loc} 发生 panic: {msg}\n{bt}");
+        prev_hook(info);
+    }));
+}
+
 /// 启动并运行输入法常驻守护服务
 fn run_daemon(opts: DaemonOptions) -> Result<(), DaemonError> {
     if is_greeter_or_system_session() {
@@ -112,6 +136,7 @@ fn run_daemon(opts: DaemonOptions) -> Result<(), DaemonError> {
     if let Err(e) = logger::init_logger() {
         eprintln!("[微澜] 日志系统初始化失败: {}", e);
     }
+    register_panic_logger_hook();
     if let Some(err_msg) = lock_fallback_err {
         warn!(
             "[微澜] 单例文件锁获取异常 ({}) 且未检测到其他活跃实例，已降级继续启动",

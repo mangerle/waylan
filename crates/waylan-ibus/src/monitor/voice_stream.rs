@@ -16,7 +16,7 @@ use super::super::engine::emitter::{emit_commit_text_blocking, emit_ui_snapshot_
 use super::super::engine::{UiSnapshot, WAYLAN_ENGINE_OBJECT_PATH};
 use super::super::keys::IbusSessionCore;
 
-/// 获取当前语音活跃状态与目标 IBus 引擎对象路径
+/// 获取当前语音活跃状态、神经任务在途状态与目标 IBus 引擎对象路径
 pub(crate) fn query_voice_active_and_path(
     shared_core: &Arc<Mutex<IbusSessionCore>>,
 ) -> (bool, String) {

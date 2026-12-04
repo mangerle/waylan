@@ -171,6 +171,7 @@ mod tests {
                 },
                 traditional_chinese: false,
                 auto_pangu_spacing: true,
+                pangu_digit_spacing: Default::default(),
                 enable_u_mode: true,
                 enable_i_mode: true,
                 filter_uncommon_charset: true,

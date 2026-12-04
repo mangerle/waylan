@@ -53,6 +53,6 @@ mod tests {
 
         let raw = "呃，我们在二零二六年用Rust完成了百分之五十的目标。";
         let norm = normalize_voice_text(raw, &cfg);
-        assert_eq!(norm, "我们在 2026年用 Rust 完成了 50%的目标。");
+        assert_eq!(norm, "我们在 2026 年用 Rust 完成了 50%的目标。");
     }
 }
