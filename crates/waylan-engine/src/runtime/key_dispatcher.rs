@@ -74,6 +74,7 @@ impl ImeRuntime {
         // 2. 组装核心状态机上下文并执行决策
         let now = current_timestamp_secs();
         let context_prefix = extract_surrounding_prefix(surrounding_text, 64);
+        self.core.engine.set_surrounding_prefix(context_prefix);
         let effective_is_password_or_locked = is_password_or_locked || self.is_protected_context;
         let key_ctx = KeyProcessContext {
             keycode: key,
@@ -183,6 +184,21 @@ impl ImeRuntime {
         update_ui: bool,
     ) -> (bool, Option<String>) {
         if update_ui {
+            if !self.core.engine.raw_input().is_empty() {
+                let top1 = self
+                    .core
+                    .engine
+                    .candidates()
+                    .first()
+                    .map(|c| c.text.as_str())
+                    .unwrap_or("");
+                log::debug!(
+                    "输入态追踪: raw_input='{}', preedit='{}', top1='{}'",
+                    self.core.engine.raw_input(),
+                    self.core.engine.formatted_preedit(),
+                    top1
+                );
+            }
             self.refresh_frontend_ui(ctx.frontend, ctx.inline_preedit);
         }
         (true, None)
@@ -247,17 +263,10 @@ impl ImeRuntime {
         let raw_before = self.core.engine.raw_input().to_string();
         let is_card =
             matches!(target, super::CandidateSelectTarget::Auto) && self.core.is_card_expanded();
-        let use_grid_all = match target {
-            super::CandidateSelectTarget::GridAll => true,
-            super::CandidateSelectTarget::Auto => self.core.is_grid_expanded(),
-            super::CandidateSelectTarget::PageCandidate => false,
-        };
 
         let select_res = if is_card {
             let sel = self.core.selected_global_index();
             self.core.engine.select_expanded_item(sel, idx)
-        } else if use_grid_all {
-            self.core.engine.select_candidate_from_all(idx, now)
         } else {
             self.core.engine.select_candidate(idx, now)
         };
@@ -316,6 +325,7 @@ impl ImeRuntime {
         ctx: &mut ActionDispatchContext<'_, F>,
     ) {
         self.core.reset_input_state();
+        self.last_ui_snapshot_sig = None;
         ctx.frontend.hide_candidates();
         ctx.frontend.update_preedit("", 0);
     }

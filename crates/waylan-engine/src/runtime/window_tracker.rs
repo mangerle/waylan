@@ -42,25 +42,15 @@ fn contains_ascii_ignore_case(haystack: &str, needle: &str) -> bool {
     h.len() >= n.len() && h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
 }
 
-/// 判定给定的应用标识（app_id / client / wm_class）是否属于终端类应用
-pub fn is_terminal_app(app_identifier: &str) -> bool {
-    const TERMINAL_KEYWORDS: &[&str] = &[
-        "terminal",
-        "pty",
-        "alacritty",
-        "kitty",
-        "wezterm",
-        "konsole",
-        "terminator",
-        "tilix",
-        "tabby",
-        "xterm",
-        "foot",
-        "urxvt",
-    ];
-    TERMINAL_KEYWORDS
-        .iter()
-        .any(|kw| contains_ascii_ignore_case(app_identifier, kw))
+/// 判定给定的应用标识（app_id / client / wm_class）是否命中配置中的终端类应用关键词
+pub fn is_terminal_app(app_identifier: &str, terminal_apps: &[String]) -> bool {
+    if terminal_apps.is_empty() {
+        return false;
+    }
+    terminal_apps.iter().any(|kw| {
+        let trimmed = kw.trim();
+        !trimmed.is_empty() && contains_ascii_ignore_case(app_identifier, trimmed)
+    })
 }
 
 /// 判定给定的应用标识是否命中用户自定义的默认英文应用列表（忽略大小写子串匹配，零堆分配）
@@ -81,6 +71,8 @@ pub struct FocusWindowPolicy<'a> {
     pub app_name: Option<&'a str>,
     /// 终端类应用首次获焦时是否默认使用英文模式
     pub terminal_default_english: bool,
+    /// 终端类应用关键词列表（来自 `AppConfig::desktop.terminal_apps`）
+    pub terminal_apps: &'a [String],
     /// 用户自定义的默认英文应用标识列表（如 code、zed、idea、obsidian）
     pub custom_english_apps: &'a [String],
     /// 是否启用多窗口输入模式独立记忆
@@ -112,30 +104,6 @@ impl WindowModeTracker {
         self.active_window.as_deref()
     }
 
-    /// 切换当前活动窗口并返回该窗口记录的基础输入模式
-    ///
-    /// - `window_id`: 窗口或输入上下文唯一标识
-    /// - `app_name`: 可选的应用名称/类别（如 wm_class 或 client_name）
-    /// - `terminal_default_english`: 当该窗口为终端且首次创建时，是否默认使用英文模式
-    /// - `window_mode_memory`: 是否启用多窗口模式独立记忆
-    pub fn focus_window(
-        &mut self,
-        window_id: &str,
-        app_name: Option<&str>,
-        terminal_default_english: bool,
-        window_mode_memory: bool,
-    ) -> InputMode {
-        self.focus_window_with_policy(
-            window_id,
-            FocusWindowPolicy {
-                app_name,
-                terminal_default_english,
-                custom_english_apps: &[],
-                window_mode_memory,
-            },
-        )
-    }
-
     /// 按策略参数切换活动窗口并返回该窗口记录的基础输入模式
     pub fn focus_window_with_policy(
         &mut self,
@@ -164,7 +132,7 @@ impl WindowModeTracker {
                 self.modes.remove(&lru_key);
             }
             let default_to_english = policy.app_name.is_some_and(|app| {
-                (policy.terminal_default_english && is_terminal_app(app))
+                (policy.terminal_default_english && is_terminal_app(app, policy.terminal_apps))
                     || matches_english_app_list(app, policy.custom_english_apps)
             });
             let initial_mode = if default_to_english {
@@ -223,12 +191,33 @@ impl WindowModeTracker {
 mod tests {
     use super::*;
 
+    fn focus_with_defaults(
+        tracker: &mut WindowModeTracker,
+        window_id: &str,
+        app_name: Option<&str>,
+        terminal_default_english: bool,
+        window_mode_memory: bool,
+    ) -> InputMode {
+        let default_terms = waylan_core::config::DesktopConfig::default().terminal_apps;
+        tracker.focus_window_with_policy(
+            window_id,
+            FocusWindowPolicy {
+                app_name,
+                terminal_default_english,
+                terminal_apps: &default_terms,
+                custom_english_apps: &[],
+                window_mode_memory,
+            },
+        )
+    }
+
     #[test]
     fn test_window_mode_tracker_isolation() {
         let mut tracker = WindowModeTracker::new(10, InputMode::Chinese);
 
         // 1. 普通应用窗口获焦，默认为中文
-        let mode_browser = tracker.focus_window("win_1", Some("google-chrome"), true, true);
+        let mode_browser =
+            focus_with_defaults(&mut tracker, "win_1", Some("google-chrome"), true, true);
         assert_eq!(mode_browser, InputMode::Chinese);
 
         // 2. 切换为英文
@@ -236,12 +225,19 @@ mod tests {
         assert_eq!(tracker.current_base_mode(), InputMode::English);
 
         // 3. 终端窗口获焦，因 terminal_default_english=true，初始即为英文
-        let mode_term = tracker.focus_window("win_2", Some("gnome-terminal-server"), true, true);
+        let mode_term = focus_with_defaults(
+            &mut tracker,
+            "win_2",
+            Some("gnome-terminal-server"),
+            true,
+            true,
+        );
         assert_eq!(mode_term, InputMode::English);
         assert_eq!(tracker.current_base_mode(), InputMode::English);
 
         // 4. 切回浏览器窗口，恢复此前保存的英文
-        let mode_browser_back = tracker.focus_window("win_1", Some("google-chrome"), true, true);
+        let mode_browser_back =
+            focus_with_defaults(&mut tracker, "win_1", Some("google-chrome"), true, true);
         assert_eq!(mode_browser_back, InputMode::English);
 
         // 5. 在浏览器中切为中文
@@ -249,16 +245,22 @@ mod tests {
         assert_eq!(tracker.current_base_mode(), InputMode::Chinese);
 
         // 6. 切回终端窗口，依然保持英文
-        let mode_term_back =
-            tracker.focus_window("win_2", Some("gnome-terminal-server"), true, true);
+        let mode_term_back = focus_with_defaults(
+            &mut tracker,
+            "win_2",
+            Some("gnome-terminal-server"),
+            true,
+            true,
+        );
         assert_eq!(mode_term_back, InputMode::English);
 
         // 7. 测试未开启终端默认英文时，终端初始为中文
-        let mode_term_disabled = tracker.focus_window("win_3", Some("alacritty"), false, true);
+        let mode_term_disabled =
+            focus_with_defaults(&mut tracker, "win_3", Some("alacritty"), false, true);
         assert_eq!(mode_term_disabled, InputMode::Chinese);
 
         // 8. 测试未开启窗口模式记忆时，始终返回默认模式
-        let mode_no_mem = tracker.focus_window("win_4", Some("code"), true, false);
+        let mode_no_mem = focus_with_defaults(&mut tracker, "win_4", Some("code"), true, false);
         assert_eq!(mode_no_mem, InputMode::Chinese);
 
         // 9. 销毁当前活动窗口
@@ -268,18 +270,19 @@ mod tests {
 
     #[test]
     fn test_is_terminal_app_detection() {
-        assert!(is_terminal_app("gnome-terminal-server"));
-        assert!(is_terminal_app("Alacritty"));
-        assert!(is_terminal_app("kitty"));
-        assert!(is_terminal_app("wezterm-gui"));
-        assert!(is_terminal_app("tabby"));
-        assert!(is_terminal_app("konsole"));
-        assert!(is_terminal_app("foot"));
-        assert!(is_terminal_app("xterm"));
-        assert!(is_terminal_app("pty/1"));
-        assert!(!is_terminal_app("google-chrome"));
-        assert!(!is_terminal_app("code"));
-        assert!(!is_terminal_app("gedit"));
+        let terms = waylan_core::config::DesktopConfig::default().terminal_apps;
+        assert!(is_terminal_app("gnome-terminal-server", &terms));
+        assert!(is_terminal_app("Alacritty", &terms));
+        assert!(is_terminal_app("kitty", &terms));
+        assert!(is_terminal_app("wezterm-gui", &terms));
+        assert!(is_terminal_app("tabby", &terms));
+        assert!(is_terminal_app("konsole", &terms));
+        assert!(is_terminal_app("foot", &terms));
+        assert!(is_terminal_app("xterm", &terms));
+        assert!(is_terminal_app("pty/1", &terms));
+        assert!(!is_terminal_app("google-chrome", &terms));
+        assert!(!is_terminal_app("code", &terms));
+        assert!(!is_terminal_app("gedit", &terms));
     }
 
     #[test]
@@ -297,6 +300,7 @@ mod tests {
             FocusWindowPolicy {
                 app_name: Some("Code - OSS"),
                 terminal_default_english: false,
+                terminal_apps: &[],
                 custom_english_apps: &custom,
                 window_mode_memory: true,
             },
@@ -308,6 +312,7 @@ mod tests {
             FocusWindowPolicy {
                 app_name: Some("dev.zed.Zed"),
                 terminal_default_english: false,
+                terminal_apps: &[],
                 custom_english_apps: &custom,
                 window_mode_memory: true,
             },
@@ -319,6 +324,7 @@ mod tests {
             FocusWindowPolicy {
                 app_name: Some("google-chrome"),
                 terminal_default_english: false,
+                terminal_apps: &[],
                 custom_english_apps: &custom,
                 window_mode_memory: true,
             },
@@ -329,26 +335,26 @@ mod tests {
     #[test]
     fn test_window_mode_tracker_lru_eviction() {
         let mut tracker = WindowModeTracker::new(2, InputMode::Chinese);
-        tracker.focus_window("w1", None, false, true);
+        focus_with_defaults(&mut tracker, "w1", None, false, true);
         tracker.update_active_mode(InputMode::English);
-        tracker.focus_window("w2", None, false, true);
+        focus_with_defaults(&mut tracker, "w2", None, false, true);
         tracker.update_active_mode(InputMode::English);
 
         // 再次访问 w1，使其成为最近活跃窗口，w2 变为最久未访问窗口
         assert_eq!(
-            tracker.focus_window("w1", None, false, true),
+            focus_with_defaults(&mut tracker, "w1", None, false, true),
             InputMode::English
         );
 
         // 插入第 3 个窗口 w3，容量满时应淘汰最久未访问的 w2，而非随机桶或 w1
-        tracker.focus_window("w3", None, false, true);
+        focus_with_defaults(&mut tracker, "w3", None, false, true);
         assert_eq!(
-            tracker.focus_window("w1", None, false, true),
+            focus_with_defaults(&mut tracker, "w1", None, false, true),
             InputMode::English
         );
         // w2 已被淘汰，重新聚焦应恢复默认中文模式
         assert_eq!(
-            tracker.focus_window("w2", None, false, true),
+            focus_with_defaults(&mut tracker, "w2", None, false, true),
             InputMode::Chinese
         );
     }

@@ -68,8 +68,7 @@ pub(crate) fn handle_action_keys(
     if key == KEY_SPACE {
         if session.engine.cursor() < session.engine.raw_input().len() {
             session.engine.move_cursor_to_end();
-            session.page_index = 0;
-            session.selected_index = 0;
+            session.reset_viewport();
             return Some(ImeOutputAction::Handled { update_ui: true });
         }
         let target_idx = session.selected_global_index();
@@ -104,8 +103,7 @@ pub(crate) fn handle_forget_candidate_key(
 
     let global_idx = session.selected_global_index();
     let _forgotten = session.engine.forget_candidate(global_idx, params.now);
-    session.page_index = 0;
-    session.selected_index = 0;
+    session.reset_viewport();
     Some(ImeOutputAction::Handled { update_ui: true })
 }
 
@@ -125,17 +123,13 @@ pub(crate) fn handle_editing_keys(
             session.reset_context();
             ImeOutputAction::Reset
         } else {
-            session.page_index = 0;
-            session.selected_index = 0;
-            session.collapse_card();
+            session.reset_viewport();
             ImeOutputAction::Handled { update_ui: true }
         });
     }
     if !shift_active && key == KEY_APOSTROPHE {
         session.engine.push_char('\'');
-        session.page_index = 0;
-        session.selected_index = 0;
-        session.collapse_card();
+        session.reset_viewport();
         return Some(ImeOutputAction::Handled { update_ui: true });
     }
     None

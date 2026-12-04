@@ -65,6 +65,10 @@ pub struct ImeCoreSession {
     pub(crate) expansion: CandidateExpansion,
     /// 最近一次拼音选词上屏快照（供“选错即撤回”恢复拼音编辑态）
     pub(crate) last_commit_undo: Option<LastCommitUndoState>,
+    /// 退格改字被动负反馈追踪状态（20 秒窗口）
+    pub(crate) pending_neg_feedback: Option<PendingNegativeFeedback>,
+    /// 所见即所得选词锁：用户翻页、移动高亮或展开面板后冻结视口状态，直至输入编辑变化
+    pub(crate) candidate_lock_frozen: bool,
 }
 
 impl Default for ImeCoreSession {
@@ -105,6 +109,8 @@ impl ImeCoreSession {
             page_size,
             expansion: CandidateExpansion::None,
             last_commit_undo: None,
+            pending_neg_feedback: None,
+            candidate_lock_frozen: false,
         }
     }
 
@@ -270,6 +276,7 @@ impl ImeCoreSession {
     }
 
     /// 记录最近一次拼音整句/词组上屏的撤回快照（供紧随其后的 `Ctrl+Backspace` 恢复编辑态）
+    /// 同时在 20 秒退格改字窗口内闭环触发被动负反馈学习。
     #[inline]
     pub(crate) fn record_undo_snapshot(
         &mut self,
@@ -277,7 +284,26 @@ impl ImeCoreSession {
         committed_text: String,
         now: u64,
     ) {
+        if let Some(pending) = self.pending_neg_feedback.take()
+            && pending.triggered_by_backspace
+            && now.saturating_sub(pending.committed_at) <= 20
+            && !committed_text.is_empty()
+            && committed_text != pending.rejected_text
+            && (raw_pinyin == pending.reading
+                || raw_pinyin.starts_with(&pending.reading)
+                || pending.reading.starts_with(&raw_pinyin))
+        {
+            self.engine
+                .record_negative_feedback(&pending.reading, &pending.rejected_text, now);
+        }
+
         if !raw_pinyin.is_empty() && !committed_text.is_empty() {
+            self.pending_neg_feedback = Some(PendingNegativeFeedback {
+                reading: raw_pinyin.clone(),
+                rejected_text: committed_text.clone(),
+                committed_at: now,
+                triggered_by_backspace: false,
+            });
             self.last_commit_undo = Some(LastCommitUndoState {
                 raw_pinyin,
                 committed_text,
@@ -302,6 +328,8 @@ impl ImeCoreSession {
         self.collapse_grid();
         self.collapse_card();
         self.last_commit_undo = None;
+        self.pending_neg_feedback = None;
+        self.candidate_lock_frozen = false;
         self.engine.reset();
     }
 

@@ -5,6 +5,9 @@
 //! - **核心优势**：职责单一，统一根据核心会话与语音管理器的活跃态派生不可变的 [`CandidateBoxState`]。
 //! - **代价与局限**：视图状态构建需聚合算法引擎的候选词、网格与语音胶囊条数据。
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use waylan_core::CandidateBoxState;
 
 use super::ImeRuntime;
@@ -21,8 +24,39 @@ impl ImeRuntime {
             vm.clear_state();
         }
         self.core.reset_input_state();
+        self.last_ui_snapshot_sig = None;
         frontend.hide_candidates();
         frontend.update_preedit("", 0);
+    }
+
+    /// 计算当前前端呈现状态快照的轻量指纹（用于同快照零重建）
+    fn compute_ui_snapshot_sig(
+        &self,
+        is_voice: bool,
+        preedit_text: &str,
+        cursor_pos: usize,
+        inline_preedit: bool,
+    ) -> Option<u64> {
+        // 语音录音或流式识别处于高频实时波形刷新态，不跳过重绘
+        if is_voice {
+            return None;
+        }
+        let mut hasher = DefaultHasher::new();
+        preedit_text.hash(&mut hasher);
+        cursor_pos.hash(&mut hasher);
+        inline_preedit.hash(&mut hasher);
+        self.core.page_index().hash(&mut hasher);
+        self.core.selected_index().hash(&mut hasher);
+        self.core.is_grid_expanded().hash(&mut hasher);
+        self.core.grid_selected_index().hash(&mut hasher);
+        self.core.is_card_expanded().hash(&mut hasher);
+        self.core.card_selected_index().hash(&mut hasher);
+        for cand in self.core.current_page_candidates() {
+            cand.text.hash(&mut hasher);
+            cand.comment.hash(&mut hasher);
+            cand.pinyin.hash(&mut hasher);
+        }
+        Some(hasher.finish())
     }
 
     /// 统一刷新前端 UI（包括客户端预编辑与候选框卡片）
@@ -35,8 +69,10 @@ impl ImeRuntime {
         let is_composing = self.is_composing();
 
         if !is_voice && !is_composing {
-            frontend.hide_candidates();
-            frontend.update_preedit("", 0);
+            if self.last_ui_snapshot_sig.take().is_some() {
+                frontend.hide_candidates();
+                frontend.update_preedit("", 0);
+            }
             return;
         }
 
@@ -51,6 +87,13 @@ impl ImeRuntime {
         } else {
             0
         };
+
+        let sig = self.compute_ui_snapshot_sig(is_voice, &preedit_text, cursor_pos, inline_preedit);
+        if sig.is_some() && sig == self.last_ui_snapshot_sig {
+            return;
+        }
+        self.last_ui_snapshot_sig = sig;
+
         frontend.update_preedit(&preedit_text, cursor_pos);
 
         // 2. 构建候选框状态并提交给前端呈现

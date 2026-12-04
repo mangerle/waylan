@@ -6,7 +6,7 @@
 //!   通过封装方法保证内存一致性并向共享内存标志与通知通道单向发布快照。
 //! - **代价与局限**：跨线程同步依赖原子标志读取与非阻塞 channel 脉冲。
 
-use crate::session::InputDecorationFlags;
+use crate::session::{ImeCoreSession, InputDecorationFlags};
 use waylan_core::InputMode;
 use waylan_core::state::InputStateSnapshot;
 
@@ -63,7 +63,7 @@ impl ImeRuntime {
         &mut self,
         current: bool,
         target: bool,
-        setter: fn(&mut crate::session::ImeCoreSession, bool),
+        setter: fn(&mut ImeCoreSession, bool),
     ) {
         if current != target {
             setter(&mut self.core, target);
@@ -76,7 +76,7 @@ impl ImeRuntime {
         self.update_core_bool_flag(
             self.core.is_traditional(),
             val,
-            crate::session::ImeCoreSession::set_traditional,
+            ImeCoreSession::set_traditional,
         );
     }
 
@@ -92,7 +92,7 @@ impl ImeRuntime {
         self.update_core_bool_flag(
             self.core.is_full_width_punct(),
             val,
-            crate::session::ImeCoreSession::set_full_width_punct,
+            ImeCoreSession::set_full_width_punct,
         );
     }
 
@@ -108,7 +108,7 @@ impl ImeRuntime {
         self.update_core_bool_flag(
             self.core.is_full_width_char(),
             val,
-            crate::session::ImeCoreSession::set_full_width_char,
+            ImeCoreSession::set_full_width_char,
         );
     }
 

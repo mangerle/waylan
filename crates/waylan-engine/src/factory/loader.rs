@@ -30,6 +30,10 @@ pub fn ensure_user_dictionaries_linked() {
     for (file_name, candidates) in pairs {
         let user_file = user_data_dir.join(file_name);
         if !user_file.exists() {
+            // 若存在失效的死软链接，先清理再重建
+            if fs::symlink_metadata(&user_file).is_ok() {
+                let _ = fs::remove_file(&user_file);
+            }
             for cand in candidates {
                 if cand.is_file() && cand != user_file {
                     #[cfg(unix)]
@@ -90,6 +94,21 @@ pub fn load_auxiliary_dict() -> AuxiliaryDict {
             let load_start = Instant::now();
             match AuxiliaryDict::load_from_file(path) {
                 Ok(dict) => {
+                    // 防止用户目录残留的极小测试/空壳 aux.dict.bin 遮蔽系统全量英文与符号词库
+                    if dict.english_words.len() < 100
+                        && path.starts_with(
+                            waylan_core::config::user_data_dir_opt()
+                                .as_deref()
+                                .unwrap_or_else(|| std::path::Path::new("")),
+                        )
+                    {
+                        warn!(
+                            "  - 用户目录辅助词库 {:?} 词条过少（英文={}），跳过并继续查找系统全量词库",
+                            path,
+                            dict.english_words.len()
+                        );
+                        continue;
+                    }
                     let elapsed = load_start.elapsed();
                     info!(
                         "  - 成功加载辅助混输词库: {:?} (耗时: {:.2} ms, 英文词数: {}, 符号表情: {} 组)",

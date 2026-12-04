@@ -244,3 +244,44 @@ fn test_protected_context_forces_key_passthrough() {
         "受保护上下文下绝对不允许产生拼音组词"
     );
 }
+
+#[derive(Default)]
+struct CountingFrontend {
+    candidates_updates: usize,
+}
+
+impl crate::frontend::InputMethodFrontend for CountingFrontend {
+    fn commit_text(&mut self, _text: &str) {}
+    fn update_preedit(&mut self, _text: &str, _cursor_pos: usize) {}
+    fn update_candidates(&mut self, _state: &waylan_core::CandidateBoxState) {
+        self.candidates_updates += 1;
+    }
+    fn hide_candidates(&mut self) {}
+    fn move_cursor(&mut self, _offset: i32) {}
+    fn delete_surrounding_text(&mut self, _before: u32, _after: u32) {}
+    fn sync_input_mode(&mut self, _mode: InputMode) {}
+}
+
+#[test]
+fn 同快照应零重建跳过冗余刷新并支持选词锁状态切换() {
+    let mut runtime = ImeRuntime::new(ImeCoreSession::default());
+    let mut frontend = CountingFrontend::default();
+    for ch in "nihao".chars() {
+        runtime.core.engine.push_char(ch);
+    }
+
+    // 首次刷新应正常推送到前端
+    runtime.refresh_frontend_ui(&mut frontend, false);
+    let after_first = frontend.candidates_updates;
+    assert_eq!(after_first, 1);
+
+    // 相同快照再次刷新应零重建跳过推送
+    runtime.refresh_frontend_ui(&mut frontend, false);
+    assert_eq!(frontend.candidates_updates, after_first);
+
+    // 移动高亮至第 2 候选触发选词锁，重置视口后解除
+    runtime.core.set_selected_index(1);
+    assert!(runtime.core.is_candidate_reorder_frozen());
+    runtime.core.reset_viewport();
+    assert!(!runtime.core.is_candidate_reorder_frozen());
+}

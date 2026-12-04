@@ -12,9 +12,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::SyncSender;
 
 use waylan_algo::AlgoEngine;
+use waylan_core::config::DesktopConfig;
 use waylan_core::input::VoiceProvider;
 use waylan_core::state::SharedInputFlags;
-use waylan_core::{CandidateIndexStyle, CandidateOrientation, ParsedShortcut};
+use waylan_core::{
+    AppConfig, CandidateIndexStyle, CandidateOrientation, InputMode, ParsedShortcut,
+};
 
 pub mod candidate_builder;
 pub mod key_dispatcher;
@@ -42,6 +45,8 @@ pub struct ImeRuntime {
     pub window_mode_memory: bool,
     /// 终端类应用新窗口是否默认使用英文模式
     pub terminal_default_english: bool,
+    /// 终端类应用标识关键词列表（由 `AppConfig::desktop.terminal_apps` 热更新同步）
+    pub terminal_apps: Vec<String>,
     /// 自定义默认使用英文模式的应用标识列表（如 code、zed、idea、obsidian）
     pub default_english_apps: Vec<String>,
     /// 候选词序号显示风格
@@ -58,6 +63,8 @@ pub struct ImeRuntime {
     mode_notify_tx: Option<SyncSender<()>>,
     /// 与外部系统托盘共享的配置与词库重载请求标志
     reload_requested: Option<Arc<AtomicBool>>,
+    /// 最近一次已渲染到前端的候选框快照签名（用于同快照零重建）
+    last_ui_snapshot_sig: Option<u64>,
 }
 
 impl Default for ImeRuntime {
@@ -74,6 +81,7 @@ impl ImeRuntime {
             window_tracker: WindowModeTracker::default(),
             window_mode_memory: true,
             terminal_default_english: true,
+            terminal_apps: DesktopConfig::default().terminal_apps,
             default_english_apps: Vec::new(),
             candidate_index_style: CandidateIndexStyle::default(),
             candidate_orientation: CandidateOrientation::default(),
@@ -82,6 +90,7 @@ impl ImeRuntime {
             shared_flags: None,
             mode_notify_tx: None,
             reload_requested: None,
+            last_ui_snapshot_sig: None,
         }
     }
 
@@ -208,25 +217,25 @@ impl ImeRuntime {
     ///
     /// 在热重载路径中不能调用本方法，否则每次保存设置都会把用户当前的中英文模式强制重置为
     /// `init_chinese`。热重载请使用 [`ImeRuntime::reload_config`]。
-    pub fn apply_initial_config(&mut self, cfg: &waylan_core::AppConfig) {
+    pub fn apply_initial_config(&mut self, cfg: &AppConfig) {
         self.reload_config(cfg);
         let initial_mode = if cfg.pinyin.init_chinese {
-            waylan_core::InputMode::Chinese
+            InputMode::Chinese
         } else {
-            waylan_core::InputMode::English
+            InputMode::English
         };
         self.core.set_input_mode(initial_mode);
     }
 
     /// 从磁盘重新加载配置并热更新运行时与词库资源，返回最新配置供前端同步界面外观或桌面集成状态
-    pub fn reload_from_disk(&mut self) -> waylan_core::AppConfig {
-        let cfg = waylan_core::AppConfig::load_or_create();
+    pub fn reload_from_disk(&mut self) -> AppConfig {
+        let cfg = AppConfig::load_or_create();
         self.reload_config(&cfg);
         cfg
     }
 
     /// 热重载应用程序配置与词库资源（使输入法交互运行时自闭环更新）
-    pub fn reload_config(&mut self, cfg: &waylan_core::AppConfig) {
+    pub fn reload_config(&mut self, cfg: &AppConfig) {
         crate::factory::reload_engine_resources(&mut self.core.engine, cfg);
 
         self.core.shift_sm.set_toggle_key(cfg.shortcuts.switch_key);
@@ -251,6 +260,7 @@ impl ImeRuntime {
 
         // 桌面与窗口模式配置同步
         self.terminal_default_english = cfg.desktop.terminal_default_english;
+        self.terminal_apps = cfg.desktop.terminal_apps.clone();
         self.default_english_apps = cfg.desktop.default_english_apps.clone();
         self.window_mode_memory = cfg.desktop.window_mode_memory;
 
@@ -296,11 +306,13 @@ impl ImeRuntime {
 
     /// 窗口获得焦点时切换当前活动上下文并恢复该窗口记录的基础模式
     pub fn focus_window(&mut self, window_id: &str, app_name: Option<&str>) {
+        self.core.engine.set_active_app(app_name);
         let base_mode = self.window_tracker.focus_window_with_policy(
             window_id,
             window_tracker::FocusWindowPolicy {
                 app_name,
                 terminal_default_english: self.terminal_default_english,
+                terminal_apps: &self.terminal_apps,
                 custom_english_apps: &self.default_english_apps,
                 window_mode_memory: self.window_mode_memory,
             },

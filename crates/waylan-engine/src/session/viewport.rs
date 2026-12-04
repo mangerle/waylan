@@ -16,6 +16,16 @@ impl ImeCoreSession {
         self.expansion.is_grid_expanded()
     }
 
+    /// 查询当前是否已触发所见即所得选词锁（翻页、移动高亮或展开面板后冻结异步重排）
+    #[inline]
+    pub fn is_candidate_reorder_frozen(&self) -> bool {
+        self.candidate_lock_frozen
+            || self.page_index > 0
+            || self.selected_index > 0
+            || self.is_grid_expanded()
+            || self.is_card_expanded()
+    }
+
     /// 查询当前是否处于二级扩展卡片展开态
     #[inline]
     pub fn is_card_expanded(&self) -> bool {
@@ -62,6 +72,7 @@ impl ImeCoreSession {
     pub fn set_selected_index(&mut self, index: usize) {
         let max_idx = self.current_page_candidates().len().saturating_sub(1);
         self.selected_index = index.min(max_idx);
+        self.candidate_lock_frozen = true;
     }
 
     /// 获取当前候选框分页容量
@@ -123,6 +134,7 @@ impl ImeCoreSession {
             let end = (self.page_index + 1).saturating_mul(self.page_size().max(1));
             self.engine.prepare_candidates_up_to(end);
             self.selected_index = 0;
+            self.candidate_lock_frozen = true;
             self.collapse_card();
         }
         self.current_page_candidates()
@@ -133,6 +145,7 @@ impl ImeCoreSession {
         if self.can_prev_page() {
             self.page_index -= 1;
             self.selected_index = 0;
+            self.candidate_lock_frozen = true;
             self.collapse_card();
         }
         self.current_page_candidates()
@@ -143,6 +156,7 @@ impl ImeCoreSession {
         let len = self.current_page_candidates().len();
         if len > 0 {
             self.selected_index = (self.selected_index + 1) % len;
+            self.candidate_lock_frozen = true;
             self.collapse_card();
         }
     }
@@ -156,6 +170,7 @@ impl ImeCoreSession {
             } else {
                 self.selected_index - 1
             };
+            self.candidate_lock_frozen = true;
             self.collapse_card();
         }
     }
@@ -206,10 +221,11 @@ impl ImeCoreSession {
         ImeOutputAction::Handled { update_ui: true }
     }
 
-    /// 重置候选词视口状态（翻页归零、光标归零、关闭展开卡片与网格）
+    /// 重置候选词视口状态（翻页归零、光标归零、关闭展开卡片与网格并解除选词锁）
     pub fn reset_viewport(&mut self) {
         self.page_index = 0;
         self.selected_index = 0;
+        self.candidate_lock_frozen = false;
         self.expansion = CandidateExpansion::None;
     }
 

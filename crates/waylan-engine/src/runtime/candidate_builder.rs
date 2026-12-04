@@ -5,6 +5,7 @@
 //! - **核心优势**：职责单一（SRP），消除单文件超标坏味道；方便针对候选框构建与模式徽章格式化编写高覆盖单元测试。
 //! - **代价与局限**：对算法引擎与语音管理器采用借用传递。
 
+use crate::session::ImeCoreSession;
 use waylan_algo::AlgoEngine;
 use waylan_core::{Candidate, CandidateBoxState, CandidateExpansion, InputMode, VoiceBoxState};
 
@@ -24,7 +25,7 @@ pub struct CandidateBoxBuildOptions {
 impl CandidateBoxBuildOptions {
     /// 从核心输入会话中直接提取构建参数
     pub fn from_session(
-        core: &crate::session::ImeCoreSession,
+        core: &ImeCoreSession,
         is_active: bool,
         inline_preedit: bool,
         voice_state: Option<VoiceBoxState>,

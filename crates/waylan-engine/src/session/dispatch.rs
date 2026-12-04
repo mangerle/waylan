@@ -174,9 +174,20 @@ impl ImeCoreSession {
             return action;
         }
 
-        // 2. 若输入缓冲区为空（空闲输入），优先处理“选错即撤回”、代码/URL/路径自动直通英文，
-        //    再拦截并处理智能标点与数字上下文
+        // 2. 若输入缓冲区为空（空闲输入），优先处理“选错即撤回”、
+        //    代码/URL/路径自动直通英文，再拦截并处理智能标点与数字上下文
         if self.engine.raw_input().is_empty() {
+            if keycode == KEY_BACKSPACE {
+                if let Some(ref mut pending) = self.pending_neg_feedback {
+                    if now.saturating_sub(pending.committed_at) <= 20 {
+                        pending.triggered_by_backspace = true;
+                    } else {
+                        self.pending_neg_feedback = None;
+                    }
+                }
+            } else {
+                self.pending_neg_feedback = None;
+            }
             if let Some(action) = self.try_undo_last_commit(keycode, now) {
                 return action;
             }

@@ -64,6 +64,19 @@ pub struct LastCommitUndoState {
     pub committed_at: u64,
 }
 
+/// 退格改字被动负反馈追踪状态（20 秒窗口内退格并改选其他词时自动降权被拒词）
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingNegativeFeedback {
+    /// 上屏时的原始拼音键
+    pub reading: String,
+    /// 疑似误选上屏的词条文本
+    pub rejected_text: String,
+    /// 上屏时的 Unix 秒级时间戳
+    pub committed_at: u64,
+    /// 是否已在空缓冲态检测到退格删除动作
+    pub triggered_by_backspace: bool,
+}
+
 /// 核心输入法按键与会话事件统一决策动作 (IME Output Action)
 ///
 /// # 设计原理
