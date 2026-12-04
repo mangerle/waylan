@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 
 use crate::error::AlgoError;
 use crate::user_adaptive::UserAdaptiveModel;
-use crate::user_adaptive::wal::constants::{WAL_MAGIC, WAL_PAIR_PREFIX};
+use crate::user_adaptive::wal::constants::{
+    WAL_APP_PREFIX, WAL_MAGIC, WAL_NEG_PREFIX, WAL_PAIR_PREFIX,
+};
 use crate::user_adaptive::wal::lock::ProcessFileLock;
 
 struct TempFileGuard<'a>(&'a Path, bool);
@@ -85,25 +87,73 @@ fn write_compact_model_to_temp(
 
     for (prev, next_map) in &model.pairs {
         for (curr, pair_entry) in next_map {
-            let synthetic_pinyin = format!("{WAL_PAIR_PREFIX}{prev}");
-            if !super::UserAdaptiveWal::serialize_wal_frame_into(
+            write_prefixed_wal_frame(
+                &mut file,
                 &mut frame_buf,
+                temp_path,
+                &format!("{WAL_PAIR_PREFIX}{prev}"),
                 curr,
-                &synthetic_pinyin,
                 pair_entry.last_used_timestamp,
                 pair_entry.count,
-            ) {
-                continue;
-            }
-            file.write_all(&frame_buf)
-                .map_err(|e| AlgoError::UserDictPersistFailed {
-                    path: temp_path.to_path_buf(),
-                    source: e,
-                })?;
+            )?;
+        }
+    }
+
+    for (app_id, word_map) in &model.app_affinity {
+        for (word, entry) in word_map {
+            write_prefixed_wal_frame(
+                &mut file,
+                &mut frame_buf,
+                temp_path,
+                &format!("{WAL_APP_PREFIX}{app_id}"),
+                word,
+                entry.last_used_timestamp,
+                entry.count,
+            )?;
+        }
+    }
+
+    for (reading, word_map) in &model.negative_feedback {
+        for (rejected, entry) in word_map {
+            write_prefixed_wal_frame(
+                &mut file,
+                &mut frame_buf,
+                temp_path,
+                &format!("{WAL_NEG_PREFIX}{reading}"),
+                rejected,
+                entry.last_used_timestamp,
+                entry.count,
+            )?;
         }
     }
 
     file.sync_all()
+        .map_err(|e| AlgoError::UserDictPersistFailed {
+            path: temp_path.to_path_buf(),
+            source: e,
+        })
+}
+
+/// 将带合成前缀的 WAL 帧编码并写入压缩临时文件
+fn write_prefixed_wal_frame(
+    file: &mut File,
+    frame_buf: &mut Vec<u8>,
+    temp_path: &Path,
+    synthetic_pinyin: &str,
+    text: &str,
+    timestamp: u64,
+    count: u32,
+) -> Result<(), AlgoError> {
+    if !super::UserAdaptiveWal::serialize_wal_frame_into(
+        frame_buf,
+        text,
+        synthetic_pinyin,
+        timestamp,
+        count,
+    ) {
+        return Ok(());
+    }
+    file.write_all(frame_buf)
         .map_err(|e| AlgoError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,

@@ -14,10 +14,14 @@ use log::warn;
 use crate::error::AlgoError;
 use crate::user_adaptive::wal::compactor::compact_model;
 use crate::user_adaptive::wal::constants::{
-    WAL_CHECKSUM_SEED, WAL_FORGET_PREFIX, WAL_MAGIC, WAL_MAGIC_V1, WAL_PAIR_PREFIX,
+    WAL_APP_PREFIX, WAL_CHECKSUM_SEED, WAL_FORGET_PREFIX, WAL_MAGIC, WAL_MAGIC_V1, WAL_NEG_PREFIX,
+    WAL_PAIR_PREFIX,
 };
 use crate::user_adaptive::wal::lock::ProcessFileLock;
-use crate::user_adaptive::{CommitCountParams, UserAdaptiveModel, UserPairEntry};
+use crate::user_adaptive::{
+    CommitCountParams, UserAdaptiveModel, UserAppAffinityEntry, UserNegativeFeedbackEntry,
+    UserPairEntry,
+};
 
 /// 从二进制缓冲区重放 WAL 记录帧（公共重放逻辑）
 pub(crate) fn replay_wal_records(buf: &[u8], is_v2: bool) -> (UserAdaptiveModel, bool, usize) {
@@ -54,6 +58,44 @@ pub(crate) fn replay_wal_records(buf: &[u8], is_v2: bool) -> (UserAdaptiveModel,
                                     last_used_timestamp: timestamp,
                                 },
                             );
+                        }
+                        record_count += 1;
+                    }
+                } else if let Some(app_id) = py.strip_prefix(WAL_APP_PREFIX) {
+                    if let Some(norm_app) = UserAdaptiveModel::normalize_app_id(app_id)
+                        && !text.is_empty()
+                    {
+                        model.max_timestamp = model.max_timestamp.max(timestamp);
+                        if count == 1 {
+                            model.record_app_affinity(&norm_app, text, timestamp);
+                        } else {
+                            model.app_affinity.entry(norm_app).or_default().insert(
+                                text.to_string(),
+                                UserAppAffinityEntry {
+                                    count,
+                                    last_used_timestamp: timestamp,
+                                },
+                            );
+                        }
+                        record_count += 1;
+                    }
+                } else if let Some(reading) = py.strip_prefix(WAL_NEG_PREFIX) {
+                    if !reading.is_empty() && !text.is_empty() {
+                        model.max_timestamp = model.max_timestamp.max(timestamp);
+                        if count == 1 {
+                            model.record_negative_feedback(reading, text, timestamp);
+                        } else {
+                            model
+                                .negative_feedback
+                                .entry(reading.to_string())
+                                .or_default()
+                                .insert(
+                                    text.to_string(),
+                                    UserNegativeFeedbackEntry {
+                                        count,
+                                        last_used_timestamp: timestamp,
+                                    },
+                                );
                         }
                         record_count += 1;
                     }

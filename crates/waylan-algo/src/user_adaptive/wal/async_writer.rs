@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
 
@@ -21,6 +21,7 @@ use crate::error::AlgoError;
 use crate::user_adaptive::UserAdaptiveModel;
 use crate::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
+    WAL_APP_PREFIX, WAL_NEG_PREFIX,
 };
 
 /// 异步 WAL 通道容量上限（严禁无界通道，防止磁盘极端卡顿时内存无限积压）
@@ -60,6 +61,14 @@ enum WalAsyncCommand {
         pinyin: Option<String>,
         timestamp: u64,
     },
+    /// 追加带静态前缀的控制帧（如应用亲和度或退格负反馈）
+    AppendPrefixed {
+        path: PathBuf,
+        prefix: &'static str,
+        key: String,
+        text: String,
+        timestamp: u64,
+    },
     /// 条件压缩（仅在后台累计追加次数达到阈值时执行归并）
     MaybeCompact {
         path: PathBuf,
@@ -82,6 +91,7 @@ pub struct AsyncWalWriter {
     worker: Option<JoinHandle<()>>,
     last_compact_ms: Arc<AtomicU64>,
     pending_appends: Arc<AtomicUsize>,
+    compact_in_flight: Arc<AtomicBool>,
     opened_identity: Arc<Mutex<Option<OpenedFileIdentity>>>,
 }
 
@@ -97,17 +107,25 @@ impl AsyncWalWriter {
         let wal = UserAdaptiveWal::new();
         let last_compact_ms = wal.last_compact_time();
         let pending_appends = Arc::new(AtomicUsize::new(0));
+        let compact_in_flight = Arc::new(AtomicBool::new(false));
         let opened_identity = Arc::new(Mutex::new(None));
 
         let (cmd_tx, cmd_rx) = mpsc::sync_channel::<WalAsyncCommand>(ASYNC_WAL_QUEUE_CAPACITY);
 
         let pending_clone = Arc::clone(&pending_appends);
+        let compact_clone = Arc::clone(&compact_in_flight);
         let identity_clone = Arc::clone(&opened_identity);
 
         let worker = match thread::Builder::new()
             .name("waylan-wal-writer".to_string())
             .spawn(move || {
-                run_wal_worker(wal, cmd_rx, pending_clone, identity_clone);
+                let state = WalWorkerState {
+                    wal,
+                    pending_appends: pending_clone,
+                    compact_in_flight: compact_clone,
+                    opened_identity: identity_clone,
+                };
+                run_wal_worker(state, cmd_rx);
             }) {
             Ok(handle) => Some(handle),
             Err(e) => {
@@ -124,6 +142,7 @@ impl AsyncWalWriter {
             worker,
             last_compact_ms,
             pending_appends,
+            compact_in_flight,
             opened_identity,
         }
     }
@@ -188,7 +207,48 @@ impl AsyncWalWriter {
         }
     }
 
-    /// 检查是否达到压缩阈值，若达标则异步投递归并任务（未达标时零克隆返回 `false`）
+    /// 异步投递单条宿主应用词频亲和度记录
+    pub fn send_append_app_affinity(&self, path: &Path, app_id: &str, text: &str, timestamp: u64) {
+        self.send_append_prefixed(path, WAL_APP_PREFIX, app_id, text, timestamp);
+    }
+
+    /// 异步投递单条退格负反馈记录
+    pub fn send_append_negative_feedback(
+        &self,
+        path: &Path,
+        reading: &str,
+        rejected: &str,
+        timestamp: u64,
+    ) {
+        self.send_append_prefixed(path, WAL_NEG_PREFIX, reading, rejected, timestamp);
+    }
+
+    fn send_append_prefixed(
+        &self,
+        path: &Path,
+        prefix: &'static str,
+        key: &str,
+        text: &str,
+        timestamp: u64,
+    ) {
+        let Some(ref tx) = self.cmd_tx else {
+            return;
+        };
+        if let Err(e) = tx.try_send(WalAsyncCommand::AppendPrefixed {
+            path: path.to_path_buf(),
+            prefix,
+            key: key.to_string(),
+            text: text.to_string(),
+            timestamp,
+        }) {
+            warn!(
+                "[用户词库 WAL] 异步落盘队列已满或已关闭，跳过本次扩展学习记录写盘: {}",
+                e
+            );
+        }
+    }
+
+    /// 检查是否达到压缩阈值，若达标且无在途归并则异步投递归并任务（避免重复全量克隆）
     pub fn maybe_compact(&self, path: &Path, model: &UserAdaptiveModel) -> bool {
         if self.pending_appends.load(Ordering::Acquire) < UserAdaptiveWal::DEFAULT_COMPACT_THRESHOLD
         {
@@ -197,6 +257,13 @@ impl AsyncWalWriter {
         let Some(ref tx) = self.cmd_tx else {
             return false;
         };
+        if self
+            .compact_in_flight
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return false;
+        }
         let snapshot = Box::new(model.clone());
         match tx.try_send(WalAsyncCommand::MaybeCompact {
             path: path.to_path_buf(),
@@ -204,6 +271,7 @@ impl AsyncWalWriter {
         }) {
             Ok(()) => true,
             Err(e) => {
+                self.compact_in_flight.store(false, Ordering::Release);
                 warn!("[用户词库 WAL] 投递异步归并任务失败: {}", e);
                 false
             }
@@ -291,14 +359,55 @@ fn sync_identity(wal: &UserAdaptiveWal, target: &Arc<Mutex<Option<OpenedFileIden
     *target.lock() = id;
 }
 
-/// 后台 WAL 落盘线程主循环
-fn run_wal_worker(
-    mut wal: UserAdaptiveWal,
-    cmd_rx: Receiver<WalAsyncCommand>,
+struct WalWorkerState {
+    wal: UserAdaptiveWal,
     pending_appends: Arc<AtomicUsize>,
+    compact_in_flight: Arc<AtomicBool>,
     opened_identity: Arc<Mutex<Option<OpenedFileIdentity>>>,
-) {
-    while let Ok(cmd) = cmd_rx.recv() {
+}
+
+impl WalWorkerState {
+    fn handle_append_result(&self, label: &str, res: Result<(), AlgoError>) {
+        match res {
+            Ok(()) => {
+                self.pending_appends
+                    .store(self.wal.wal_append_counter(), Ordering::Release);
+                sync_identity(&self.wal, &self.opened_identity);
+            }
+            Err(e) => warn!("[用户词库 WAL] 后台追加{}失败: {}", label, e),
+        }
+    }
+
+    fn handle_maybe_compact(&mut self, path: &Path, snapshot: &UserAdaptiveModel) {
+        let res = self.wal.maybe_compact(snapshot, path);
+        self.compact_in_flight.store(false, Ordering::Release);
+        match res {
+            Ok(true) => {
+                self.pending_appends.store(0, Ordering::Release);
+                sync_identity(&self.wal, &self.opened_identity);
+            }
+            Ok(false) => {}
+            Err(e) => warn!("[用户词库 WAL] 后台自动归并失败: {}", e),
+        }
+    }
+
+    fn handle_compact_sync(
+        &mut self,
+        path: &Path,
+        snapshot: &UserAdaptiveModel,
+        ack_tx: SyncSender<Result<(), AlgoError>>,
+    ) {
+        let res = self.wal.compact(snapshot, path);
+        if res.is_ok() {
+            self.wal.reset_append_counter();
+            self.pending_appends.store(0, Ordering::Release);
+            sync_identity(&self.wal, &self.opened_identity);
+        }
+        let _ = ack_tx.send(res);
+    }
+
+    /// 处理单条 WAL 后台命令，返回 `false` 表示收到退出指令
+    fn handle_command(&mut self, cmd: WalAsyncCommand) -> bool {
         match cmd {
             WalAsyncCommand::Append {
                 path,
@@ -306,17 +415,13 @@ fn run_wal_worker(
                 pinyin,
                 timestamp,
             } => {
-                if let Err(e) = wal.append_frame_only(&UserDictAppendParams {
+                let res = self.wal.append_frame_only(&UserDictAppendParams {
                     path: &path,
                     text: &text,
                     pinyin: &pinyin,
                     timestamp,
-                }) {
-                    warn!("[用户词库 WAL] 后台追加上屏记录失败: {}", e);
-                } else {
-                    pending_appends.store(wal.wal_append_counter(), Ordering::Release);
-                    sync_identity(&wal, &opened_identity);
-                }
+                });
+                self.handle_append_result("上屏记录", res);
             }
             WalAsyncCommand::AppendPair {
                 path,
@@ -324,17 +429,13 @@ fn run_wal_worker(
                 curr,
                 timestamp,
             } => {
-                if let Err(e) = wal.append_pair_frame_only(&UserDictPairParams {
+                let res = self.wal.append_pair_frame_only(&UserDictPairParams {
                     path: &path,
                     prev: &prev,
                     curr: &curr,
                     timestamp,
-                }) {
-                    warn!("[用户词库 WAL] 后台追加词对记录失败: {}", e);
-                } else {
-                    pending_appends.store(wal.wal_append_counter(), Ordering::Release);
-                    sync_identity(&wal, &opened_identity);
-                }
+                });
+                self.handle_append_result("词对记录", res);
             }
             WalAsyncCommand::AppendForget {
                 path,
@@ -342,44 +443,49 @@ fn run_wal_worker(
                 pinyin,
                 timestamp,
             } => {
-                if let Err(e) = wal.append_forget_frame_only(&UserDictForgetParams {
+                let res = self.wal.append_forget_frame_only(&UserDictForgetParams {
                     path: &path,
                     text: &text,
                     pinyin: pinyin.as_deref(),
                     timestamp,
-                }) {
-                    warn!("[用户词库 WAL] 后台追加忘词记录失败: {}", e);
-                } else {
-                    pending_appends.store(wal.wal_append_counter(), Ordering::Release);
-                    sync_identity(&wal, &opened_identity);
-                }
+                });
+                self.handle_append_result("忘词记录", res);
+            }
+            WalAsyncCommand::AppendPrefixed {
+                path,
+                prefix,
+                key,
+                text,
+                timestamp,
+            } => {
+                let res = self
+                    .wal
+                    .append_prefixed_frame_only(&path, prefix, &key, &text, timestamp);
+                self.handle_append_result("扩展学习记录", res);
             }
             WalAsyncCommand::MaybeCompact { path, snapshot } => {
-                match wal.maybe_compact(&snapshot, &path) {
-                    Ok(true) => {
-                        pending_appends.store(0, Ordering::Release);
-                        sync_identity(&wal, &opened_identity);
-                    }
-                    Ok(false) => {}
-                    Err(e) => warn!("[用户词库 WAL] 后台自动归并失败: {}", e),
-                }
+                self.handle_maybe_compact(&path, &snapshot);
             }
             WalAsyncCommand::CompactSync {
                 path,
                 snapshot,
                 ack_tx,
             } => {
-                let res = wal.compact(&snapshot, &path);
-                if res.is_ok() {
-                    wal.reset_append_counter();
-                    pending_appends.store(0, Ordering::Release);
-                    sync_identity(&wal, &opened_identity);
-                }
-                let _ = ack_tx.send(res);
+                self.handle_compact_sync(&path, &snapshot, ack_tx);
             }
-            WalAsyncCommand::Shutdown => break,
+            WalAsyncCommand::Shutdown => return false,
+        }
+        true
+    }
+}
+
+/// 后台 WAL 落盘线程主循环
+fn run_wal_worker(mut state: WalWorkerState, cmd_rx: Receiver<WalAsyncCommand>) {
+    while let Ok(cmd) = cmd_rx.recv() {
+        if !state.handle_command(cmd) {
+            break;
         }
     }
-    wal.close_handle();
-    *opened_identity.lock() = None;
+    state.wal.close_handle();
+    *state.opened_identity.lock() = None;
 }

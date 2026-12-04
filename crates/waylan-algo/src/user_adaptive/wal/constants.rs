@@ -18,3 +18,9 @@ pub const WAL_PAIR_PREFIX: &str = "\x01PAIR\x01";
 
 /// WAL 精准忘词控制帧拼音键前缀（count = 0）
 pub const WAL_FORGET_PREFIX: &str = "\x01FORGET\x01";
+
+/// WAL 宿主应用词频亲和度控制帧拼音键前缀
+pub const WAL_APP_PREFIX: &str = "\x01APP\x01";
+
+/// WAL 退格负反馈控制帧拼音键前缀
+pub const WAL_NEG_PREFIX: &str = "\x01NEG\x01";

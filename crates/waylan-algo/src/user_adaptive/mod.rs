@@ -1,12 +1,15 @@
+mod affinity;
 pub mod wal;
 use crate::error::AlgoError;
 use crate::types::{AlgoCandidate, CandidateTier};
+pub use affinity::{UserAppAffinityEntry, UserNegativeFeedbackEntry};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 pub use wal::{
-    AsyncWalWriter, UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams,
-    UserDictPairParams, WAL_MAGIC, WAL_MAGIC_V1,
+    AsyncWalWriter, UserAdaptiveWal, UserDictAppAffinityParams, UserDictAppendParams,
+    UserDictForgetParams, UserDictNegativeFeedbackParams, UserDictPairParams, WAL_MAGIC,
+    WAL_MAGIC_V1,
 };
 pub use waylan_core::MAX_USER_DICT_BYTES;
 
@@ -59,6 +62,12 @@ pub struct UserAdaptiveModel {
     /// 用户词对搭配记忆（前驱词 -> 后继词 -> 次数与时间戳）
     #[serde(default)]
     pub(crate) pairs: HashMap<String, HashMap<String, UserPairEntry>>,
+    /// 宿主应用词频亲和度记忆（应用标识 -> 词条 -> 次数与时间戳）
+    #[serde(default)]
+    pub(crate) app_affinity: HashMap<String, HashMap<String, UserAppAffinityEntry>>,
+    /// 退格改字负反馈记忆（拼音键 -> 被拒词条 -> 次数与时间戳）
+    #[serde(default)]
+    pub(crate) negative_feedback: HashMap<String, HashMap<String, UserNegativeFeedbackEntry>>,
     /// 缓存维护的最大使用时间戳（用于实现 O(1) 瞬时获取，消除全表遍历）
     #[serde(alias = "latest_ts", default)]
     pub(crate) max_timestamp: u64,
@@ -97,6 +106,7 @@ impl UserAdaptiveModel {
                     .or_insert(*pair_entry);
             }
         }
+        self.merge_affinity_and_feedback(other);
     }
 
     /// 记录一次用户选词上屏动作
@@ -179,8 +189,8 @@ impl UserAdaptiveModel {
             return 0;
         };
         let decayed = Self::decayed_pair_count(*entry, current_timestamp);
-        let raw_boost = ((1.0 + decayed).ln() * 18_000.0) as i64;
-        raw_boost.min(45_000)
+        let raw_boost = ((1.0 + decayed).ln() * 8_000.0) as i64;
+        raw_boost.min(18_000)
     }
 
     /// 忘记指定词条及其相关的前后词对搭配（若提供 `pinyin` 则仅删除对应拼音下的用户词条）
@@ -220,6 +230,9 @@ impl UserAdaptiveModel {
             }
         }
         self.pairs.retain(|_, next| !next.is_empty());
+        if self.forget_affinity_and_feedback(text) {
+            removed = true;
+        }
         removed
     }
 
@@ -254,7 +267,8 @@ impl UserAdaptiveModel {
             out.reserve(list.len());
             for entry in list {
                 let boost = Self::calculate_decay_score(entry, current_timestamp);
-                let score = 5_000_000_u32.saturating_add(boost);
+                // 与束搜索正向偏置同量纲（200_000 + 对数平滑加权），避免硬常数碾压正常词频与语言模型
+                let score = 200_000_u32.saturating_add(boost);
                 out.push(
                     AlgoCandidate::new(&entry.text, pinyin, score)
                         .with_tier(CandidateTier::UserHistory),
@@ -263,19 +277,62 @@ impl UserAdaptiveModel {
         }
     }
 
-    /// 基于 30 天半衰期计算时间衰减动态加权得分
+    /// 基于 30 天半衰期与对数平滑封顶计算时间衰减动态加权得分
+    ///
+    /// 采用对数饱和曲线替代无上限线性累加，防止历史高频单字或短词在后续组合中无限膨胀。
     fn calculate_decay_score(entry: &UserEntry, current_timestamp: u64) -> u32 {
         let elapsed_seconds = current_timestamp.saturating_sub(entry.last_used_timestamp);
         let elapsed_days = (elapsed_seconds / 86400) as f64;
         // 半衰期 T = 30 天
         let decay_factor = (0.5_f64).powf(elapsed_days / 30.0);
-        let base_weight = entry.commit_count as f64 * 80_000.0;
-        (base_weight * decay_factor) as u32
+        let base_weight = ((entry.commit_count as f64) + 1.0).ln() * 90_000.0;
+        (base_weight * decay_factor).min(500_000.0) as u32
     }
 
     /// 获取记录的用户词条总数
     pub fn total_entries(&self) -> usize {
         self.entries.values().map(|list| list.len()).sum()
+    }
+
+    /// 提取与当前紧凑拼音输入匹配的个人高频多字专名/自造词提示（供神经 Route A 动态实体注入）
+    ///
+    /// 返回 `(词条文本, 紧凑拼音键, 上屏次数)` 列表，按上屏次数降序截断至 `max_count`。
+    pub fn top_entity_hints(
+        &self,
+        raw_pinyin: &str,
+        max_count: usize,
+    ) -> Vec<(String, String, u32)> {
+        if raw_pinyin.is_empty() || max_count == 0 {
+            return Vec::new();
+        }
+        let compact_raw: String = raw_pinyin
+            .bytes()
+            .filter(|b| b.is_ascii_alphabetic())
+            .map(|b| (b as char).to_ascii_lowercase())
+            .collect();
+        if compact_raw.is_empty() {
+            return Vec::new();
+        }
+
+        let mut matched = Vec::new();
+        for (py, list) in &self.entries {
+            let compact_key: String = py
+                .bytes()
+                .filter(|b| b.is_ascii_alphabetic())
+                .map(|b| (b as char).to_ascii_lowercase())
+                .collect();
+            if compact_key.len() < 2 || !compact_raw.contains(&compact_key) {
+                continue;
+            }
+            for entry in list {
+                if entry.commit_count >= 2 && entry.text.chars().count() >= 2 {
+                    matched.push((entry.text.clone(), compact_key.clone(), entry.commit_count));
+                }
+            }
+        }
+        matched.sort_unstable_by(|a, b| b.2.cmp(&a.2).then_with(|| b.1.len().cmp(&a.1.len())));
+        matched.truncate(max_count);
+        matched
     }
 
     /// 获取缓存的最大使用时间戳

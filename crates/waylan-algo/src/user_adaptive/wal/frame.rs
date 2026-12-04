@@ -52,6 +52,32 @@ pub struct UserDictForgetParams<'a> {
     pub timestamp: u64,
 }
 
+/// 宿主应用亲和度记录 WAL 追加参数对象
+#[derive(Debug, Clone, Copy)]
+pub struct UserDictAppAffinityParams<'a> {
+    /// WAL 日志文件路径
+    pub path: &'a Path,
+    /// 宿主应用标识
+    pub app_id: &'a str,
+    /// 上屏词条文本
+    pub text: &'a str,
+    /// 记录时间戳（秒级 UNIX 时间）
+    pub timestamp: u64,
+}
+
+/// 退格负反馈记录 WAL 追加参数对象
+#[derive(Debug, Clone, Copy)]
+pub struct UserDictNegativeFeedbackParams<'a> {
+    /// WAL 日志文件路径
+    pub path: &'a Path,
+    /// 关联拼音键
+    pub reading: &'a str,
+    /// 被退格拒绝的词条文本
+    pub rejected: &'a str,
+    /// 记录时间戳（秒级 UNIX 时间）
+    pub timestamp: u64,
+}
+
 /// 原地编码单条用户上屏 WAL 帧二进制数据包写入复用的缓冲区（供追加与压缩模块共用）
 pub(super) fn serialize_wal_frame_into(
     buf: &mut Vec<u8>,
