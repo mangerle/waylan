@@ -6081,7 +6081,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-algo"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "chrono",
  "log",
@@ -6097,7 +6097,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-bigram-builder"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "jieba-rs",
  "log",
@@ -6111,7 +6111,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-core"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "log",
  "parking_lot 0.13.0",
@@ -6124,7 +6124,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-daemon"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "chrono",
  "fern",
@@ -6149,7 +6149,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-engine"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "log",
  "tempfile",
@@ -6160,7 +6160,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-ibus"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "futures-util",
  "log",
@@ -6177,7 +6177,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-settings"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "chrono",
  "fern",
@@ -6197,7 +6197,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-sys"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "log",
  "rustix 1.1.6",
@@ -6206,7 +6206,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-ui"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "cosmic-text",
  "log",
@@ -6216,7 +6216,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-voice"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "bzip2 0.6.1",
  "cpal",
@@ -6235,7 +6235,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-wayland"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "log",
  "memmap2",
