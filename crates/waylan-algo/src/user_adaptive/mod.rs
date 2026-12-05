@@ -294,47 +294,6 @@ impl UserAdaptiveModel {
         self.entries.values().map(|list| list.len()).sum()
     }
 
-    /// 提取与当前紧凑拼音输入匹配的个人高频多字专名/自造词提示（供神经 Route A 动态实体注入）
-    ///
-    /// 返回 `(词条文本, 紧凑拼音键, 上屏次数)` 列表，按上屏次数降序截断至 `max_count`。
-    pub fn top_entity_hints(
-        &self,
-        raw_pinyin: &str,
-        max_count: usize,
-    ) -> Vec<(String, String, u32)> {
-        if raw_pinyin.is_empty() || max_count == 0 {
-            return Vec::new();
-        }
-        let compact_raw: String = raw_pinyin
-            .bytes()
-            .filter(|b| b.is_ascii_alphabetic())
-            .map(|b| (b as char).to_ascii_lowercase())
-            .collect();
-        if compact_raw.is_empty() {
-            return Vec::new();
-        }
-
-        let mut matched = Vec::new();
-        for (py, list) in &self.entries {
-            let compact_key: String = py
-                .bytes()
-                .filter(|b| b.is_ascii_alphabetic())
-                .map(|b| (b as char).to_ascii_lowercase())
-                .collect();
-            if compact_key.len() < 2 || !compact_raw.contains(&compact_key) {
-                continue;
-            }
-            for entry in list {
-                if entry.commit_count >= 2 && entry.text.chars().count() >= 2 {
-                    matched.push((entry.text.clone(), compact_key.clone(), entry.commit_count));
-                }
-            }
-        }
-        matched.sort_unstable_by(|a, b| b.2.cmp(&a.2).then_with(|| b.1.len().cmp(&a.1.len())));
-        matched.truncate(max_count);
-        matched
-    }
-
     /// 获取缓存的最大使用时间戳
     #[inline]
     pub fn max_timestamp(&self) -> u64 {

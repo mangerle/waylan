@@ -216,16 +216,6 @@ impl AlgoEngine {
         self.adaptive.model.total_entries()
     }
 
-    /// 提取与当前拼音串匹配的高频用户词条提示（供神经 Route A 动态实体注入）
-    #[inline]
-    pub fn user_adaptive_entity_hints(
-        &self,
-        raw_pinyin: &str,
-        max_count: usize,
-    ) -> Vec<(String, String, u32)> {
-        self.adaptive.model.top_entity_hints(raw_pinyin, max_count)
-    }
-
     /// 获取用户词库归并自写入时间戳追踪器（供外部 file watcher 抑制自身写盘触发的热重载）
     #[inline]
     pub fn user_dict_compact_tracker(&self) -> Arc<AtomicU64> {
