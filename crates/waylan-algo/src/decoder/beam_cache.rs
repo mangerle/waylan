@@ -236,15 +236,23 @@ pub(super) fn merge_crossing_matches(
     new_matches: Vec<PhraseMatch>,
     freeze_pos: usize,
 ) {
-    let orig_len = slot.len();
+    // 将旧跨越边（end > freeze_pos）就地失效（end 置 0）而不移动任何元素下标，
+    // 保持 beam[0..=freeze_pos] 中 last_word_ref 的索引绝对有效，同时彻底清除幽灵边。
+    let mut reusable_slots = Vec::new();
+    for (idx, old) in slot.iter_mut().enumerate() {
+        if old.end > freeze_pos {
+            old.end = 0;
+            reusable_slots.push(idx);
+        }
+    }
+    let mut reuse_iter = reusable_slots.into_iter();
     for m in new_matches {
         if m.end <= freeze_pos {
             continue;
         }
-        let exists = slot[..orig_len]
-            .iter()
-            .any(|old| old.end == m.end && old.word == m.word && old.matched_key == m.matched_key);
-        if !exists {
+        if let Some(idx) = reuse_iter.next() {
+            slot[idx] = m;
+        } else {
             slot.push(m);
         }
     }

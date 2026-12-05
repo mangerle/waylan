@@ -359,6 +359,19 @@ fn populate_initial_edge(start: usize, raw: &str, out: &mut Vec<SyllableEdge>) {
     {
         return;
     }
+    // 4. 若当前字母为 s/c/z 且紧邻后续为 h，并且从 start 起能构成完整翘舌音节（如 shao、cheng、zhong），
+    //    禁止在无隔音符分隔时将其撕裂为 s/c/z(Initial) + h*（如 shao 拆成 上好）
+    if matches!(byte, b's' | b'c' | b'z') && start + 2 < bytes.len() && bytes[start + 1] == b'h' {
+        let max_syl_end = (start + 6).min(bytes.len());
+        for end in (start + 3)..=max_syl_end {
+            if !bytes[end - 1].is_ascii_lowercase() {
+                break;
+            }
+            if is_valid_syllable(&raw[start..end]) {
+                return;
+            }
+        }
+    }
     let ch = [byte];
     let s = std::str::from_utf8(&ch).unwrap_or("");
     out.push(SyllableEdge {
