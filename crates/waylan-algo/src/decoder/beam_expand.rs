@@ -270,6 +270,12 @@ fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandCon
     } else {
         0
     };
+    // 若跨词累加首次进入或递增到多次独立纠错（>=2），补齐非线性惩罚（单边内部已扣的差额不重复扣）
+    let prev_multi_units = state.typo_count.saturating_sub(1) as i64;
+    let edge_multi_units = pm.typo_count.saturating_sub(1) as i64;
+    let next_multi_units = next_typo.saturating_sub(1) as i64;
+    let delta_multi_units = (next_multi_units - prev_multi_units - edge_multi_units).max(0);
+    let multi_typo_penalty = delta_multi_units * super::beam_scoring::MULTI_TYPO_PENALTY;
     let split_eng_penalty = if state.last_was_english
         && pm.is_english
         && pos > 0
@@ -289,6 +295,7 @@ fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandCon
     state.score + lm_delta + pair_boost + app_boost + ctx_extras + domain_english_bias
         - edge_penalty
         - compound_typo_initial_penalty
+        - multi_typo_penalty
         - split_eng_penalty
         - neg_penalty
 }

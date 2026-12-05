@@ -52,9 +52,6 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
     let Some(input) = raw_input else {
         return false;
     };
-    if !has_illegal_syllable(input) {
-        return false;
-    }
 
     // 提取单次纠错候选的最高分
     let best_typo = candidates
@@ -67,21 +64,29 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
         return false;
     };
 
-    // 提取混拼候选的最高分（必须为 SentenceViterbi 且非纠错、带有非一致拼音注音）
+    // 提取混拼/正常句法候选的最高分（不依赖 comment 是否填充，覆盖多词拼句）
     let best_mixed = candidates
         .iter()
-        .filter(|c| {
-            c.tier == CandidateTier::SentenceViterbi && c.typo_count == 0 && c.comment.is_some()
-        })
+        .filter(|c| c.tier == CandidateTier::SentenceViterbi && c.typo_count == 0)
         .map(|c| c.score)
         .max();
 
-    // 仅在真实存在混拼候选被压制时，才允许单次纠错按分数竞争；若无混拼候选（如纯简拼 bj）则不触发
+    // 仅在真实存在 SentenceViterbi 候选被压制时，才允许单次纠错按分数竞争；若无则不触发（如纯简拼 bj）
     let Some(mixed_score) = best_mixed else {
         return false;
     };
 
-    typo_score > mixed_score
+    if has_illegal_syllable(input) {
+        // 要求至少领先 1,000 分，避免中英混输合法句（如含 review）被 170 分误差的中文纠错抢位
+        typo_score > mixed_score.saturating_add(1_000)
+    } else {
+        // 合法全拼（如 nihaao -> ni'ha'ao 或 yingai -> yin'gai）下，若不存在精确整词且 1-edit 纠错
+        // 显著碾压低分拆字/模糊句 20,000+ 分（如 你好 vs 你哈奥、应该 vs 因该），同样允许提权
+        let has_exact_word = candidates
+            .iter()
+            .any(|c| c.tier == CandidateTier::ExactWord);
+        !has_exact_word && typo_score >= mixed_score.saturating_add(20_000)
+    }
 }
 
 /// 候选词排序器 (Candidate Ranker)
@@ -98,6 +103,17 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
 pub struct CandidateRanker;
 
 impl CandidateRanker {
+    #[inline]
+    fn cmp_candidates(
+        a: &AlgoCandidate,
+        b: &AlgoCandidate,
+        enable_typo_boost: bool,
+    ) -> std::cmp::Ordering {
+        Self::effective_tier(b, enable_typo_boost)
+            .cmp(&Self::effective_tier(a, enable_typo_boost))
+            .then_with(|| b.score.cmp(&a.score))
+    }
+
     /// 按有效层级与得分降序执行 $O(N)$ 部分选择，仅保留前 `limit` 个高价值候选
     pub fn partial_select_top(
         candidates: &mut Vec<AlgoCandidate>,
@@ -112,9 +128,7 @@ impl CandidateRanker {
             return;
         }
         candidates.select_nth_unstable_by(limit - 1, |a, b| {
-            Self::effective_tier(b, enable_typo_boost)
-                .cmp(&Self::effective_tier(a, enable_typo_boost))
-                .then_with(|| b.score.cmp(&a.score))
+            Self::cmp_candidates(a, b, enable_typo_boost)
         });
         candidates.truncate(limit);
     }
@@ -126,11 +140,7 @@ impl CandidateRanker {
         }
 
         // 1. 基于有效层级与综合得分降序排列
-        candidates.sort_by(|a, b| {
-            Self::effective_tier(b, enable_typo_boost)
-                .cmp(&Self::effective_tier(a, enable_typo_boost))
-                .then_with(|| b.score.cmp(&a.score))
-        });
+        candidates.sort_by(|a, b| Self::cmp_candidates(a, b, enable_typo_boost));
 
         // 2. 方案 A 首选保护：若排在首位的是模糊音/规则归一候选，且候选集中存在原生精确候选，
         //    则将最高分的精确候选提升至首位，后续候选保持既定得分降序。

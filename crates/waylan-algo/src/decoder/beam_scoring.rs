@@ -13,6 +13,8 @@ const PARTIAL_TAIL_BASE_PENALTY: i64 = 2_500;
 /// 纠错与简拼混合路径（`typo_count > 0 && has_initial`）的复合惩罚分：
 /// 抵消“纠错 + 拆出声母简拼”多凑 2 个汉字带来的 +32,000 词长奖励（如 `xaing'xin -> 西安高新` 压过 `相信`）。
 pub(super) const TYPO_INITIAL_COMPOUND_PENALTY: i64 = 36_000;
+/// 多次独立纠错（`typo_count >= 2`）的非线性额外惩罚，确保单次纠错路径优先于双错拼凑（如 `你好世界` > `鸟世界`）
+pub(super) const MULTI_TYPO_PENALTY: i64 = 12_000;
 /// 将束搜索有符号对数似然平移至正整数域的安全偏置（确保纯简拼长词保持词频区分度）
 const POSITIVE_SCORE_OFFSET: i64 = 200_000;
 
@@ -162,6 +164,9 @@ fn compute_penalty_from_parts(
     let mut penalty = (edge_cost as i64).saturating_mul(weights.typo_cost_penalty as i64);
     if typo_count > 0 {
         penalty = penalty.saturating_add((typo_count as i64) * TYPO_BASE_PENALTY);
+    }
+    if typo_count >= 2 {
+        penalty = penalty.saturating_add((typo_count as i64 - 1) * MULTI_TYPO_PENALTY);
     }
     if has_initial {
         penalty = penalty.saturating_add(INITIAL_MIX_PENALTY);

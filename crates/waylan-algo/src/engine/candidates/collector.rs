@@ -19,17 +19,13 @@ use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::table::extract_raw_score;
 use crate::types::{AlgoCandidate, CandidateTier};
 
-/// 判断解码结果中是否存在无容错、无混简拼的干净全拼（含合法尾部半成品）锚点
+/// 判断解码结果中是否存在全覆盖的严格精确整词锚点
+///
+/// 仅当整词表直接命中严格全拼精确词（`is_exact_all`）时才在收集阶段过滤容错候选，
+/// 避免“低频单字乱拼句”或“末尾半成品句”误充当干净锚点并将高分 1-edit 纠错词一刀切出候选列表。
 #[inline]
 fn has_clean_decode_anchor(decode: &DecodeResult) -> bool {
-    decode
-        .whole_words
-        .iter()
-        .any(|m| m.typo_count == 0 && !m.has_initial)
-        || decode
-            .sentences
-            .iter()
-            .any(|s| s.typo_count == 0 && !s.has_initial)
+    decode.whole_words.iter().any(|m| m.is_exact_all)
 }
 
 /// 检查规范拼音（忽略隔音符）是否与用户输入的对应切片存在拼音差异
@@ -203,16 +199,12 @@ impl AlgoEngine {
             .whole_words
             .iter()
             .any(|m| m.typo_count > 0 && score_phrase_match(m, &self.config.scoring_weights) > 0);
-        for (idx, sent) in decode.sentences.iter().enumerate() {
+        for sent in &decode.sentences {
             if sent.typo_count > 0 && has_clean_anchor {
                 continue;
             }
             let base_score = to_positive_score(sent.score);
-            // 当存在合法的单步整词纠错（如 xaing'guan -> 相关）时，禁止多词纠错拆分句（如 西安骨干）伪装为 SentenceViterbi
-            let tier = if sent.typo_count > 0
-                && !sent.is_exact_all
-                && (idx > 0 || sent.word_count <= 1 || has_positive_typo_word)
-            {
+            let tier = if sent.typo_count > 0 {
                 CandidateTier::TypoCorrection
             } else if sent.has_initial
                 && sent.has_partial_tail
