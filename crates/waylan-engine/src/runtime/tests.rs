@@ -248,6 +248,7 @@ fn test_protected_context_forces_key_passthrough() {
 #[derive(Default)]
 struct CountingFrontend {
     candidates_updates: usize,
+    hide_calls: usize,
 }
 
 impl crate::frontend::InputMethodFrontend for CountingFrontend {
@@ -256,10 +257,31 @@ impl crate::frontend::InputMethodFrontend for CountingFrontend {
     fn update_candidates(&mut self, _state: &waylan_core::CandidateBoxState) {
         self.candidates_updates += 1;
     }
-    fn hide_candidates(&mut self) {}
+    fn hide_candidates(&mut self) {
+        self.hide_calls += 1;
+    }
     fn move_cursor(&mut self, _offset: i32) {}
     fn delete_surrounding_text(&mut self, _before: u32, _after: u32) {}
     fn sync_input_mode(&mut self, _mode: InputMode) {}
+}
+
+#[test]
+fn 语音浮窗等无签名状态退出时必须触发隐藏候选框() {
+    let mut runtime = ImeRuntime::new(ImeCoreSession::default());
+    let mut frontend = CountingFrontend::default();
+
+    // 模拟语音浮窗处于可见态（此时 last_ui_snapshot_sig 为 None）
+    runtime.ui_visible = true;
+    runtime.last_ui_snapshot_sig = None;
+
+    // 语音识别结束且当前无拼音输入，refresh_frontend_ui 必须触发 hide_candidates
+    runtime.refresh_frontend_ui(&mut frontend, false);
+    assert_eq!(frontend.hide_calls, 1);
+    assert!(!runtime.ui_visible);
+
+    // 已隐藏状态下再次刷新不应重复调用 hide_candidates
+    runtime.refresh_frontend_ui(&mut frontend, false);
+    assert_eq!(frontend.hide_calls, 1);
 }
 
 #[test]

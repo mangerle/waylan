@@ -326,6 +326,7 @@ impl ImeRuntime {
     ) {
         self.core.reset_input_state();
         self.last_ui_snapshot_sig = None;
+        self.ui_visible = false;
         ctx.frontend.hide_candidates();
         ctx.frontend.update_preedit("", 0);
     }

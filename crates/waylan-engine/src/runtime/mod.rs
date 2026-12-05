@@ -65,6 +65,8 @@ pub struct ImeRuntime {
     reload_requested: Option<Arc<AtomicBool>>,
     /// 最近一次已渲染到前端的候选框快照签名（用于同快照零重建）
     last_ui_snapshot_sig: Option<u64>,
+    /// 前端候选框/语音浮条当前是否处于可见状态（防止语音结束等 sig=None 路径漏发 hide_candidates）
+    ui_visible: bool,
 }
 
 impl Default for ImeRuntime {
@@ -91,6 +93,7 @@ impl ImeRuntime {
             mode_notify_tx: None,
             reload_requested: None,
             last_ui_snapshot_sig: None,
+            ui_visible: false,
         }
     }
 

@@ -25,6 +25,7 @@ impl ImeRuntime {
         }
         self.core.reset_input_state();
         self.last_ui_snapshot_sig = None;
+        self.ui_visible = false;
         frontend.hide_candidates();
         frontend.update_preedit("", 0);
     }
@@ -69,7 +70,9 @@ impl ImeRuntime {
         let is_composing = self.is_composing();
 
         if !is_voice && !is_composing {
-            if self.last_ui_snapshot_sig.take().is_some() {
+            if self.ui_visible {
+                self.ui_visible = false;
+                self.last_ui_snapshot_sig = None;
                 frontend.hide_candidates();
                 frontend.update_preedit("", 0);
             }
@@ -98,6 +101,7 @@ impl ImeRuntime {
 
         // 2. 构建候选框状态并提交给前端呈现
         let box_state = self.build_candidate_box_state(true, inline_preedit);
+        self.ui_visible = true;
         frontend.update_candidates(&box_state);
     }
 
