@@ -1,0 +1,111 @@
+# Waylan 精选工程与 AI 大小写技术词库
+# 格式: <词形>\t<词形>\t<词频权重>
+# 权重 >= 70000 表示高频技术词，免切中英混输时可优先提权且保留规范大小写
+---
+name: waylan.tech
+version: "2026-12-03"
+sort: by_weight
+...
+# 用户指定精选工程与 AI 大小写词库
+AppKit	AppKit	80000
+Axum	Axum	80000
+Cargo	Cargo	80000
+ChatGPT	ChatGPT	80000
+Claude	Claude	80000
+ClickHouse	ClickHouse	80000
+CoreML	CoreML	80000
+Cursor	Cursor	80000
+Docker	Docker	80000
+DuckDB	DuckDB	80000
+GGUF	GGUF	80000
+Ghostty	Ghostty	80000
+GitHub	GitHub	80000
+GitLab	GitLab	80000
+Grafana	Grafana	80000
+GraphQL	GraphQL	80000
+gRPC	gRPC	80000
+HuggingFace	HuggingFace	80000
+iOS	iOS	80000
+JavaScript	JavaScript	80000
+Kafka	Kafka	80000
+Kubernetes	Kubernetes	80000
+Linux	Linux	80000
+llama.cpp	llama.cpp	80000
+LoRA	LoRA	80000
+macOS	macOS	80000
+Metal	Metal	80000
+MLX	MLX	80000
+Neovim	Neovim	80000
+Next.js	Next.js	80000
+OpenAI	OpenAI	80000
+OpenTelemetry	OpenTelemetry	80000
+Playwright	Playwright	80000
+PostgreSQL	PostgreSQL	80000
+Prometheus	Prometheus	80000
+Protobuf	Protobuf	80000
+PyTorch	PyTorch	80000
+QLoRA	QLoRA	80000
+Qwen	Qwen	80000
+Rayon	Rayon	80000
+React	React	80000
+Redis	Redis	80000
+Rust	Rust	80000
+SafeTensors	SafeTensors	80000
+Serde	Serde	80000
+SQLite	SQLite	80000
+Swift	Swift	80000
+SwiftUI	SwiftUI	80000
+Tailwind	Tailwind	80000
+Tokio	Tokio	80000
+Transformer	Transformer	80000
+TypeScript	TypeScript	80000
+Vite	Vite	80000
+vLLM	vLLM	80000
+VSCode	VSCode	80000
+WASI	WASI	80000
+WebAssembly	WebAssembly	80000
+Zed	Zed	80000
+
+# 高频工程缩写与常用开发动词/名词
+API	API	80000
+CLI	CLI	80000
+CPU	CPU	80000
+CSS	CSS	80000
+DNS	DNS	80000
+Git	Git	80000
+GPU	GPU	80000
+HTML	HTML	80000
+HTTP	HTTP	80000
+HTTPS	HTTPS	80000
+IDE	IDE	80000
+JSON	JSON	80000
+JWT	JWT	80000
+PR	PR	80000
+Python	Python	80000
+RPC	RPC	80000
+SDK	SDK	80000
+SQL	SQL	80000
+SSH	SSH	80000
+SSL	SSL	80000
+TCP	TCP	80000
+TLS	TLS	80000
+TOML	TOML	80000
+UDP	UDP	80000
+URL	URL	80000
+Vim	Vim	80000
+YAML	YAML	80000
+Cloudflare	Cloudflare	80000
+Google	Google	80000
+Nginx	Nginx	80000
+Ubuntu	Ubuntu	80000
+Wayland	Wayland	80000
+async	async	75000
+await	await	75000
+branch	branch	75000
+bug	bug	80000
+commit	commit	75000
+config	config	75000
+debug	debug	75000
+deploy	deploy	75000
+merge	merge	75000
+review	review	80000
