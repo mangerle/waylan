@@ -8,11 +8,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use parking_lot::Mutex;
 use slint::SharedString;
-use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_config::AppConfig;
 use waylan_importer::LexiconSummaryService;
+
+use super::shared_aux::SharedAuxDict;
 
 use crate::SettingsWindow;
 use crate::importer::{
@@ -139,19 +139,13 @@ fn run_pinyin_import(
 /// 英文词库导入后台线程体：锁外按需构建增量字典并落盘，成功后再短暂持锁原子替换 Arc 镜像
 fn run_english_import(
     path_str: String,
-    aux_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: SharedAuxDict,
     guard_flag: Arc<AtomicBool>,
     win_weak: slint::Weak<SettingsWindow>,
 ) {
     let _guard = TaskRunningGuard(guard_flag);
-    let base_arc = Arc::clone(&*aux_lock.lock());
-    let mut working_aux = AuxiliaryDict {
-        english_words: base_arc.english_words.clone(),
-        symbols: base_arc.symbols.clone(),
-    };
-    let result = import_english_dict_file(&path_str, &mut working_aux);
+    let result = aux_dict.update_with(|working| import_english_dict_file(&path_str, working));
     if result.is_ok() {
-        *aux_lock.lock() = Arc::new(working_aux);
         AppConfig::touch_config_for_reload();
     }
     let _ = slint::invoke_from_event_loop(move || {
@@ -168,19 +162,13 @@ fn run_english_import(
 /// 特殊符号库导入后台线程体：锁外按需构建增量字典并落盘，成功后再短暂持锁原子替换 Arc 镜像
 fn run_symbols_import(
     path_str: String,
-    aux_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: SharedAuxDict,
     guard_flag: Arc<AtomicBool>,
     win_weak: slint::Weak<SettingsWindow>,
 ) {
     let _guard = TaskRunningGuard(guard_flag);
-    let base_arc = Arc::clone(&*aux_lock.lock());
-    let mut working_aux = AuxiliaryDict {
-        english_words: base_arc.english_words.clone(),
-        symbols: base_arc.symbols.clone(),
-    };
-    let result = import_symbols_dict_file(&path_str, &mut working_aux);
+    let result = aux_dict.update_with(|working| import_symbols_dict_file(&path_str, working));
     if result.is_ok() {
-        *aux_lock.lock() = Arc::new(working_aux);
         AppConfig::touch_config_for_reload();
     }
     let _ = slint::invoke_from_event_loop(move || {
@@ -213,7 +201,7 @@ pub(crate) fn spawn_pinyin_import_task(
 pub(crate) fn spawn_english_import_task(
     win_weak: slint::Weak<SettingsWindow>,
     path_str: String,
-    aux_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: SharedAuxDict,
     running_flag: Arc<AtomicBool>,
 ) {
     let guard_flag = running_flag.clone();
@@ -221,7 +209,7 @@ pub(crate) fn spawn_english_import_task(
         "english-dict-importer",
         &running_flag,
         "派发英文词库导入线程失败",
-        move || run_english_import(path_str, aux_lock, guard_flag, win_weak),
+        move || run_english_import(path_str, aux_dict, guard_flag, win_weak),
     );
 }
 
@@ -229,7 +217,7 @@ pub(crate) fn spawn_english_import_task(
 pub(crate) fn spawn_symbols_import_task(
     win_weak: slint::Weak<SettingsWindow>,
     path_str: String,
-    aux_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: SharedAuxDict,
     running_flag: Arc<AtomicBool>,
 ) {
     let guard_flag = running_flag.clone();
@@ -237,6 +225,6 @@ pub(crate) fn spawn_symbols_import_task(
         "symbols-dict-importer",
         &running_flag,
         "派发符号词库导入线程失败",
-        move || run_symbols_import(path_str, aux_lock, guard_flag, win_weak),
+        move || run_symbols_import(path_str, aux_dict, guard_flag, win_weak),
     );
 }

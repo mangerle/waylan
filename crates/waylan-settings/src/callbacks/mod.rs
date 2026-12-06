@@ -8,6 +8,7 @@
 pub mod desktop;
 pub mod dict;
 pub mod phrases;
+pub mod shared_aux;
 pub mod tasks;
 
 pub use desktop::{
@@ -15,6 +16,7 @@ pub use desktop::{
     pick_file_dialog_async, sync_gnome_indicator_mode,
 };
 pub use dict::{LexiconStatsBundle, populate_lexicon_statistics};
+pub use shared_aux::SharedAuxDict;
 pub(crate) use tasks::TaskRunningGuard;
 
 use std::sync::Arc;

@@ -10,13 +10,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use parking_lot::Mutex;
-
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
 use waylan_importer::LexiconSummaryService;
 
 use super::desktop::pick_file_dialog_async;
+use super::shared_aux::SharedAuxDict;
 use super::tasks::{
     spawn_english_import_task, spawn_pinyin_import_task, spawn_symbols_import_task,
 };
@@ -25,7 +24,7 @@ use crate::{PhraseItem, SettingsWindow};
 /// 词库与短语初始化统计模型集合
 pub struct LexiconStatsBundle {
     /// 辅助与混输词库（英文与表情符号），由后台统计线程异步填充
-    pub aux_dict: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    pub aux_dict: SharedAuxDict,
     /// 界面自定义短语数据模型
     pub phrases_model: Rc<VecModel<PhraseItem>>,
     /// 用户自定义短语文件绝对路径
@@ -52,8 +51,8 @@ pub fn populate_lexicon_statistics(window: &SettingsWindow) -> LexiconStatsBundl
     window.set_user_model_info(SharedString::from("正在统计自适应个性化历史词模型..."));
     window.set_base_dict_info(SharedString::from("正在扫描系统预编译主词库..."));
 
-    let aux_dict = Arc::new(Mutex::new(Arc::new(AuxiliaryDict::default())));
-    spawn_lexicon_stats_loader(window.as_weak(), Arc::clone(&aux_dict));
+    let aux_dict = SharedAuxDict::new(AuxiliaryDict::default());
+    spawn_lexicon_stats_loader(window.as_weak(), aux_dict.clone());
 
     LexiconStatsBundle {
         aux_dict,
@@ -63,16 +62,13 @@ pub fn populate_lexicon_statistics(window: &SettingsWindow) -> LexiconStatsBundl
 }
 
 /// 在后台线程加载辅助词典、重放用户 WAL 统计与扫描系统词库并回投主线程刷新 UI
-fn spawn_lexicon_stats_loader(
-    win_weak: slint::Weak<SettingsWindow>,
-    aux_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
-) {
+fn spawn_lexicon_stats_loader(win_weak: slint::Weak<SettingsWindow>, aux_dict: SharedAuxDict) {
     if let Err(e) =
         crate::task_runner::global_task_runner().spawn_named("settings-lexicon-stats", move || {
             let loaded_aux = LexiconSummaryService::load_auxiliary_dict();
             let en_count = loaded_aux.english_words.len();
             let sym_count = loaded_aux.symbols.len();
-            *aux_lock.lock() = Arc::new(loaded_aux);
+            aux_dict.replace(loaded_aux);
 
             let user_model_count = LexiconSummaryService::query_user_adaptive_entry_count();
             let base_dict_info = LexiconSummaryService::query_system_dict_info();
@@ -101,10 +97,7 @@ fn spawn_lexicon_stats_loader(
 }
 
 /// 注册拼音、英文与符号等外部词库文件选取与异步导入回调
-pub(crate) fn register_dict_import_callbacks(
-    window: &SettingsWindow,
-    aux_dict_lock: Arc<Mutex<Arc<AuxiliaryDict>>>,
-) {
+pub(crate) fn register_dict_import_callbacks(window: &SettingsWindow, aux_dict: SharedAuxDict) {
     // 拼音词库导入回调
     let is_pinyin_importing = Arc::new(AtomicBool::new(false));
     let pinyin_running = is_pinyin_importing;
@@ -119,7 +112,7 @@ pub(crate) fn register_dict_import_callbacks(
     let is_aux_importing = Arc::new(AtomicBool::new(false));
 
     let window_weak = window.as_weak();
-    let aux_for_en = aux_dict_lock.clone();
+    let aux_for_en = aux_dict.clone();
     let aux_running_for_en = is_aux_importing.clone();
     window.on_pick_and_import_english(move || {
         if let Some(win) = window_weak.upgrade() {
@@ -128,7 +121,7 @@ pub(crate) fn register_dict_import_callbacks(
     });
 
     let window_weak = window.as_weak();
-    let aux_for_sym = aux_dict_lock;
+    let aux_for_sym = aux_dict;
     let aux_running_for_sym = is_aux_importing;
     window.on_pick_and_import_symbols(move || {
         if let Some(win) = window_weak.upgrade() {
@@ -186,8 +179,7 @@ fn handle_pick_and_import_pinyin(win: &SettingsWindow, running_flag: &Arc<Atomic
 }
 
 /// 辅助词库后台导入任务派发函数签名
-type AuxDictSpawnTask =
-    fn(slint::Weak<SettingsWindow>, String, Arc<Mutex<Arc<AuxiliaryDict>>>, Arc<AtomicBool>);
+type AuxDictSpawnTask = fn(slint::Weak<SettingsWindow>, String, SharedAuxDict, Arc<AtomicBool>);
 
 /// 辅助词库（英文/符号）导入链路描述
 ///
@@ -249,8 +241,8 @@ struct AuxDictPickContext {
     flow: AuxDictImportFlow,
     /// 窗口弱引用
     win_weak: slint::Weak<SettingsWindow>,
-    /// 辅助词库共享互斥锁
-    aux_dict: Arc<Mutex<Arc<AuxiliaryDict>>>,
+    /// 辅助词库共享句柄
+    aux_dict: SharedAuxDict,
     /// 防重入标志
     running_flag: Arc<AtomicBool>,
 }
@@ -289,7 +281,7 @@ fn apply_aux_dict_selection(ctx: AuxDictPickContext, selected: Option<PathBuf>) 
 /// 处理辅助词库文件选取与异步导入派发
 fn handle_pick_and_import_aux_dict(
     win: &SettingsWindow,
-    aux_dict: &Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: &SharedAuxDict,
     running_flag: &Arc<AtomicBool>,
     flow: AuxDictImportFlow,
 ) {
@@ -323,7 +315,7 @@ fn handle_pick_and_import_aux_dict(
 /// 处理英文辅助词库文件选取与异步导入派发
 fn handle_pick_and_import_english(
     win: &SettingsWindow,
-    aux_dict: &Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: &SharedAuxDict,
     running_flag: &Arc<AtomicBool>,
 ) {
     handle_pick_and_import_aux_dict(win, aux_dict, running_flag, ENGLISH_IMPORT_FLOW);
@@ -332,7 +324,7 @@ fn handle_pick_and_import_english(
 /// 处理特殊符号库文件选取与异步导入派发
 fn handle_pick_and_import_symbols(
     win: &SettingsWindow,
-    aux_dict: &Arc<Mutex<Arc<AuxiliaryDict>>>,
+    aux_dict: &SharedAuxDict,
     running_flag: &Arc<AtomicBool>,
 ) {
     handle_pick_and_import_aux_dict(win, aux_dict, running_flag, SYMBOLS_IMPORT_FLOW);
