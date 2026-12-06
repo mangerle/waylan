@@ -5,7 +5,7 @@
 //! - **核心优势**：消除 V1 和 V2 对 Candidate、ExpandedCardState 与 VoiceBoxState 的重复转换代码。
 //! - **代价与局限**：提供参数对象 CandidateSurfaceCommitParams 收敛 Wayland 渲染提交入参。
 
-use waylan_core::{CandidateBoxState, CandidateBoxView};
+use waylan_core::CandidateBoxState;
 use wayland_client::protocol::{
     wl_buffer::WlBuffer, wl_shm::WlShm, wl_shm_pool::WlShmPool, wl_surface::WlSurface,
 };
@@ -36,13 +36,7 @@ pub fn commit_candidate_surface<S>(
 where
     S: Dispatch<WlShmPool, ()> + Dispatch<WlBuffer, ()> + 'static,
 {
-    surface_manager.commit_to_wayland(
-        box_state,
-        params.shm,
-        params.popup_wl_surface,
-        params.qhandle,
-        params.active_buffer,
-    )
+    surface_manager.commit_to_wayland_with_pre_commit(box_state, params, |_, _| {})
 }
 
 /// V1 LayerSurface 提交与布局更新所需的目标上下文
@@ -54,7 +48,7 @@ pub struct V1LayerCommitParams<'a, S> {
     pub active_buffer: &'a mut Option<WlBuffer>,
 }
 
-/// 统一执行 V1 候选框渲染提交并同步 LayerSurface 尺寸与边距
+/// 统一执行 V1 候选框渲染提交并在唯一一次 `wl_surface.commit()` 前原子同步 LayerSurface 尺寸与边距
 pub fn commit_v1_layer_surface<S>(
     surface_manager: &mut CandidateSurfaceManager,
     box_state: &CandidateBoxState,
@@ -68,21 +62,16 @@ pub fn commit_v1_layer_surface<S>(
         qhandle: params.qhandle,
         active_buffer: params.active_buffer,
     };
-    let committed = commit_candidate_surface(surface_manager, box_state, commit_params);
-
-    if committed
-        && !matches!(box_state.view(), CandidateBoxView::Hidden)
-        && let Some(layer_surf) = params.layer_surface
-    {
-        let scale = surface_manager.scale.max(1) as u32;
-        let (phys_w, phys_h) = surface_manager.current_size;
-        let logical_w = (phys_w / scale).max(1);
-        let logical_h = (phys_h / scale).max(1);
-        let (pos_x, pos_y) = surface_manager.compute_popup_position(logical_w, logical_h);
-        layer_surf.set_size(logical_w, logical_h);
-        layer_surf.set_margin(pos_y.max(0), 0, 0, pos_x.max(0));
-        if let Some(surf) = params.popup_wl_surface {
-            surf.commit();
+    let layer_surface = params.layer_surface;
+    surface_manager.commit_to_wayland_with_pre_commit(box_state, commit_params, |mgr, _geom| {
+        if let Some(layer_surf) = layer_surface {
+            let scale = mgr.scale.max(1) as u32;
+            let (phys_w, phys_h) = mgr.current_size;
+            let logical_w = (phys_w / scale).max(1);
+            let logical_h = (phys_h / scale).max(1);
+            let (pos_x, pos_y) = mgr.compute_popup_position(logical_w, logical_h);
+            layer_surf.set_size(logical_w, logical_h);
+            layer_surf.set_margin(pos_y.max(0), 0, 0, pos_x.max(0));
         }
-    }
+    });
 }

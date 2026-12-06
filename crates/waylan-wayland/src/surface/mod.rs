@@ -50,8 +50,8 @@ pub struct CandidateSurfaceManager {
     pub(crate) current_slot: usize,
     /// 目标显示器逻辑分辨率 (宽, 高)，用于贴边防溢出平移与向上翻转
     pub screen_size: (i32, i32),
-    /// 待合成器 release 的退役缓冲区列表（附带所属槽位索引，防止隐藏表面后 is_busy 永久锁死）
-    pub(crate) pending_release_buffers: VecDeque<(usize, WlBuffer)>,
+    /// 待合成器 release 的退役缓冲区列表（`Some(idx)` 表示仍归属原槽位，`None` 表示原槽位已被新 SHM 替换）
+    pub(crate) pending_release_buffers: VecDeque<(Option<usize>, WlBuffer)>,
     /// 可选的 `wp_viewport` 精确分数缩放代理（由全局绑定阶段按合成器支持情况注入）
     pub(crate) viewport: Option<WpViewport>,
 }
@@ -67,12 +67,12 @@ const MAX_PENDING_RELEASE_BUFFERS: usize = 16;
 
 impl CandidateSurfaceManager {
     /// 安全暂存等待 release 的退役缓冲区，达到上限时主动销毁最旧的代理对象防止泄漏
-    fn push_pending_release(&mut self, slot_idx: usize, buffer: WlBuffer) {
+    fn push_pending_release(&mut self, slot_idx: Option<usize>, buffer: WlBuffer) {
         if self.pending_release_buffers.len() >= MAX_PENDING_RELEASE_BUFFERS
             && let Some((old_slot, oldest_buf)) = self.pending_release_buffers.pop_front()
         {
             warn!(
-                "[悬浮窗口] 退役缓冲区队列达到上限 ({})，主动销毁最旧退役缓冲（槽位: {}）。",
+                "[悬浮窗口] 退役缓冲区队列达到上限 ({})，主动销毁最旧退役缓冲（槽位: {:?}）。",
                 MAX_PENDING_RELEASE_BUFFERS, old_slot
             );
             oldest_buf.destroy();
@@ -213,9 +213,10 @@ impl CandidateSurfaceManager {
             .pending_release_buffers
             .iter()
             .position(|(_, b)| b == released_buffer)
-            && let Some((slot_idx, buf)) = self.pending_release_buffers.remove(pos)
+            && let Some((slot_idx_opt, buf)) = self.pending_release_buffers.remove(pos)
         {
-            if self.slot_buffers[slot_idx].is_none()
+            if let Some(slot_idx) = slot_idx_opt
+                && self.slot_buffers[slot_idx].is_none()
                 && let Some(ref mut slot) = self.shm_slots[slot_idx]
             {
                 slot.is_busy = false;
@@ -247,7 +248,7 @@ impl CandidateSurfaceManager {
                     buf.destroy();
                 }
             } else if let Some(buf) = self.slot_buffers[idx].take() {
-                self.push_pending_release(idx, buf);
+                self.push_pending_release(Some(idx), buf);
             }
         }
     }
@@ -298,28 +299,26 @@ impl CandidateSurfaceManager {
         }
     }
 
-    /// 渲染候选框状态并将其通过 wl_shm 共享内存池挂载提交至 Wayland wl_surface，返回是否实际提交了新缓冲
-    pub fn commit_to_wayland<S>(
+    /// 渲染候选框并在唯一一次 `wl_surface.commit()` 前执行前置回调（供 V1 LayerSurface 原子同步尺寸与边距）
+    pub fn commit_to_wayland_with_pre_commit<S, F>(
         &mut self,
         state: &CandidateBoxState,
-        shm: Option<&WlShm>,
-        surface: Option<&WlSurface>,
-        qhandle: Option<&QueueHandle<S>>,
-        active_buffer: &mut Option<WlBuffer>,
+        params: CandidateSurfaceCommitParams<'_, S>,
+        pre_commit: F,
     ) -> bool
     where
         S: Dispatch<WlShmPool, ()> + Dispatch<WlBuffer, ()> + 'static,
+        F: FnOnce(&Self, &CommitGeometry),
     {
         if matches!(state.view(), CandidateBoxView::Hidden) {
-            self.hide_wayland_surface(surface, active_buffer);
+            self.hide_wayland_surface(params.popup_wl_surface, params.active_buffer);
             return false;
         }
-        let was_active = self.is_visible && active_buffer.is_some();
+        let was_active = self.is_visible && params.active_buffer.is_some();
         let Some((width, height, _, cache_hit)) = self.renderer.render_rgba_with_hit(state) else {
-            self.hide_wayland_surface(surface, active_buffer);
+            self.hide_wayland_surface(params.popup_wl_surface, params.active_buffer);
             return false;
         };
-        // 若帧指纹命中且表面已处于激活挂载态且尺寸未变，跳过 SHM swizzle 拷贝与重复 Wayland 提交
         if cache_hit && was_active && self.current_size == (width, height) {
             return false;
         }
@@ -327,10 +326,10 @@ impl CandidateSurfaceManager {
             return false;
         }
 
-        let int_scale = self.scale.max(1);
-        let frac_scale = self.fractional_scale;
-
-        if let (Some(shm), Some(surf), Some(qh)) = (shm, surface, qhandle) {
+        let (int_scale, frac_scale) = (self.scale.max(1), self.fractional_scale);
+        if let (Some(shm), Some(surf), Some(qh)) =
+            (params.shm, params.popup_wl_surface, params.qhandle)
+        {
             let geom = compute_commit_geometry(
                 width,
                 height,
@@ -339,7 +338,6 @@ impl CandidateSurfaceManager {
                 self.viewport.is_some(),
             );
             let stride = (width as i32).saturating_mul(4);
-
             let Some(ref mut slot) = self.shm_slots[self.current_slot] else {
                 return false;
             };
@@ -356,7 +354,7 @@ impl CandidateSurfaceManager {
                 if !is_slot_busy {
                     old.destroy();
                 } else {
-                    self.push_pending_release(self.current_slot, old);
+                    self.push_pending_release(Some(self.current_slot), old);
                 }
             }
             self.slot_buffers[self.current_slot] = Some(buffer.clone());
@@ -367,8 +365,9 @@ impl CandidateSurfaceManager {
             }
             surf.attach(Some(&buffer), 0, 0);
             surf.damage(0, 0, geom.logical_width, geom.logical_height);
+            pre_commit(self, &geom);
             surf.commit();
-            *active_buffer = Some(buffer);
+            *params.active_buffer = Some(buffer);
             return true;
         }
         false
@@ -406,9 +405,9 @@ impl CandidateSurfaceManager {
                 "[悬浮窗口] 槽位 {} 仍被合成器占用，重新分配独立共享内存槽位以杜绝数据竞争撕裂。",
                 next_slot
             );
-            // 将正在被合成器占用的旧缓冲移入待释放队列，等待 release 事件后再安全销毁
+            // 原槽位已被全新 ShmSlot 替换，旧缓冲入队时标记 None，防止其 release 回调误复位新槽位的 is_busy
             if let Some(old_buffer) = self.slot_buffers[next_slot].take() {
-                self.push_pending_release(next_slot, old_buffer);
+                self.push_pending_release(None, old_buffer);
             }
             if let Ok(new_slot) = ShmSlot::new(required_bytes.max(64 * 1024)) {
                 self.shm_slots[next_slot] = Some(new_slot);

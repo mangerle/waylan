@@ -272,3 +272,28 @@ fn test_render_state_allows_grid_expansion_and_voice_capsule_with_empty_candidat
         "纯波形语音胶囊态在 candidates 为空时仍应渲染位图而不应被误隐藏"
     );
 }
+
+#[test]
+fn test_prepare_slot_for_render_marks_replaced_slot_pending_release_none() {
+    let mut manager = CandidateSurfaceManager::new();
+    let state = CandidateBoxState {
+        visible: true,
+        preedit: "ce".to_string(),
+        candidates: vec![waylan_core::Candidate::new("测试", "ce'shi", 100)],
+        ..CandidateBoxState::default()
+    };
+
+    for _ in 0..4 {
+        assert!(manager.render_state(&state).is_some());
+    }
+    assert!(manager.shm_slots[0].is_some());
+    for s in manager.shm_slots.iter_mut().flatten() {
+        s.is_busy = true;
+    }
+    manager.current_slot = 3;
+    assert!(manager.prepare_slot_for_render(0, 4096));
+    assert!(
+        !manager.shm_slots[0].as_ref().unwrap().is_busy,
+        "原地替换后的全新 ShmSlot 的 is_busy 必须为 false"
+    );
+}
