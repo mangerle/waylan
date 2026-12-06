@@ -86,16 +86,6 @@ pub static PRESET_ASR_MODELS: &[OnlineAsrModelMeta] = &[
         model_type: OfflineModelType::Qwen3Asr,
     },
     OnlineAsrModelMeta {
-        id: "fireredasr2",
-        name: "FireRedASR2",
-        badge: "方言首选",
-        size_desc: "下载 496MB · 解压约 650MB · 延迟 50-80ms",
-        desc: "小红书开源中文登顶模型，CTC 流式蒸馏架构，深度覆盖普通话、英语及 20+ 种方言口音混说与中英夹杂",
-        archive_name: "sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25",
-        dir_name: "fireredasr2",
-        model_type: OfflineModelType::FireRedAsr2,
-    },
-    OnlineAsrModelMeta {
         id: "funasr-nano",
         name: "FunASR-Nano",
         badge: "多方言大模型",

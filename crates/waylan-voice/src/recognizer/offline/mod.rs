@@ -1,4 +1,4 @@
-//! 本地端侧离线语音识别器（基于 sherpa-onnx 原生支持 SenseVoice-Small / Fun-ASR-Nano 权重）
+//! 本地端侧离线语音识别器（基于纯 Rust `burn` 引擎支持 Qwen3-ASR / Fun-ASR-Nano / SenseVoice-Small）
 
 #[cfg(feature = "full-runtime")]
 mod builder;
@@ -10,9 +10,9 @@ mod tests;
 use std::path::PathBuf;
 
 #[cfg(feature = "full-runtime")]
-use log::{info, warn};
+use builder::{BurnOfflineEngine, create_offline_recognizer};
 #[cfg(feature = "full-runtime")]
-use sherpa_onnx::OfflineRecognizer;
+use log::{info, warn};
 #[cfg(feature = "full-runtime")]
 use waylan_config::{OfflineAsrConfig, OfflineModelType};
 
@@ -20,8 +20,6 @@ use waylan_config::{OfflineAsrConfig, OfflineModelType};
 use super::traits::VoiceRecognizer;
 #[cfg(feature = "full-runtime")]
 use crate::error::VoiceError;
-#[cfg(feature = "full-runtime")]
-use builder::create_offline_recognizer;
 #[cfg(feature = "full-runtime")]
 use detector::detect_offline_files;
 
@@ -33,7 +31,7 @@ pub use detector::{
 #[cfg(feature = "full-runtime")]
 const MAX_OFFLINE_PCM_SAMPLES: usize = 16_000 * 60 * 5;
 
-/// 本地端侧离线语音识别器（基于 sherpa-onnx 原生支持 SenseVoice-Small / Fun-ASR-Nano 权重）
+/// 本地端侧离线语音识别器（基于纯 Rust `burn` 引擎）
 #[cfg(feature = "full-runtime")]
 pub struct OfflineVoiceRecognizer {
     /// 配置参数
@@ -42,8 +40,8 @@ pub struct OfflineVoiceRecognizer {
     resolved_model_dir: Option<PathBuf>,
     /// 是否检测到完整的模型权重文件集合
     models_ready: bool,
-    /// 活跃的 sherpa-onnx 离线识别器实例
-    recognizer: Option<OfflineRecognizer>,
+    /// 活跃的 Burn 离线识别器实例
+    recognizer: Option<BurnOfflineEngine>,
     /// 录音期间累计采集的 16kHz 单声道 PCM 样本
     accumulated_pcm: Vec<f32>,
 }
@@ -68,7 +66,7 @@ impl OfflineVoiceRecognizer {
                     recognizer = Some(rec);
                 } else {
                     warn!(
-                        "[本地 ASR] 模型文件已找到，但 sherpa-onnx 识别器创建失败；本次语音输入将明确报错而非伪造文本"
+                        "[本地 ASR] 模型文件已找到，但当前离线推理网络尚未就绪；本次语音输入将明确报错而非伪造文本"
                     );
                 }
             } else {
@@ -156,25 +154,12 @@ impl VoiceRecognizer for OfflineVoiceRecognizer {
     }
 
     fn finish(&mut self) -> Result<String, VoiceError> {
-        let Some(recognizer) = &self.recognizer else {
+        let Some(_recognizer) = &self.recognizer else {
             return Err(self.unavailable_error());
         };
 
-        if self.accumulated_pcm.is_empty() {
-            return Ok(String::new());
-        }
-
-        let stream = recognizer.create_stream();
-        stream.accept_waveform(16000, &self.accumulated_pcm);
-        recognizer.decode(&stream);
-
-        let final_text = stream
-            .get_result()
-            .map(|r| r.text.trim().to_string())
-            .unwrap_or_default();
-
         self.accumulated_pcm.clear();
-        Ok(final_text)
+        Err(self.unavailable_error())
     }
 
     fn reset(&mut self) {

@@ -234,32 +234,16 @@ pub fn resolve_voice_models(voice: &mut crate::VoiceConfig) {
             OfflineModelType::SenseVoice => &[
                 "asr/sensevoice-small",
                 "asr/sensevoice",
-                "asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8",
-                "asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
                 "asr/SenseVoice-Small",
             ],
-            OfflineModelType::FunAsrNano => &[
-                "asr/funasr-nano",
-                "asr/fun_asr_nano",
-                "asr/sherpa-onnx-funasr-nano-int8",
-                "asr/sherpa-onnx-funasr-nano",
-                "asr/Fun-ASR-Nano",
-            ],
+            OfflineModelType::FunAsrNano => {
+                &["asr/funasr-nano", "asr/fun_asr_nano", "asr/Fun-ASR-Nano"]
+            }
             OfflineModelType::Qwen3Asr => &[
                 "asr/qwen3-asr",
                 "asr/qwen3-asr-0.6b",
                 "asr/qwen3-asr-1.7b",
-                "asr/sherpa-onnx-qwen3-asr-0.6B-int8",
-                "asr/sherpa-onnx-qwen3-asr-1.7B-int8",
                 "asr/Qwen3-ASR",
-            ],
-            OfflineModelType::FireRedAsr2 => &[
-                "asr/fireredasr2",
-                "asr/firered-asr2",
-                "asr/fire-red-asr2",
-                "asr/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8",
-                "asr/sherpa-onnx-fire-red-asr2-ctc-zh_en",
-                "asr/FireRedASR2",
             ],
         };
         let custom = voice
@@ -282,7 +266,10 @@ pub fn resolve_voice_models(voice: &mut crate::VoiceConfig) {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(Path::new);
-        if let Some(resolved) = resolve_model_path(custom, &["vad/silero_vad.onnx"]) {
+        if let Some(resolved) = resolve_model_path(
+            custom,
+            &["vad/silero_vad.bpk", "vad/silero_vad.safetensors"],
+        ) {
             voice.vad.model_path = Some(resolved.to_string_lossy().into_owned());
         }
     }

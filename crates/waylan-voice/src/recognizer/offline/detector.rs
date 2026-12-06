@@ -22,32 +22,16 @@ pub fn resolve_asr_model_dir(
         OfflineModelType::SenseVoice => &[
             "asr/sensevoice-small",
             "asr/sensevoice",
-            "asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8",
-            "asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
             "asr/SenseVoice-Small",
         ],
-        OfflineModelType::FunAsrNano => &[
-            "asr/funasr-nano",
-            "asr/fun_asr_nano",
-            "asr/sherpa-onnx-funasr-nano-int8",
-            "asr/sherpa-onnx-funasr-nano",
-            "asr/Fun-ASR-Nano",
-        ],
+        OfflineModelType::FunAsrNano => {
+            &["asr/funasr-nano", "asr/fun_asr_nano", "asr/Fun-ASR-Nano"]
+        }
         OfflineModelType::Qwen3Asr => &[
             "asr/qwen3-asr",
             "asr/qwen3-asr-0.6b",
             "asr/qwen3-asr-1.7b",
-            "asr/sherpa-onnx-qwen3-asr-0.6B-int8",
-            "asr/sherpa-onnx-qwen3-asr-1.7B-int8",
             "asr/Qwen3-ASR",
-        ],
-        OfflineModelType::FireRedAsr2 => &[
-            "asr/fireredasr2",
-            "asr/firered-asr2",
-            "asr/fire-red-asr2",
-            "asr/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8",
-            "asr/sherpa-onnx-fire-red-asr2-ctc-zh_en",
-            "asr/FireRedASR2",
         ],
     };
 
@@ -64,31 +48,14 @@ pub fn resolve_asr_model_dir(
     None
 }
 
-/// 侦测到的本地离线模型文件集合（收敛为 SenseVoice、Fun-ASR-Nano、Qwen3-ASR 与 FireRedASR2 结构）
+/// 侦测到的本地离线模型文件集合（收敛为 SenseVoice、Fun-ASR-Nano 与 Qwen3-ASR 纯 Rust Burn 权重）
 pub(super) enum DetectedOfflineModel {
-    /// 阿里 SenseVoice-Small 模型（单模型 + 词表）
+    /// 阿里 SenseVoice-Small 模型（safetensors/bpk + 词表）
     SenseVoice { model: PathBuf, tokens: PathBuf },
-    /// 阿里 FunASR-Nano 模型（多组件 ONNX + Tokenizer）
-    FunAsrNano {
-        encoder_adaptor: PathBuf,
-        llm: PathBuf,
-        embedding: PathBuf,
-        tokenizer: PathBuf,
-    },
-    /// 阿里 Qwen3-ASR 模型（前端卷积 + 编码器 + 解码器 + Tokenizer）
-    Qwen3Asr {
-        conv_frontend: PathBuf,
-        encoder: PathBuf,
-        decoder: PathBuf,
-        tokenizer: PathBuf,
-    },
-    /// 小红书 FireRedASR2 模型（单模型 CTC 或 AED + 词表）
-    FireRedAsr2 {
-        model: Option<PathBuf>,
-        encoder: Option<PathBuf>,
-        decoder: Option<PathBuf>,
-        tokens: PathBuf,
-    },
+    /// 阿里 FunASR-Nano 模型（safetensors/bpk + Tokenizer）
+    FunAsrNano { model: PathBuf, tokenizer: PathBuf },
+    /// 阿里 Qwen3-ASR 模型（safetensors/bpk + Tokenizer）
+    Qwen3Asr { model: PathBuf, tokenizer: PathBuf },
 }
 
 impl DetectedOfflineModel {
@@ -98,38 +65,8 @@ impl DetectedOfflineModel {
             Self::SenseVoice { model, tokens } => {
                 !model.as_os_str().is_empty() && !tokens.as_os_str().is_empty()
             }
-            Self::FunAsrNano {
-                encoder_adaptor,
-                llm,
-                embedding,
-                tokenizer,
-            } => {
-                !encoder_adaptor.as_os_str().is_empty()
-                    && !llm.as_os_str().is_empty()
-                    && !embedding.as_os_str().is_empty()
-                    && !tokenizer.as_os_str().is_empty()
-            }
-            Self::Qwen3Asr {
-                conv_frontend,
-                encoder,
-                decoder,
-                tokenizer,
-            } => {
-                !conv_frontend.as_os_str().is_empty()
-                    && !encoder.as_os_str().is_empty()
-                    && !decoder.as_os_str().is_empty()
-                    && !tokenizer.as_os_str().is_empty()
-            }
-            Self::FireRedAsr2 {
-                model,
-                encoder,
-                decoder,
-                tokens,
-            } => {
-                !tokens.as_os_str().is_empty()
-                    && (model.as_ref().is_some_and(|p| !p.as_os_str().is_empty())
-                        || (encoder.as_ref().is_some_and(|p| !p.as_os_str().is_empty())
-                            && decoder.as_ref().is_some_and(|p| !p.as_os_str().is_empty())))
+            Self::FunAsrNano { model, tokenizer } | Self::Qwen3Asr { model, tokenizer } => {
+                !model.as_os_str().is_empty() && !tokenizer.as_os_str().is_empty()
             }
         }
     }
@@ -140,77 +77,26 @@ fn resolve_candidate_file(dir: &Path, defaults: &[&str]) -> Option<PathBuf> {
     defaults.iter().map(|f| dir.join(f)).find(|p| p.exists())
 }
 
-/// 在指定目录中尝试探测 SenseVoice、Fun-ASR-Nano、Qwen3-ASR 或 FireRedASR2 架构的完整模型文件
+/// 在指定目录中尝试探测 SenseVoice、Fun-ASR-Nano 或 Qwen3-ASR 架构的完整模型文件
 pub(super) fn detect_offline_files(
     path: &Path,
     model_type: OfflineModelType,
 ) -> Option<DetectedOfflineModel> {
     match model_type {
         OfflineModelType::SenseVoice => {
-            let model = resolve_candidate_file(path, &["model.int8.onnx", "model.onnx"])?;
+            let model = resolve_candidate_file(path, &["model.bpk", "model.safetensors"])?;
             let tokens = resolve_candidate_file(path, &["tokens.txt"])?;
             Some(DetectedOfflineModel::SenseVoice { model, tokens })
         }
         OfflineModelType::FunAsrNano => {
-            let encoder_adaptor = resolve_candidate_file(
-                path,
-                &["encoder_adaptor.int8.onnx", "encoder_adaptor.onnx"],
-            )?;
-            let llm = resolve_candidate_file(path, &["llm.int8.onnx", "llm.onnx"])?;
-            let embedding =
-                resolve_candidate_file(path, &["embedding.int8.onnx", "embedding.onnx"])?;
-            let tokenizer_dir = path.join("tokenizer");
-            let tokenizer = if tokenizer_dir.is_dir() {
-                tokenizer_dir
-            } else {
-                path.to_path_buf()
-            };
-
-            Some(DetectedOfflineModel::FunAsrNano {
-                encoder_adaptor,
-                llm,
-                embedding,
-                tokenizer,
-            })
+            let model = resolve_candidate_file(path, &["model.bpk", "model.safetensors"])?;
+            let tokenizer = resolve_candidate_file(path, &["tokenizer.json"])?;
+            Some(DetectedOfflineModel::FunAsrNano { model, tokenizer })
         }
         OfflineModelType::Qwen3Asr => {
-            let conv_frontend =
-                resolve_candidate_file(path, &["conv_frontend.int8.onnx", "conv_frontend.onnx"])?;
-            let encoder = resolve_candidate_file(path, &["encoder.int8.onnx", "encoder.onnx"])?;
-            let decoder = resolve_candidate_file(path, &["decoder.int8.onnx", "decoder.onnx"])?;
-            let tokenizer_dir = path.join("tokenizer");
-            let tokenizer = if tokenizer_dir.is_dir() {
-                tokenizer_dir
-            } else {
-                path.to_path_buf()
-            };
-
-            Some(DetectedOfflineModel::Qwen3Asr {
-                conv_frontend,
-                encoder,
-                decoder,
-                tokenizer,
-            })
-        }
-        OfflineModelType::FireRedAsr2 => {
-            let tokens = resolve_candidate_file(path, &["tokens.txt"])?;
-            let model = resolve_candidate_file(path, &["model.int8.onnx", "model.onnx"]);
-            if let Some(m) = model {
-                return Some(DetectedOfflineModel::FireRedAsr2 {
-                    model: Some(m),
-                    encoder: None,
-                    decoder: None,
-                    tokens,
-                });
-            }
-            let encoder = resolve_candidate_file(path, &["encoder.int8.onnx", "encoder.onnx"])?;
-            let decoder = resolve_candidate_file(path, &["decoder.int8.onnx", "decoder.onnx"])?;
-            Some(DetectedOfflineModel::FireRedAsr2 {
-                model: None,
-                encoder: Some(encoder),
-                decoder: Some(decoder),
-                tokens,
-            })
+            let model = resolve_candidate_file(path, &["model.bpk", "model.safetensors"])?;
+            let tokenizer = resolve_candidate_file(path, &["tokenizer.json"])?;
+            Some(DetectedOfflineModel::Qwen3Asr { model, tokenizer })
         }
     }
 }
@@ -226,33 +112,24 @@ pub fn is_offline_model_dir_complete(path: &Path, model_type: OfflineModelType) 
 }
 
 /// 根据模型目录内部权重文件布局及目录命名自动推断离线 ASR 架构类型
-///
-/// # 设计原理
-/// - **实现初衷**：设置中心切换或导入本地自定义模型目录时，不能盲目保持上一个模型的 `model_type`，
-///   需由真实文件结构自动判定架构以避免推理期参数错配。
-/// - **核心优势**：优先依据唯一特征权重文件名探测，仅在权重格式共用的情况参考目录名兜底，
-///   全无命中时默认回落到 `SenseVoice`。
 pub fn infer_offline_model_type(path: &Path) -> OfflineModelType {
     if path.is_dir() {
-        if detect_offline_files(path, OfflineModelType::Qwen3Asr).is_some() {
-            return OfflineModelType::Qwen3Asr;
-        }
-        if detect_offline_files(path, OfflineModelType::FunAsrNano).is_some() {
-            return OfflineModelType::FunAsrNano;
-        }
         let lower_name = path
             .file_name()
             .and_then(|n| n.to_str())
             .map(str::to_lowercase)
             .unwrap_or_default();
-        if lower_name.contains("firered") || lower_name.contains("fire-red") {
-            return OfflineModelType::FireRedAsr2;
+        if lower_name.contains("qwen3") {
+            return OfflineModelType::Qwen3Asr;
+        }
+        if lower_name.contains("funasr") || lower_name.contains("fun_asr") {
+            return OfflineModelType::FunAsrNano;
         }
         if detect_offline_files(path, OfflineModelType::SenseVoice).is_some() {
             return OfflineModelType::SenseVoice;
         }
-        if detect_offline_files(path, OfflineModelType::FireRedAsr2).is_some() {
-            return OfflineModelType::FireRedAsr2;
+        if detect_offline_files(path, OfflineModelType::Qwen3Asr).is_some() {
+            return OfflineModelType::Qwen3Asr;
         }
     }
     OfflineModelType::SenseVoice

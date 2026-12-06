@@ -76,14 +76,12 @@ pub fn list_asr_models() -> Vec<ModelItem> {
         }
     }
 
-    // 优先将 SenseVoice-Small、Qwen3-ASR、FireRedASR2 与 Fun-ASR-Nano 推荐模型排在首位
+    // 优先将 SenseVoice-Small、Qwen3-ASR 与 Fun-ASR-Nano 推荐模型排在首位
     let score_model = |name: &str| {
         let lower = name.to_lowercase();
         if lower.contains("sensevoice") {
-            4
-        } else if lower.contains("qwen3") {
             3
-        } else if lower.contains("firered") || lower.contains("fire-red") {
+        } else if lower.contains("qwen3") {
             2
         } else if lower.contains("funasr") {
             1

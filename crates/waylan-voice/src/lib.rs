@@ -8,6 +8,10 @@
 #[cfg(feature = "full-runtime")]
 pub mod afe;
 #[cfg(feature = "full-runtime")]
+pub mod audio_feat;
+#[cfg(feature = "full-runtime")]
+pub mod burn_rt;
+#[cfg(feature = "full-runtime")]
 pub mod capture;
 pub mod error;
 #[cfg(feature = "full-runtime")]
@@ -51,8 +55,8 @@ pub use vad::{
 };
 
 pub use waylan_config::{
-    AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, OfflineAsrConfig,
-    OfflineModelType, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
-    VoiceInteractionConfig, VoiceItnConfig,
+    AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, InferenceDevice,
+    InferencePrecision, OfflineAsrConfig, OfflineModelType, VadConfig, VadModelType, VoiceConfig,
+    VoiceEngineType, VoiceInteractionConfig, VoiceItnConfig,
 };
 pub use waylan_core::VoiceVisualEffect;

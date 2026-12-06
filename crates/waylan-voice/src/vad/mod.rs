@@ -8,6 +8,7 @@
 
 pub mod energy;
 pub mod model;
+pub mod silero_net;
 pub mod visualizer;
 
 pub use energy::EnergyVad;
@@ -19,7 +20,7 @@ use std::time::{Duration, Instant};
 use waylan_config::{VadConfig, VadModelType};
 
 /// 统一端点检测器抽象特型 (VAD Trait)
-pub trait VadProcessor: Send + Sync {
+pub trait VadProcessor: Send {
     /// 输入当前音频块的 16kHz PCM 采样与时间戳，进行端点检测
     ///
     /// # 返回值

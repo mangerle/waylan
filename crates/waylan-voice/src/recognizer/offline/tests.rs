@@ -19,7 +19,6 @@ fn test_offline_model_type_properties() {
     assert!(OfflineModelType::SenseVoice.has_native_punctuation());
     assert!(OfflineModelType::FunAsrNano.has_native_punctuation());
     assert!(OfflineModelType::Qwen3Asr.has_native_punctuation());
-    assert!(!OfflineModelType::FireRedAsr2.has_native_punctuation());
     assert_eq!(OfflineModelType::default(), OfflineModelType::SenseVoice);
 }
 
@@ -32,7 +31,7 @@ fn test_is_offline_model_dir_complete_matches_all_architectures() {
         &sv_dir,
         OfflineModelType::SenseVoice
     ));
-    std::fs::write(sv_dir.join("model.int8.onnx"), b"stub").unwrap();
+    std::fs::write(sv_dir.join("model.safetensors"), b"stub").unwrap();
     assert!(!is_offline_model_dir_complete(
         &sv_dir,
         OfflineModelType::SenseVoice
@@ -43,17 +42,16 @@ fn test_is_offline_model_dir_complete_matches_all_architectures() {
         OfflineModelType::SenseVoice
     ));
 
-    let fr_dir = dir.path().join("firered");
-    std::fs::create_dir_all(&fr_dir).unwrap();
-    std::fs::write(fr_dir.join("tokens.txt"), b"stub").unwrap();
-    std::fs::write(fr_dir.join("encoder.onnx"), b"stub").unwrap();
+    let qwen_dir = dir.path().join("qwen3-asr");
+    std::fs::create_dir_all(&qwen_dir).unwrap();
+    std::fs::write(qwen_dir.join("model.safetensors"), b"stub").unwrap();
     assert!(!is_offline_model_dir_complete(
-        &fr_dir,
-        OfflineModelType::FireRedAsr2
+        &qwen_dir,
+        OfflineModelType::Qwen3Asr
     ));
-    std::fs::write(fr_dir.join("decoder.onnx"), b"stub").unwrap();
+    std::fs::write(qwen_dir.join("tokenizer.json"), b"stub").unwrap();
     assert!(is_offline_model_dir_complete(
-        &fr_dir,
-        OfflineModelType::FireRedAsr2
+        &qwen_dir,
+        OfflineModelType::Qwen3Asr
     ));
 }

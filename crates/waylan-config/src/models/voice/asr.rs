@@ -47,26 +47,13 @@ pub enum OfflineModelType {
         alias = "qwen3"
     )]
     Qwen3Asr,
-    /// 小红书 FireRedASR2（中文普通话与多方言识别顶尖准确率）
-    #[serde(
-        alias = "fireredasr2",
-        alias = "firered_asr2",
-        alias = "FireRedAsr2",
-        alias = "FireRedASR2",
-        alias = "fire-red-asr2",
-        alias = "firered"
-    )]
-    FireRedAsr2,
 }
 
 impl OfflineModelType {
-    /// 当前模型是否原生自带标点符号（SenseVoice、FunAsrNano 与 Qwen3Asr 原生自带）
+    /// 当前模型是否原生自带标点符号（当前支持的架构均原生自带标点）
     #[inline]
     pub fn has_native_punctuation(&self) -> bool {
-        match self {
-            Self::SenseVoice | Self::FunAsrNano | Self::Qwen3Asr => true,
-            Self::FireRedAsr2 => false,
-        }
+        matches!(self, Self::SenseVoice | Self::FunAsrNano | Self::Qwen3Asr)
     }
 
     /// 获取模型标识名称
@@ -75,9 +62,32 @@ impl OfflineModelType {
             Self::SenseVoice => "SenseVoice-Small",
             Self::FunAsrNano => "Fun-ASR-Nano",
             Self::Qwen3Asr => "Qwen3-ASR",
-            Self::FireRedAsr2 => "FireRedASR2",
         }
     }
+}
+
+/// 本地离线推理硬件设备选择策略
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum InferenceDevice {
+    /// 自动探测可用 GPU（Vulkan/WGPU），无可用设备时安全降级为 CPU
+    #[default]
+    Auto,
+    /// 强制优先使用 GPU（Vulkan/WGPU）
+    Gpu,
+    /// 强制使用纯 CPU 推理
+    Cpu,
+}
+
+/// 本地离线推理权重量化精度选项
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum InferencePrecision {
+    /// 4-bit 量化（极低显存占用，适合低显存设备）
+    Int4,
+    /// 8-bit 量化（默认推荐，平衡显存占用与识别精度）
+    #[default]
+    Int8,
+    /// 16-bit 半精度浮点（无量化损失，显存占用约翻倍）
+    Fp16,
 }
 
 /// 本地离线 ASR 模型配置（支持自由更换模型文件与架构）
@@ -86,12 +96,16 @@ impl OfflineModelType {
 pub struct OfflineAsrConfig {
     /// 模型架构类型
     pub model_type: OfflineModelType,
-    /// 模型文件所在根目录路径（例如 "~/.local/share/waylan/models/asr/sensevoice-small"）
+    /// 模型文件所在根目录路径（例如 "~/.local/share/waylan/models/asr/qwen3-asr"）
     pub model_dir: Option<String>,
     /// 语言选项（默认 "auto"，支持 "zh", "en", "yue", "ja", "ko" 等）
     pub language: String,
     /// CPU 推理工作线程数
     pub num_threads: usize,
+    /// 推理硬件设备选择（Auto / Gpu / Cpu）
+    pub device: InferenceDevice,
+    /// 推理权重量化精度（Int4 / Int8 / Fp16）
+    pub precision: InferencePrecision,
 }
 
 impl Default for OfflineAsrConfig {
@@ -101,6 +115,8 @@ impl Default for OfflineAsrConfig {
             model_dir: None,
             language: "auto".to_string(),
             num_threads: 2,
+            device: InferenceDevice::default(),
+            precision: InferencePrecision::default(),
         }
     }
 }

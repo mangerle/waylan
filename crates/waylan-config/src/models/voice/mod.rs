@@ -11,8 +11,8 @@ mod interaction;
 mod pipeline;
 
 pub use asr::{
-    CloudAsrConfig, CloudProfile, CloudProviderType, OfflineAsrConfig, OfflineModelType,
-    VoiceEngineType,
+    CloudAsrConfig, CloudProfile, CloudProviderType, InferenceDevice, InferencePrecision,
+    OfflineAsrConfig, OfflineModelType, VoiceEngineType,
 };
 pub use interaction::VoiceInteractionConfig;
 pub use pipeline::{AudioFrontEndConfig, VadConfig, VadModelType, VoiceItnConfig};

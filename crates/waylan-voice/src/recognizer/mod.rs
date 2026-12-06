@@ -110,18 +110,6 @@ mod tests {
 
     #[cfg(feature = "full-runtime")]
     #[test]
-    fn test_offline_recognizer_firered_asr2() {
-        use waylan_config::{OfflineAsrConfig, OfflineModelType};
-        let cfg = OfflineAsrConfig {
-            model_type: OfflineModelType::FireRedAsr2,
-            ..Default::default()
-        };
-        let rec = OfflineVoiceRecognizer::new(cfg);
-        assert_eq!(rec.model_type(), OfflineModelType::FireRedAsr2);
-    }
-
-    #[cfg(feature = "full-runtime")]
-    #[test]
     fn test_recognizer_factory_cloud_unconfigured() {
         use waylan_config::{CloudProviderType, VoiceConfig, VoiceEngineType};
         let mut cfg = VoiceConfig {

@@ -261,6 +261,7 @@ impl WorkerModelCache {
     }
 
     /// 同步准备并校验识别器、VAD 与前端降噪管线实例
+    #[cfg(test)]
     pub fn prepare_models(
         &mut self,
         voice_config: &VoiceConfig,
