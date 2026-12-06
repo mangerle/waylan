@@ -1,7 +1,7 @@
 //! 词库概况与统计查询服务门面
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime};
 
@@ -78,6 +78,12 @@ impl LexiconSummaryService {
     }
 }
 
+/// 判断给定路径是否位于用户数据目录下（避免无 `HOME` 环境回退空路径导致 `starts_with("")` 恒真误判）
+#[inline]
+fn is_under_user_data_dir(path: &Path, user_dir: Option<&Path>) -> bool {
+    user_dir.is_some_and(|dir| path.starts_with(dir))
+}
+
 /// 按照多级搜索策略加载辅助与混输词库（英文与符号表情）
 pub fn load_auxiliary_dict() -> AuxiliaryDict {
     info!("[辅助词库] 正在定位并加载混输与符号词库索引...");
@@ -90,10 +96,9 @@ pub fn load_auxiliary_dict() -> AuxiliaryDict {
                 Ok(dict) => {
                     // 防止用户目录残留的极小测试/空壳 aux.dict.bin 遮蔽系统全量英文与符号词库
                     if dict.english_words.len() < 100
-                        && path.starts_with(
-                            waylan_config::user_data_dir_opt()
-                                .as_deref()
-                                .unwrap_or_else(|| std::path::Path::new("")),
+                        && is_under_user_data_dir(
+                            path,
+                            waylan_config::user_data_dir_opt().as_deref(),
                         )
                     {
                         warn!(
@@ -122,4 +127,23 @@ pub fn load_auxiliary_dict() -> AuxiliaryDict {
 
     info!("  - 未检测到外部辅助词库文件，使用系统内置保底英文与符号表情库。");
     AuxiliaryDict::with_default_data()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_under_user_data_dir_handles_none_and_prefix() {
+        let sys_path = Path::new("/usr/share/waylan/aux.dict.bin");
+        assert!(
+            !is_under_user_data_dir(sys_path, None),
+            "无用户目录时必须返回 false，绝不能因空路径前缀恒真误判系统词库"
+        );
+
+        let user_dir = Path::new("/home/demo/.local/share/waylan");
+        let user_file = Path::new("/home/demo/.local/share/waylan/aux.dict.bin");
+        assert!(is_under_user_data_dir(user_file, Some(user_dir)));
+        assert!(!is_under_user_data_dir(sys_path, Some(user_dir)));
+    }
 }
