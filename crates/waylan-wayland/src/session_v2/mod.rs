@@ -119,7 +119,7 @@ impl WaylanV2Session {
     pub fn poll_voice_cycle(&mut self) -> Option<String> {
         let mut frontend =
             WaylanV2Frontend::new(&self.protocol, &mut self.surface, self.qhandle.as_ref());
-        self.runtime.poll_voice_cycle(&mut frontend, true)
+        crate::session_common::poll_voice_cycle_common(&mut self.runtime, &mut frontend, true)
     }
 
     /// 设置关联的 V2 输入法实例
@@ -127,34 +127,25 @@ impl WaylanV2Session {
         self.protocol.input_method = Some(im);
     }
 
-    /// 根据当前算法引擎与输入模式构建候选框渲染状态
+    /// 构造当前会话的候选框渲染状态（供单元测试验证候选框视图）
+    #[cfg(test)]
     pub(crate) fn build_candidate_box_state(&self) -> CandidateBoxState {
-        WaylandSessionLifecycle::build_box_state(self, self.focus.is_active, true)
+        WaylandSessionLifecycle::build_session_box_state(self)
     }
 
     /// 触发候选框悬浮表面重绘并提交至 Wayland 表面
     pub fn render_candidate_surface(&mut self, state: &CandidateBoxState) {
-        let params = CandidateSurfaceCommitParams {
-            shm: self.protocol.shm.as_ref(),
-            popup_wl_surface: self.surface.popup_wl_surface.as_ref(),
-            qhandle: self.qhandle.as_ref(),
-            active_buffer: &mut self.surface.active_buffer,
-        };
-        commit_candidate_surface(&mut self.surface.surface_manager, state, params);
+        WaylandSessionLifecycle::render_candidate_surface(self, state);
     }
 
     /// 主动刷新并提交合成器渲染候选框
     pub fn refresh_candidate_surface(&mut self) {
-        let box_state = self.build_candidate_box_state();
-        self.render_candidate_surface(&box_state);
+        WaylandSessionLifecycle::refresh_surface(self);
     }
 
     /// 隐藏候选框并卸载 Wayland 表面缓冲
     pub fn hide_candidate_surface(&mut self) {
-        self.surface.surface_manager.hide_wayland_surface(
-            self.surface.popup_wl_surface.as_ref(),
-            &mut self.surface.active_buffer,
-        );
+        WaylandSessionLifecycle::hide_candidate_surface(self);
     }
 
     /// 提交指定文本上屏，并重置预编辑状态

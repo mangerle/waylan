@@ -121,7 +121,33 @@ impl WaylandSessionLifecycle for WaylanV2Session {
     }
 
     #[inline]
-    fn refresh_surface(&mut self) {
-        self.refresh_candidate_surface();
+    fn is_session_active(&self) -> bool {
+        self.focus.is_active
+    }
+
+    #[inline]
+    fn supports_surrounding(&self) -> bool {
+        true
+    }
+
+    fn render_candidate_surface(&mut self, state: &waylan_core::CandidateBoxState) {
+        let params = crate::session_common::CandidateSurfaceCommitParams {
+            shm: self.protocol.shm.as_ref(),
+            popup_wl_surface: self.surface.popup_wl_surface.as_ref(),
+            qhandle: self.qhandle.as_ref(),
+            active_buffer: &mut self.surface.active_buffer,
+        };
+        crate::session_common::commit_candidate_surface(
+            &mut self.surface.surface_manager,
+            state,
+            params,
+        );
+    }
+
+    fn hide_candidate_surface(&mut self) {
+        self.surface.surface_manager.hide_wayland_surface(
+            self.surface.popup_wl_surface.as_ref(),
+            &mut self.surface.active_buffer,
+        );
     }
 }

@@ -5,7 +5,6 @@
 //! - **核心优势**：纯净协议管道；直接借用协议上下文与表面上下文，消除借用扭曲，实现原生不相交安全借用。
 //! - **代价与局限**：生命周期受限于借用范围。
 
-use waylan_core::input::*;
 use waylan_core::{CandidateBoxState, InputMode};
 use waylan_engine::InputMethodFrontend;
 use wayland_client::QueueHandle;
@@ -77,11 +76,9 @@ impl<'a> InputMethodFrontend for WaylanV1Frontend<'a> {
 
     fn move_cursor(&mut self, offset: i32) {
         if let Some(ref context) = self.protocol.active_context {
-            let dir_key = if offset < 0 { KEY_LEFT } else { KEY_RIGHT };
-            for _ in 0..offset.unsigned_abs() {
-                context.key(0, 0, dir_key, 1);
-                context.key(0, 0, dir_key, 0);
-            }
+            crate::session_common::dispatch_cursor_move_keys(offset, |key, state| {
+                context.key(0, 0, key, state);
+            });
         }
     }
 

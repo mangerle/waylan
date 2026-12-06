@@ -15,9 +15,9 @@ use std::sync::mpsc::SyncSender;
 
 use log::{debug, info};
 use waylan_config::AppConfig;
-use waylan_core::input::{MOD_CAPS, ModifierState, update_modifier_masks};
+use waylan_core::input::{KEY_LEFT, KEY_RIGHT, MOD_CAPS, ModifierState, update_modifier_masks};
 use waylan_core::{InputMode, SharedInputFlags, VoiceProvider};
-use waylan_engine::ImeRuntime;
+use waylan_engine::{ImeRuntime, InputMethodFrontend};
 use waylan_sys::LoopWakeup;
 use waylan_ui::CandidateBoxRenderer;
 
@@ -166,8 +166,36 @@ pub trait WaylandSessionLifecycle: Sized {
     /// 获取候选框矢量渲染器的可变引用
     fn renderer_mut(&mut self) -> &mut CandidateBoxRenderer;
 
-    /// 刷新候选框悬浮表面
-    fn refresh_surface(&mut self);
+    /// 当前输入法会话是否处于焦点激活状态（V1 默认激活，V2 依据双缓冲焦点态）
+    #[inline]
+    fn is_session_active(&self) -> bool {
+        true
+    }
+
+    /// 协议是否支持周边文本读取与删除（V1 为 false，V2 为 true）
+    #[inline]
+    fn supports_surrounding(&self) -> bool {
+        false
+    }
+
+    /// 构造当前会话的候选框渲染状态
+    #[inline]
+    fn build_session_box_state(&self) -> waylan_core::CandidateBoxState {
+        self.build_box_state(self.is_session_active(), self.supports_surrounding())
+    }
+
+    /// 将给定候选框状态渲染并提交至协议表面
+    fn render_candidate_surface(&mut self, state: &waylan_core::CandidateBoxState);
+
+    /// 隐藏候选框并卸载协议表面缓冲
+    fn hide_candidate_surface(&mut self);
+
+    /// 刷新候选框悬浮表面（默认构造最新状态并提交渲染）
+    #[inline]
+    fn refresh_surface(&mut self) {
+        let box_state = self.build_session_box_state();
+        self.render_candidate_surface(&box_state);
+    }
 
     /// 获取核心输入法会话只读引用
     #[inline]
@@ -263,6 +291,26 @@ pub trait WaylandSessionLifecycle: Sized {
 /// 构造默认的用户词库过滤回调（忽略短时间内的 WAL 内部写落盘事件）
 pub fn default_user_dict_filter(tracker: Option<Arc<AtomicU64>>) -> DirEventFilter {
     create_timed_file_event_filter("user_dict.bin", tracker, 2000)
+}
+
+/// 统一轮询并消费后台语音引擎事件（供 V1/V2 会话复用）
+#[inline]
+pub fn poll_voice_cycle_common<F: InputMethodFrontend>(
+    runtime: &mut ImeRuntime,
+    frontend: &mut F,
+    supports_surrounding: bool,
+) -> Option<String> {
+    runtime.poll_voice_cycle(frontend, supports_surrounding)
+}
+
+/// 统一派发光标左右移动的模拟方向键序列（供 V1/V2 前端适配器复用）
+#[inline]
+pub fn dispatch_cursor_move_keys(offset: i32, mut emit_key_event: impl FnMut(u32, u32)) {
+    let dir_key = if offset < 0 { KEY_LEFT } else { KEY_RIGHT };
+    for _ in 0..offset.unsigned_abs() {
+        emit_key_event(dir_key, 1);
+        emit_key_event(dir_key, 0);
+    }
 }
 
 /// 判断热重载原子标志是否被触发（用于按键热路径轻量检测，避免高频系统调用）

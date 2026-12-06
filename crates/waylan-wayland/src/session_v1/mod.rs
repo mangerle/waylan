@@ -101,42 +101,22 @@ impl WaylanV1Session {
     /// 轮询并消费后台语音引擎上报的事件，实时刷新波形或提取完成文字
     pub fn poll_voice_cycle(&mut self) -> Option<String> {
         let (runtime, mut frontend) = self.split_runtime_and_frontend();
-        runtime.poll_voice_cycle(&mut frontend, false)
-    }
-
-    /// 构造当前候选框的渲染状态
-    pub(crate) fn build_candidate_box_state(&self) -> CandidateBoxState {
-        WaylandSessionLifecycle::build_box_state(self, true, false)
+        crate::session_common::poll_voice_cycle_common(runtime, &mut frontend, false)
     }
 
     /// 触发候选框悬浮表面位图重绘并提交至 Wayland 表面
     pub fn render_candidate_surface(&mut self, state: &CandidateBoxState) {
-        let params = crate::session_common::V1LayerCommitParams {
-            shm: self.surface.shm.as_ref(),
-            popup_wl_surface: self.surface.popup_wl_surface.as_ref(),
-            layer_surface: self.protocol.layer_surface.as_ref(),
-            qhandle: self.qhandle.as_ref(),
-            active_buffer: &mut self.surface.active_buffer,
-        };
-        crate::session_common::commit_v1_layer_surface(
-            &mut self.surface.surface_manager,
-            state,
-            params,
-        );
+        WaylandSessionLifecycle::render_candidate_surface(self, state);
     }
 
     /// 刷新候选框悬浮表面
     pub fn refresh_candidate_surface(&mut self) {
-        let box_state = self.build_candidate_box_state();
-        self.render_candidate_surface(&box_state);
+        WaylandSessionLifecycle::refresh_surface(self);
     }
 
     /// 隐藏候选框并卸载 Wayland 表面缓冲
     pub fn hide_candidate_surface(&mut self) {
-        self.surface.surface_manager.hide_wayland_surface(
-            self.surface.popup_wl_surface.as_ref(),
-            &mut self.surface.active_buffer,
-        );
+        WaylandSessionLifecycle::hide_candidate_surface(self);
     }
 
     /// 重置会话的修饰键位图、按键消费记录及算法引擎状态
@@ -225,9 +205,26 @@ impl WaylandSessionLifecycle for WaylanV1Session {
         &mut self.surface.surface_manager.renderer
     }
 
-    #[inline]
-    fn refresh_surface(&mut self) {
-        self.refresh_candidate_surface();
+    fn render_candidate_surface(&mut self, state: &CandidateBoxState) {
+        let params = crate::session_common::V1LayerCommitParams {
+            shm: self.surface.shm.as_ref(),
+            popup_wl_surface: self.surface.popup_wl_surface.as_ref(),
+            layer_surface: self.protocol.layer_surface.as_ref(),
+            qhandle: self.qhandle.as_ref(),
+            active_buffer: &mut self.surface.active_buffer,
+        };
+        crate::session_common::commit_v1_layer_surface(
+            &mut self.surface.surface_manager,
+            state,
+            params,
+        );
+    }
+
+    fn hide_candidate_surface(&mut self) {
+        self.surface.surface_manager.hide_wayland_surface(
+            self.surface.popup_wl_surface.as_ref(),
+            &mut self.surface.active_buffer,
+        );
     }
 }
 

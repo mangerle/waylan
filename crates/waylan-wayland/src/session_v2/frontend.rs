@@ -6,7 +6,6 @@
 //!   彻底消除拆包借用元组与对 `runtime` 的伪依赖。
 //! - **代价与局限**：生命周期受限于外部借用范围。
 
-use waylan_core::input::*;
 use waylan_core::{CandidateBoxState, InputMode};
 use waylan_engine::InputMethodFrontend;
 use wayland_client::QueueHandle;
@@ -81,15 +80,13 @@ impl<'a> InputMethodFrontend for WaylanV2Frontend<'a> {
     }
 
     fn move_cursor(&mut self, offset: i32) {
-        let dir_key = if offset < 0 { KEY_LEFT } else { KEY_RIGHT };
         if !self.protocol.has_virtual_keymap {
             return;
         }
         if let Some(ref vk) = self.protocol.virtual_keyboard {
-            for _ in 0..offset.unsigned_abs() {
-                vk.key(0, dir_key, 1);
-                vk.key(0, dir_key, 0);
-            }
+            crate::session_common::dispatch_cursor_move_keys(offset, |key, state| {
+                vk.key(0, key, state);
+            });
         }
     }
 
