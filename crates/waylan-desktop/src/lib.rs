@@ -115,3 +115,55 @@ where
         );
     }
 }
+
+/// 微澜扩展资源子目录名
+const EXTENSION_ASSETS_SUBDIR: &str = "gnome-extension";
+/// 默认兜底 XKB 输入源条目
+const FALLBACK_XKB_ENTRY: &str = "('xkb', 'us')";
+
+/// 由应用配置与独占开关解析 GNOME Shell 扩展启用意图
+#[must_use]
+pub fn gnome_extension_intent(
+    cfg: &waylan_config::AppConfig,
+    effective_exclusive: bool,
+) -> GnomeExtensionIntent {
+    GnomeExtensionIntent {
+        hide_indicator: effective_exclusive,
+        custom_candidate_view: cfg.uses_custom_candidate_view(),
+    }
+}
+
+/// 检查并在 GNOME `org.gnome.desktop.input-sources` 中将微澜注册并置顶为首选输入源
+pub fn ensure_gnome_input_source_registered(exclusive: bool) {
+    ensure_input_source_prioritized(WAYLAN_IBUS_SOURCE_ENTRY, FALLBACK_XKB_ENTRY, exclusive);
+}
+
+/// 同步微澜 GNOME Shell 扩展的加载状态
+pub fn sync_gnome_hide_indicator_extension(intent: GnomeExtensionIntent) {
+    if !is_gnome_desktop() {
+        return;
+    }
+    ensure_gnome_extension_files(WAYLAN_GNOME_EXTENSION_UUID, EXTENSION_ASSETS_SUBDIR);
+    set_gnome_extension_enabled(WAYLAN_GNOME_EXTENSION_UUID, intent.should_enable());
+}
+
+/// 后台串行派发扩展加载状态对齐（不触碰输入源与当前引擎选择）
+pub fn sync_gnome_extension_state_async(intent: GnomeExtensionIntent) {
+    if !is_gnome_desktop() {
+        return;
+    }
+    enqueue_desktop_task(move || sync_gnome_hide_indicator_extension(intent));
+}
+
+/// 同步更新 GNOME 输入源列表与配套扩展加载状态（通过串行后台任务队列安全执行）
+pub fn sync_gnome_indicator_mode(intent: GnomeExtensionIntent) {
+    if !is_gnome_desktop() {
+        return;
+    }
+    enqueue_desktop_task(move || {
+        ensure_gnome_input_source_registered(intent.hide_indicator);
+        ensure_gnome_extension_files(WAYLAN_GNOME_EXTENSION_UUID, EXTENSION_ASSETS_SUBDIR);
+        set_gnome_extension_enabled(WAYLAN_GNOME_EXTENSION_UUID, intent.should_enable());
+        activate_ibus_engine(WAYLAN_IBUS_ENGINE_NAME);
+    });
+}

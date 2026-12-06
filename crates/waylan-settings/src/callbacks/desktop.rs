@@ -10,44 +10,16 @@ use std::process::Command;
 use std::time::Duration;
 
 use waylan_config::AppConfig;
-use waylan_ibus::desktop::{
-    GnomeExtensionIntent, WAYLAN_GNOME_EXTENSION_UUID, WAYLAN_IBUS_ENGINE_NAME,
-    WAYLAN_IBUS_SOURCE_ENTRY, activate_ibus_engine, enqueue_desktop_task,
-    ensure_gnome_extension_files, ensure_input_source_prioritized, is_gnome_desktop,
-    set_gnome_extension_enabled,
-};
+pub use waylan_desktop::{GnomeExtensionIntent, sync_gnome_indicator_mode};
 use waylan_sys::process::run_command_with_timeout;
 
 /// 默认系统原生对话框等待超时时间（2分钟）
 const DEFAULT_DIALOG_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// 由配置解析 GNOME 扩展启用意图
-///
-/// 扩展的"隐藏顶栏指示器"与"渲染微澜候选框"两职分别由两个独立设置项决定，
-/// 加载条件取并集，故必须同时读取；判定谓词统一由 `AppConfig` 提供。
 #[must_use]
 pub fn gnome_extension_intent(cfg: &AppConfig) -> GnomeExtensionIntent {
-    GnomeExtensionIntent {
-        hide_indicator: cfg.desktop.exclusive_input_source,
-        custom_candidate_view: cfg.uses_custom_candidate_view(),
-    }
-}
-
-/// 同步更新 GNOME 输入源列表与配套扩展加载状态（通过串行后台任务队列安全执行）
-pub fn sync_gnome_indicator_mode(intent: GnomeExtensionIntent) {
-    if !is_gnome_desktop() {
-        return;
-    }
-    enqueue_desktop_task(move || {
-        ensure_input_source_prioritized(
-            WAYLAN_IBUS_SOURCE_ENTRY,
-            "('xkb', 'us')",
-            intent.hide_indicator,
-        );
-        ensure_gnome_extension_files(WAYLAN_GNOME_EXTENSION_UUID, "gnome-extension");
-        set_gnome_extension_enabled(WAYLAN_GNOME_EXTENSION_UUID, intent.should_enable());
-        activate_ibus_engine(WAYLAN_IBUS_ENGINE_NAME);
-    });
+    waylan_desktop::gnome_extension_intent(cfg, cfg.desktop.exclusive_input_source)
 }
 
 /// 统一执行 `zenity` 对话框子进程（含超时保护、取消/异常退出区分与结果类型校验）

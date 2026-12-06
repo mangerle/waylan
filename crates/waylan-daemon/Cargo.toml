@@ -16,6 +16,7 @@ default = []
 [dependencies]
 waylan-core = { path = "../waylan-core" }
 waylan-config = { path = "../waylan-config" }
+waylan-desktop = { path = "../waylan-desktop" }
 waylan-algo = { path = "../waylan-algo" }
 waylan-engine = { path = "../waylan-engine" }
 waylan-ui = { path = "../waylan-ui" }

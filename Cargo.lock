@@ -6146,6 +6146,7 @@ dependencies = [
  "waylan-algo",
  "waylan-config",
  "waylan-core",
+ "waylan-desktop",
  "waylan-engine",
  "waylan-ibus",
  "waylan-sys",
@@ -6153,6 +6154,16 @@ dependencies = [
  "waylan-voice",
  "waylan-wayland",
  "zbus 6.5.0",
+]
+
+[[package]]
+name = "waylan-desktop"
+version = "1.5.2"
+dependencies = [
+ "log",
+ "tempfile",
+ "waylan-config",
+ "waylan-sys",
 ]
 
 [[package]]
@@ -6217,8 +6228,8 @@ dependencies = [
  "ureq 3.5.2",
  "waylan-config",
  "waylan-core",
+ "waylan-desktop",
  "waylan-engine",
- "waylan-ibus",
  "waylan-sys",
  "waylan-voice",
 ]

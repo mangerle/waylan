@@ -13,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 waylan-core = { path = "../waylan-core" }
 waylan-config = { path = "../waylan-config" }
-waylan-ibus = { path = "../waylan-ibus" }
+waylan-desktop = { path = "../waylan-desktop" }
 waylan-engine = { path = "../waylan-engine" }
 waylan-voice = { path = "../waylan-voice" }
 waylan-sys = { path = "../waylan-sys" }

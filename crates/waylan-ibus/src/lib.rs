@@ -10,7 +10,6 @@
 //! - **代价与局限**：依赖宿主机运行中的 `ibus-daemon` 会话实例。
 
 pub mod component;
-pub mod desktop;
 pub mod discovery;
 pub mod engine;
 pub mod error;
