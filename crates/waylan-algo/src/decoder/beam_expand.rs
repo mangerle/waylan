@@ -209,17 +209,24 @@ pub(super) fn init_beam_from_cache(
     ws
 }
 
+/// 仅依赖当前匹配边的循环不变量标量包（在扩展当前位置的束状态前一次性预计算）
+#[derive(Clone, Copy)]
+struct PrecomputedEdge {
+    curr_unigram: i64,
+    app_boost: i64,
+    neg_penalty: i64,
+    edge_penalty: i64,
+    ctx_extras: i64,
+    domain_english_bias: i64,
+    word_hash: u64,
+}
+
 /// 跨边界复合词命中加分（上文末字 + 首词拼成词表收录双字词）
 const CROSS_BOUNDARY_COMPOUND_BOOST: i64 = 6_500;
 
-/// 计算句首跨边界双字复合词加分与透明虚词穿透 `skip_bigram` 增益
+/// 计算句首跨边界双字复合词加分
 #[inline]
-fn compute_context_extras(
-    pos: usize,
-    _state: &BeamState,
-    pm: &PhraseMatch,
-    ctx: &ExpandContext<'_>,
-) -> i64 {
+fn compute_context_extras(pos: usize, pm: &PhraseMatch, ctx: &ExpandContext<'_>) -> i64 {
     let mut bonus = 0i64;
     if pos == 0
         && let Some(prev_ch) = ctx.seed_word.chars().last()
@@ -238,19 +245,22 @@ fn compute_context_extras(
     bonus
 }
 
-fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandContext<'_>) -> i64 {
+fn compute_transition_score(
+    state: &BeamState,
+    pm: &PhraseMatch,
+    edge: &PrecomputedEdge,
+    ctx: &ExpandContext<'_>,
+) -> i64 {
     let last_word = match state.last_word_ref {
         Some((p, idx)) => ctx.spans_by_pos[p][idx].word.as_str(),
         None => ctx.seed_word,
     };
     let pos = ctx.pos;
-    let next_pos = pm.end;
     let char_len = pm.word_char_len as i64;
-    let curr_unigram = unigram_log_score(pm.freq);
     let lm_delta = BigramLanguageModel::transition_score_with_weights(
         (last_word, state.last_word_id),
         (&pm.word, pm.word_id, char_len),
-        curr_unigram,
+        edge.curr_unigram,
         (ctx.table, &ctx.options.weights),
     );
     let pair_boost = ctx
@@ -258,13 +268,6 @@ fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandCon
         .filter(|_| !last_word.is_empty())
         .map(|a| a.pair_boost_score(last_word, &pm.word, ctx.options.eval_ts))
         .unwrap_or(0);
-    let app_boost = ctx
-        .adaptive
-        .zip(ctx.options.active_app)
-        .map(|(a, app)| a.app_affinity_boost_score(app, &pm.word, ctx.options.eval_ts))
-        .unwrap_or(0);
-    let neg_penalty = compute_adaptive_neg_penalty(ctx, pos, next_pos, pm);
-    let edge_penalty = compute_edge_penalty(pm, &ctx.options.weights);
     let next_typo = state.typo_count.saturating_add(pm.typo_count);
     let next_has_initial = state.has_initial || pm.has_initial;
     // 若路径跨词首次同时出现“纠错 + 简拼”（如 西安+高新），补齐复合惩罚（单边内部已扣过的不再重复扣）
@@ -292,19 +295,18 @@ fn compute_transition_score(state: &BeamState, pm: &PhraseMatch, ctx: &ExpandCon
     } else {
         0
     };
-    let ctx_extras = compute_context_extras(pos, state, pm, ctx);
-    let domain_english_bias = if pm.is_english {
-        ((ctx.options.tech_scale - 0.40) * 4_000.0) as i64
-    } else {
-        0
-    };
 
-    state.score + lm_delta + pair_boost + app_boost + ctx_extras + domain_english_bias
-        - edge_penalty
+    state.score
+        + lm_delta
+        + pair_boost
+        + edge.app_boost
+        + edge.ctx_extras
+        + edge.domain_english_bias
+        - edge.edge_penalty
         - compound_typo_initial_penalty
         - multi_typo_penalty
         - split_eng_penalty
-        - neg_penalty
+        - edge.neg_penalty
 }
 
 fn compute_adaptive_neg_penalty(
@@ -335,7 +337,7 @@ fn push_transition_state(
     ctx: &mut ExpandContext<'_>,
     state: &BeamState,
     match_idx: usize,
-    score: i64,
+    (score, curr_hash): (i64, u64),
 ) {
     let pos = ctx.pos;
     let pm = &ctx.spans_by_pos[pos][match_idx];
@@ -346,7 +348,6 @@ fn push_transition_state(
         word_ref: Some((pos, match_idx)),
     });
 
-    let curr_hash = fnv1a_word_hash(&pm.word);
     let next_word_count = state.word_count + 1;
     let head2_hash = if next_word_count <= 2 {
         mix_hash(state.head2_hash, curr_hash)
@@ -373,6 +374,42 @@ fn push_transition_state(
     });
 }
 
+/// 为当前位置的所有有效出边预计算静态标量包，避免在内层束状态循环中重复计算
+fn precompute_position_edges(
+    ctx: &ExpandContext<'_>,
+    min_next_pos: Option<usize>,
+) -> Vec<Option<PrecomputedEdge>> {
+    let pos = ctx.pos;
+    let matches = &ctx.spans_by_pos[pos];
+    let app_map = ctx
+        .adaptive
+        .zip(ctx.options.active_app)
+        .and_then(|(a, app)| a.app_affinity_map(app));
+    let domain_eng_bias = ((ctx.options.tech_scale - 0.40) * 4_000.0) as i64;
+    let raw_len = ctx.raw_input.len();
+
+    let mut edges = Vec::with_capacity(matches.len());
+    for pm in matches {
+        if pm.end > raw_len || min_next_pos.is_some_and(|freeze| pm.end <= freeze) {
+            edges.push(None);
+            continue;
+        }
+        let app_boost = app_map
+            .map(|m| UserAdaptiveModel::app_affinity_boost_in_map(m, &pm.word, ctx.options.eval_ts))
+            .unwrap_or(0);
+        edges.push(Some(PrecomputedEdge {
+            curr_unigram: unigram_log_score(pm.freq),
+            app_boost,
+            neg_penalty: compute_adaptive_neg_penalty(ctx, pos, pm.end, pm),
+            edge_penalty: compute_edge_penalty(pm, &ctx.options.weights),
+            ctx_extras: compute_context_extras(pos, pm, ctx),
+            domain_english_bias: if pm.is_english { domain_eng_bias } else { 0 },
+            word_hash: fnv1a_word_hash(&pm.word),
+        }));
+    }
+    edges
+}
+
 /// 在当前字节位置上扩展所有束状态与候选匹配边
 pub(super) fn expand_position_states(
     cur_states: &[BeamState],
@@ -380,31 +417,29 @@ pub(super) fn expand_position_states(
     min_next_pos: Option<usize>,
 ) {
     let pos = ctx.pos;
-    let match_count = ctx.spans_by_pos[pos].len();
+    if cur_states.is_empty() || ctx.spans_by_pos[pos].is_empty() {
+        return;
+    }
+    let precomputed = precompute_position_edges(ctx, min_next_pos);
     let max_typos = if ctx.fallback_mode {
         u8::MAX
     } else {
         ctx.options.max_typos
     };
     for state in cur_states {
-        for idx in 0..match_count {
+        for (idx, edge_opt) in precomputed.iter().enumerate() {
+            let Some(edge) = edge_opt else {
+                continue;
+            };
             let pm = &ctx.spans_by_pos[pos][idx];
-            if pm.end > ctx.raw_input.len() {
-                continue;
-            }
-            if let Some(freeze) = min_next_pos
-                && pm.end <= freeze
-            {
-                continue;
-            }
             if !ctx.fallback_mode && state.has_initial && pm.has_initial && state.word_count > 0 {
                 continue;
             }
             if state.typo_count.saturating_add(pm.typo_count) > max_typos {
                 continue;
             }
-            let score = compute_transition_score(state, pm, ctx);
-            push_transition_state(ctx, state, idx, score);
+            let score = compute_transition_score(state, pm, edge, ctx);
+            push_transition_state(ctx, state, idx, (score, edge.word_hash));
         }
     }
 }

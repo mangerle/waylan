@@ -70,21 +70,23 @@ impl UserAdaptiveModel {
         entry.last_used_timestamp = entry.last_used_timestamp.max(current_timestamp);
     }
 
-    /// 查询宿主应用亲和度对当前词条的加分（封顶 `32_000`）
-    pub fn app_affinity_boost_score(
-        &self,
-        app_id: &str,
+    /// 预取指定宿主应用对应的词条亲和度映射表（空表直接短路，避免热路径重复小写规范化堆分配）
+    pub fn app_affinity_map(&self, app_id: &str) -> Option<&HashMap<String, UserAppAffinityEntry>> {
+        if self.app_affinity.is_empty() {
+            return None;
+        }
+        let norm_app = Self::normalize_app_id(app_id)?;
+        self.app_affinity.get(&norm_app)
+    }
+
+    /// 在已预取的宿主应用映射表上计算词条亲和度加分（零堆分配热路径版本）
+    #[inline]
+    pub fn app_affinity_boost_in_map(
+        word_map: &HashMap<String, UserAppAffinityEntry>,
         text: &str,
         current_timestamp: u64,
     ) -> i64 {
-        let Some(norm_app) = Self::normalize_app_id(app_id) else {
-            return 0;
-        };
-        let Some(entry) = self
-            .app_affinity
-            .get(&norm_app)
-            .and_then(|word_map| word_map.get(text))
-        else {
+        let Some(entry) = word_map.get(text) else {
             return 0;
         };
         let decayed = Self::decayed_count(
@@ -95,6 +97,19 @@ impl UserAdaptiveModel {
         );
         let raw_boost = ((1.0 + decayed).ln() * 14_000.0) as i64;
         raw_boost.min(32_000)
+    }
+
+    /// 查询宿主应用亲和度对当前词条的加分（封顶 `32_000`）
+    pub fn app_affinity_boost_score(
+        &self,
+        app_id: &str,
+        text: &str,
+        current_timestamp: u64,
+    ) -> i64 {
+        let Some(word_map) = self.app_affinity_map(app_id) else {
+            return 0;
+        };
+        Self::app_affinity_boost_in_map(word_map, text, current_timestamp)
     }
 
     /// 记录一次退格改字负反馈（14 天半衰期衰减）

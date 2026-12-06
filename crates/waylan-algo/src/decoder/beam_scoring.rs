@@ -199,7 +199,7 @@ pub(super) fn compute_edge_penalty(pm: &PhraseMatch, weights: &ScoringWeights) -
 /// 评估单条整词匹配的综合排序分（用于单位置候选排序与整词排序）
 #[inline]
 pub fn score_phrase_match(pm: &PhraseMatch, weights: &ScoringWeights) -> i64 {
-    let char_len = pm.word.chars().count() as i64;
+    let char_len = pm.word_char_len as i64;
     let length_bonus = (char_len - 1).saturating_mul(weights.length_bonus_per_char);
     unigram_log_score(pm.freq) + length_bonus - compute_edge_penalty(pm, weights)
 }
