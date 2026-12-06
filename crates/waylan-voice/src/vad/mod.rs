@@ -8,6 +8,7 @@
 
 pub mod energy;
 pub mod model;
+pub mod silero_kernel;
 pub mod silero_net;
 pub mod visualizer;
 

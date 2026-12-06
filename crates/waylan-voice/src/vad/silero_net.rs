@@ -48,9 +48,9 @@ fn reflect_pad_1d<B: Backend>(x: Tensor<B, 3>, pad: usize) -> Tensor<B, 3> {
 /// 深度可分离卷积残差块（支持可选的 1x1 投影分支）
 #[derive(Module, Debug)]
 pub struct SeparableConvBlock<B: Backend> {
-    dw: Conv1d<B>,
-    pw: Conv1d<B>,
-    proj: Option<Conv1d<B>>,
+    pub(super) dw: Conv1d<B>,
+    pub(super) pw: Conv1d<B>,
+    pub(super) proj: Option<Conv1d<B>>,
 }
 
 impl<B: Backend> SeparableConvBlock<B> {
@@ -97,11 +97,11 @@ impl<B: Backend> SeparableConvBlock<B> {
 #[derive(Module, Debug)]
 pub struct SileroLstmCellLayer<B: Backend> {
     /// 输入变换矩阵 `[64, 256]`
-    w_x: Param<Tensor<B, 2>>,
+    pub(super) w_x: Param<Tensor<B, 2>>,
     /// 隐状态循环变换矩阵 `[64, 256]`
-    w_h: Param<Tensor<B, 2>>,
+    pub(super) w_h: Param<Tensor<B, 2>>,
     /// 合并偏置向量 `[256]`
-    bias: Param<Tensor<B, 1>>,
+    pub(super) bias: Param<Tensor<B, 1>>,
 }
 
 impl<B: Backend> SileroLstmCellLayer<B> {
@@ -148,30 +148,30 @@ impl<B: Backend> SileroLstmCellLayer<B> {
 /// STFT 卷积基与自适应归一化前端
 #[derive(Module, Debug)]
 pub struct StftExtractor<B: Backend> {
-    basis: Param<Tensor<B, 3>>,
+    pub(super) basis: Param<Tensor<B, 3>>,
 }
 
 #[derive(Module, Debug)]
 pub struct AdaptiveNorm<B: Backend> {
-    filter: Param<Tensor<B, 3>>,
+    pub(super) filter: Param<Tensor<B, 3>>,
 }
 
 /// 纯 Rust `burn` Silero VAD 模型（16kHz / 512 采样窗口）
 #[derive(Module, Debug)]
 pub struct SileroVadNet<B: Backend> {
-    stft: StftExtractor<B>,
-    norm: AdaptiveNorm<B>,
-    enc0: SeparableConvBlock<B>,
-    down0: Conv1d<B>,
-    enc1: SeparableConvBlock<B>,
-    down1: Conv1d<B>,
-    enc2: SeparableConvBlock<B>,
-    down2: Conv1d<B>,
-    enc3: SeparableConvBlock<B>,
-    down3: Conv1d<B>,
-    lstm0: SileroLstmCellLayer<B>,
-    lstm1: SileroLstmCellLayer<B>,
-    head: Conv1d<B>,
+    pub(super) stft: StftExtractor<B>,
+    pub(super) norm: AdaptiveNorm<B>,
+    pub(super) enc0: SeparableConvBlock<B>,
+    pub(super) down0: Conv1d<B>,
+    pub(super) enc1: SeparableConvBlock<B>,
+    pub(super) down1: Conv1d<B>,
+    pub(super) enc2: SeparableConvBlock<B>,
+    pub(super) down2: Conv1d<B>,
+    pub(super) enc3: SeparableConvBlock<B>,
+    pub(super) down3: Conv1d<B>,
+    pub(super) lstm0: SileroLstmCellLayer<B>,
+    pub(super) lstm1: SileroLstmCellLayer<B>,
+    pub(super) head: Conv1d<B>,
 }
 
 impl<B: Backend> SileroVadNet<B> {

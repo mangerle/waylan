@@ -10,12 +10,12 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use burn::tensor::Tensor;
 use burn_store::{BurnpackStore, IdentityAdapter, ModuleSnapshot, SafetensorsStore};
 use log::{info, warn};
 
 use super::VadProcessor;
 use super::energy::EnergyVad;
+use super::silero_kernel::{SileroFastKernel, SileroScratch};
 use super::silero_net::SileroVadNet;
 use crate::burn_rt::{CpuBackend, CpuDevice, resolve_burnpack_cache_path};
 
@@ -112,12 +112,10 @@ fn load_silero_net(path: &Path) -> Option<SileroVadNet<CpuBackend>> {
     }
 }
 
-/// Burn Silero VAD 推理运行时状态
+/// Burn Silero VAD 推理运行时状态（零堆分配极速内核）
 struct SileroRuntime {
-    net: SileroVadNet<CpuBackend>,
-    device: CpuDevice,
-    h: Tensor<CpuBackend, 3>,
-    c: Tensor<CpuBackend, 3>,
+    kernel: SileroFastKernel,
+    scratch: SileroScratch,
     pending_pcm: VecDeque<f32>,
     window_buf: Vec<f32>,
     speech_threshold: f32,
@@ -126,12 +124,9 @@ struct SileroRuntime {
 
 impl SileroRuntime {
     fn new(net: SileroVadNet<CpuBackend>, speech_threshold: f32) -> Self {
-        let device = CpuDevice::default();
         Self {
-            net,
-            device,
-            h: Tensor::zeros([2, 1, 64], &device),
-            c: Tensor::zeros([2, 1, 64], &device),
+            kernel: SileroFastKernel::from_burn_net(&net),
+            scratch: SileroScratch::new(),
             pending_pcm: VecDeque::with_capacity(SILERO_WINDOW_SAMPLES * 2),
             window_buf: Vec::with_capacity(SILERO_WINDOW_SAMPLES),
             speech_threshold,
@@ -140,8 +135,7 @@ impl SileroRuntime {
     }
 
     fn reset(&mut self) {
-        self.h = Tensor::zeros([2, 1, 64], &self.device);
-        self.c = Tensor::zeros([2, 1, 64], &self.device);
+        self.scratch.reset_states();
         self.pending_pcm.clear();
         self.window_buf.clear();
         self.speech_candidate_since = None;
@@ -156,11 +150,7 @@ impl SileroRuntime {
             self.window_buf.clear();
             self.window_buf
                 .extend(self.pending_pcm.drain(..SILERO_WINDOW_SAMPLES));
-            let x = Tensor::<CpuBackend, 1>::from_floats(self.window_buf.as_slice(), &self.device)
-                .reshape([1, SILERO_WINDOW_SAMPLES]);
-            let (prob, new_h, new_c) = self.net.forward(x, self.h.clone(), self.c.clone());
-            self.h = new_h;
-            self.c = new_c;
+            let prob = self.kernel.forward_512(&self.window_buf, &mut self.scratch);
             evaluated = true;
             if prob >= self.speech_threshold {
                 any_speech = true;
