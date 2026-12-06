@@ -26,10 +26,10 @@ use std::env;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 pub use session::run_ibus_session;
-use waylan_sys::LoopWakeup;
+pub use waylan_sys::ShutdownSignal as IbusShutdownCoordinator;
 
 /// IBus 菜单项外部动作处理器（如打开偏好设置界面、查看系统日志）
 pub trait IbusMenuActionHandler: Send + Sync {
@@ -67,70 +67,6 @@ pub trait IbusConfigReloader: Send + Sync {
         _prepared: Option<PreparedIbusReload>,
     ) -> bool {
         self.reload(core)
-    }
-
-    /// 在释放核心互斥锁守卫后调用的后置操作（可安全执行耗时外部子进程调用或 I/O，绝不阻塞输入法按键）
-    fn post_reload(&self) {}
-}
-
-/// IBus 会话停机与事件循环唤醒协调器
-#[derive(Clone)]
-pub struct IbusShutdownCoordinator {
-    exit_requested: Arc<AtomicBool>,
-    loop_wakeup: Option<LoopWakeup>,
-    restart_hook: Option<Arc<dyn Fn() + Send + Sync>>,
-}
-
-impl IbusShutdownCoordinator {
-    /// 创建新的停机与唤醒协调器实例
-    pub fn new(
-        exit_requested: Arc<AtomicBool>,
-        loop_wakeup: Option<LoopWakeup>,
-        restart_hook: Option<Arc<dyn Fn() + Send + Sync>>,
-    ) -> Self {
-        Self {
-            exit_requested,
-            loop_wakeup,
-            restart_hook,
-        }
-    }
-
-    /// 查询当前是否处于退出或停机流程
-    #[inline]
-    pub fn is_shutting_down(&self) -> bool {
-        self.exit_requested.load(Ordering::Acquire)
-    }
-
-    /// 请求优雅退出
-    pub fn request_shutdown(&self) {
-        self.exit_requested.store(true, Ordering::Release);
-        self.wake();
-    }
-
-    /// 触发平滑自重启（若宿主环境注册了重启钩子）
-    pub fn trigger_graceful_restart(&self) {
-        if let Some(ref hook) = self.restart_hook {
-            hook();
-        } else {
-            self.request_shutdown();
-        }
-    }
-
-    /// 向事件循环发送纳秒级唤醒脉冲
-    pub fn wake(&self) {
-        if let Some(ref wakeup) = self.loop_wakeup {
-            wakeup.wake();
-        }
-    }
-
-    /// 获取底层唤醒器引用
-    pub fn loop_wakeup(&self) -> Option<&LoopWakeup> {
-        self.loop_wakeup.as_ref()
-    }
-
-    /// 获取退出状态标志的共享原子引用
-    pub fn flag(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.exit_requested)
     }
 }
 

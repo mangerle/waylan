@@ -39,11 +39,16 @@ pub fn dispatch_wayland_session(opts: WaylandDispatchOptions<'_>) -> Result<(), 
         cfg: opts.cfg,
         has_tray,
         use_ibus_backend: false,
-        coordinator: opts.coordinator.clone(),
         tray_sync: opts.tray.map(TrayService::sync_handle),
     }));
-    let host_reload_hook =
-        Arc::new(move |new_cfg: &AppConfig| reload_bridge.handle_reload(new_cfg, true, true));
+    let coordinator = opts.coordinator.clone();
+    let host_reload_hook = Arc::new(move |new_cfg: &AppConfig| {
+        let should_restart = reload_bridge.handle_reload(new_cfg);
+        if should_restart {
+            coordinator.trigger_graceful_restart();
+        }
+        should_restart
+    });
 
     let loop_result = run_wayland_session(WaylandSessionOptions {
         engine: opts.engine,

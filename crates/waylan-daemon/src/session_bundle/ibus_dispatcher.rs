@@ -87,7 +87,7 @@ impl IbusConfigReloader for DaemonIbusConfigReloader {
     fn reload(&self, core: &mut IbusSessionCore) -> bool {
         let mut new_cfg = AppConfig::load_or_create();
         waylan_config::resolve_voice_models(&mut new_cfg.voice);
-        if self.bridge.handle_reload(&new_cfg, false, false) {
+        if self.bridge.handle_reload(&new_cfg) {
             return true;
         }
         core.runtime_mut().reload_config(&new_cfg);
@@ -102,16 +102,12 @@ impl IbusConfigReloader for DaemonIbusConfigReloader {
         let Some(prepared) = prepared else {
             return self.reload(core);
         };
-        if self.bridge.handle_reload(&prepared.new_cfg, false, false) {
+        if self.bridge.handle_reload(&prepared.new_cfg) {
             return true;
         }
         core.runtime_mut()
             .apply_prepared_config(&prepared.new_cfg, prepared.prepared_engine);
         false
-    }
-
-    fn post_reload(&self) {
-        self.bridge.flush_pending_desktop_sync();
     }
 }
 
@@ -161,7 +157,6 @@ pub fn dispatch_ibus_session(opts: IbusDispatchOptions<'_>) -> Result<(), Daemon
         cfg: opts.cfg,
         has_tray: tray_ready,
         use_ibus_backend: true,
-        coordinator: opts.coordinator.clone(),
         tray_sync: opts.tray.map(TrayService::sync_handle),
     });
     // 启动即后台对齐一次扩展加载状态：扩展可能因系统升级或用户在扩展管理器中手动关闭而脱节

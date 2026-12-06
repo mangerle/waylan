@@ -15,6 +15,7 @@ pub mod fs_watcher;
 pub mod lock;
 pub mod loop_wakeup;
 pub mod process;
+pub mod shutdown;
 
 pub use assets::{detect_default_assets_path, resolve_icon_path_or_name};
 pub use fs_guard::{FileSizeGuardError, ensure_file_within_limit};
@@ -32,6 +33,7 @@ pub use process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, safe_gsettings_get, safe_gsettings_set,
     safe_gsettings_set_async, spawn_command_detached,
 };
+pub use shutdown::ShutdownSignal;
 
 /// 读取非空环境变量（自动过滤空白字符串与未设置变量）
 #[must_use]

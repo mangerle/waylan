@@ -16,12 +16,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use waylan_config::{AppConfig, ConfigurableVoiceProvider, gnome_extension_intent};
 
-use crate::system::ShutdownCoordinator;
 use crate::tray::TraySyncHandle;
-use waylan_desktop::{
-    GnomeExtensionIntent, ensure_gnome_input_source_registered, sync_gnome_extension_state_async,
-    sync_gnome_hide_indicator_extension,
-};
+use waylan_desktop::{GnomeExtensionIntent, sync_gnome_extension_state_async};
 
 /// 构建双后端共用的统一语音交互适配器
 pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn ConfigurableVoiceProvider>> {
@@ -37,7 +33,6 @@ pub(super) struct HostReloadBridgeOptions<'a> {
     pub cfg: &'a AppConfig,
     pub has_tray: bool,
     pub use_ibus_backend: bool,
-    pub coordinator: ShutdownCoordinator,
     pub tray_sync: Option<TraySyncHandle>,
 }
 
@@ -50,11 +45,9 @@ pub(super) struct HostReloadBridgeOptions<'a> {
 pub(super) struct HostReloadBridge {
     has_tray: bool,
     use_ibus_backend: bool,
-    coordinator: ShutdownCoordinator,
     tray_sync: Option<TraySyncHandle>,
     hide_indicator: AtomicBool,
     custom_candidate_view: AtomicBool,
-    pending_desktop_sync: AtomicBool,
 }
 
 impl HostReloadBridge {
@@ -64,11 +57,9 @@ impl HostReloadBridge {
         Self {
             has_tray: opts.has_tray,
             use_ibus_backend: opts.use_ibus_backend,
-            coordinator: opts.coordinator,
             tray_sync: opts.tray_sync,
             hide_indicator: AtomicBool::new(initial_intent.hide_indicator),
             custom_candidate_view: AtomicBool::new(initial_intent.custom_candidate_view),
-            pending_desktop_sync: AtomicBool::new(false),
         }
     }
 
@@ -90,17 +81,9 @@ impl HostReloadBridge {
         prev_hide != intent.hide_indicator || prev_view != intent.custom_candidate_view
     }
 
-    /// 执行宿主级热重载校验与托盘同步；若需平滑重启守护进程则返回 `true`
-    pub(super) fn handle_reload(
-        &self,
-        new_cfg: &AppConfig,
-        trigger_restart_directly: bool,
-        async_desktop_sync: bool,
-    ) -> bool {
+    /// 执行宿主级热重载校验与托盘/扩展异步同步；若需平滑重启守护进程则返回 `true`
+    pub(super) fn handle_reload(&self, new_cfg: &AppConfig) -> bool {
         if should_restart_for_tray_change(new_cfg, self.has_tray, self.use_ibus_backend) {
-            if trigger_restart_directly {
-                self.coordinator.trigger_graceful_restart();
-            }
             return true;
         }
 
@@ -110,22 +93,9 @@ impl HostReloadBridge {
 
         let next_intent = gnome_extension_intent(new_cfg);
         if self.update_intent(next_intent) {
-            if async_desktop_sync {
-                sync_gnome_extension_state_async(next_intent);
-            } else {
-                self.pending_desktop_sync.store(true, Ordering::Release);
-            }
+            sync_gnome_extension_state_async(next_intent);
         }
         false
-    }
-
-    /// 在外层同步锁完全释放后执行延迟的桌面扩展刷新操作
-    pub(super) fn flush_pending_desktop_sync(&self) {
-        if self.pending_desktop_sync.swap(false, Ordering::AcqRel) {
-            let intent = self.current_intent();
-            ensure_gnome_input_source_registered(intent.hide_indicator);
-            sync_gnome_hide_indicator_extension(intent);
-        }
     }
 }
 

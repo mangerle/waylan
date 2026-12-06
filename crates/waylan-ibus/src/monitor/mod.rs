@@ -71,8 +71,6 @@ fn handle_config_reload_event(
             let mut guard = shared_core.lock();
             reloader.reload_with_prepared(&mut guard, prepared)
         };
-        // 3. 临界区外安全执行外部命令或 I/O
-        reloader.post_reload();
         if should_restart {
             info!("[微澜 IBus] 热重载检测到指示器形态变更，正在触发平滑自重启...");
             params.coordinator.trigger_graceful_restart();
