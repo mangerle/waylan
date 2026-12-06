@@ -11,6 +11,7 @@ use burn::tensor::TensorData;
 use burn::tensor::backend::Backend;
 
 use super::silero_net::{SeparableConvBlock, SileroLstmCellLayer, SileroVadNet};
+use super::silero_simd::{conv1x1_len8, lstm_dual_dot_64, stft_project_258x8};
 
 /// 扁平化权重后的 Conv1d 参数
 struct FlatConv1d {
@@ -61,6 +62,22 @@ impl FlatConv1d {
 
     #[inline]
     fn forward(&self, input: &[f32], in_len: usize, out: &mut [f32]) -> usize {
+        if self.kernel == 1
+            && self.stride == 1
+            && self.padding == 0
+            && self.groups == 1
+            && in_len == 8
+        {
+            conv1x1_len8(
+                input,
+                &self.weight,
+                &self.bias,
+                self.in_ch,
+                self.out_ch,
+                out,
+            );
+            return 8;
+        }
         let out_len = (in_len + 2 * self.padding - self.kernel) / self.stride + 1;
         let in_per_group = self.in_ch / self.groups;
         let out_per_group = self.out_ch / self.groups;
@@ -188,11 +205,13 @@ impl FlatLstmLayer {
         let mut gates = [0.0f32; 256];
         for g in 0..256 {
             let row = g * 64;
-            let mut sum = self.bias[g];
-            for k in 0..64 {
-                sum += x[k] * self.w_x_t[row + k] + h[k] * self.w_h_t[row + k];
-            }
-            gates[g] = sum;
+            gates[g] = lstm_dual_dot_64(
+                x,
+                h,
+                &self.w_x_t[row..row + 64],
+                &self.w_h_t[row..row + 64],
+                self.bias[g],
+            );
         }
 
         #[inline(always)]
@@ -319,19 +338,8 @@ impl SileroFastKernel {
             scratch.x_padded[608 + i] = x[510 - i];
         }
 
-        // 2. STFT 卷积投影 [258, 8]
-        for oc in 0..258 {
-            let w_base = oc * 256;
-            let out_base = oc * 8;
-            for t in 0..8 {
-                let in_base = t * 64;
-                let mut acc = 0.0f32;
-                for k in 0..256 {
-                    acc += scratch.x_padded[in_base + k] * self.stft_basis[w_base + k];
-                }
-                scratch.stft_out[out_base + t] = acc;
-            }
-        }
+        // 2. STFT 卷积投影 [258, 8] (AVX2 + FMA 向量化)
+        stft_project_258x8(&scratch.x_padded, &self.stft_basis, &mut scratch.stft_out);
 
         // 3. 幅度谱 + 自适应对数频谱归一化
         let mut mean_freq = [0.0f32; 8];
