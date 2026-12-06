@@ -16,27 +16,8 @@ pub enum ThemeMode {
     Dark,
 }
 
-/// 候选翻页快捷键配置（支持多选同时生效）
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PageKeys {
-    /// 减号与等号 (- / =)
-    pub minus_equal: bool,
-    /// 左右中括号 ([ / ])
-    pub bracket: bool,
-    /// 逗号与句号 (, / .)
-    pub comma_period: bool,
-}
-
-impl Default for PageKeys {
-    fn default() -> Self {
-        Self {
-            minus_equal: true,
-            bracket: false,
-            comma_period: false,
-        }
-    }
-}
+/// 候选翻页快捷键配置别名（统一复用 `crate::input::PageKeyConfig` 单一领域模型）
+pub type PageKeys = crate::input::PageKeyConfig;
 
 /// 候选框排列方向
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

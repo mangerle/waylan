@@ -1,13 +1,15 @@
 //! 候选词翻页快捷键配置模式
 
+use serde::{Deserialize, Serialize};
+
 use super::constants::{
     KEY_COMMA, KEY_DOT, KEY_EQUAL, KEY_LEFTBRACE, KEY_MINUS, KEY_PAGEDOWN, KEY_PAGEUP,
     KEY_RIGHTBRACE,
 };
-use crate::models::PageKeys;
 
 /// 候选词翻页快捷键配置模式（支持多选同时生效）
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PageKeyConfig {
     /// 减号/等号翻页 (-/=)
     pub minus_equal: bool,
@@ -65,15 +67,5 @@ impl PageKeyConfig {
     /// 判断给定的键码是否属于当前已启用的翻页键
     pub fn is_page_key(&self, keycode: u32) -> bool {
         self.is_prev_page(keycode) || self.is_next_page(keycode)
-    }
-}
-
-impl From<PageKeys> for PageKeyConfig {
-    fn from(pk: PageKeys) -> Self {
-        Self {
-            minus_equal: pk.minus_equal,
-            bracket: pk.bracket,
-            comma_period: pk.comma_period,
-        }
     }
 }
