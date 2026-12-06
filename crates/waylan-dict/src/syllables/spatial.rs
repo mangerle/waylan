@@ -159,10 +159,7 @@ fn chars_weighted_edit_distance(s_chars: &[char], t_chars: &[char]) -> u32 {
 }
 
 /// 获取输入拼音片段基于物理键盘加权的高斯纠错候选音节静态切片列表（零字符串堆分配）
-pub(crate) fn get_spatial_typo_corrections_static(
-    slice: &str,
-    max_cost: u32,
-) -> Vec<(&'static str, u32)> {
+pub fn get_spatial_typo_corrections_static(slice: &str, max_cost: u32) -> Vec<(&'static str, u32)> {
     if slice.is_empty() {
         return Vec::new();
     }
@@ -225,7 +222,7 @@ pub fn get_typo_corrections_with_rules(slice: &str, rules: &TypoCorrectionRules)
 }
 
 /// 在栈上零堆分配构造规则纠错候选并通过回调逐个输出（供音节格构建热路径使用）
-pub(crate) fn for_each_typo_correction_with_rules(
+pub fn for_each_typo_correction_with_rules(
     slice: &str,
     rules: &TypoCorrectionRules,
     mut on_match: impl FnMut(&str),

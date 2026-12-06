@@ -4,6 +4,7 @@ members = [
     "crates/waylan-core",
     "crates/waylan-config",
     "crates/waylan-opencc",
+    "crates/waylan-dict",
     "crates/waylan-desktop",
     "crates/waylan-algo",
     "crates/waylan-ui",

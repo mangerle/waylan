@@ -11,6 +11,7 @@ use thiserror::Error;
 use waylan_algo::builder::DictBuilder;
 use waylan_algo::error::AlgoError;
 use waylan_algo::opencc::OpenCcDict;
+use waylan_algo::{DictError, OpenCcError};
 use waylan_importer::{DictImportError, DictImportService};
 
 /// 词库管理工具错误
@@ -20,9 +21,17 @@ enum DictToolError {
     #[error("命令行参数错误: {0}")]
     Usage(String),
 
+    /// 算法错误
+    #[error("算法处理失败: {0}")]
+    Algo(#[from] AlgoError),
+
     /// 词库构建或读写错误
     #[error("词库构建失败: {0}")]
-    Algo(#[from] AlgoError),
+    Dict(#[from] DictError),
+
+    /// 简繁词库构建错误
+    #[error("简繁词库构建失败: {0}")]
+    OpenCc(#[from] OpenCcError),
 
     /// 用户词库导入错误
     #[error("用户词库导入失败: {0}")]

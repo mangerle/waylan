@@ -13,7 +13,7 @@ use waylan_algo::{
     AlgoConfig, AlgoEngine, CompactMmapBigram, LexiconTable, ScoringWeights,
     load_auxiliary_managers_from_paths,
 };
-use waylan_dict::eval_bench::{
+use waylan_dict_cli::eval_bench::{
     EvalCase, EvalCaseResult, EvalSummary, TrainConfig, parse_eval_tsv, run_eval, run_probe,
     train_weights_softmax,
 };

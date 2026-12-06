@@ -14,7 +14,7 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::UserAdaptiveModel;
 use crate::user_adaptive::wal::constants::{
     WAL_APP_PREFIX, WAL_MAGIC, WAL_NEG_PREFIX, WAL_PAIR_PREFIX,
@@ -32,7 +32,7 @@ impl<'a> Drop for TempFileGuard<'a> {
 }
 
 /// 针对任意 UserAdaptiveModel 实例执行单次 WAL 归并压缩（无常驻句柄依赖）
-pub fn compact_model<P: AsRef<Path>>(model: &UserAdaptiveModel, path: P) -> Result<(), AlgoError> {
+pub fn compact_model<P: AsRef<Path>>(model: &UserAdaptiveModel, path: P) -> Result<(), DictError> {
     compact_model_with_callback(model, path.as_ref(), || {})
 }
 
@@ -41,9 +41,9 @@ pub(crate) fn compact_model_with_callback<F: Fn()>(
     model: &UserAdaptiveModel,
     path_ref: &Path,
     mark_compact_fn: F,
-) -> Result<(), AlgoError> {
+) -> Result<(), DictError> {
     let _process_lock = ProcessFileLock::acquire_exclusive(path_ref).map_err(|e| {
-        AlgoError::UserDictPersistFailed {
+        DictError::UserDictPersistFailed {
             path: path_ref.to_path_buf(),
             source: e,
         }
@@ -55,11 +55,11 @@ pub(crate) fn compact_model_with_callback<F: Fn()>(
 fn write_compact_model_to_temp(
     model: &UserAdaptiveModel,
     temp_path: &Path,
-) -> Result<(), AlgoError> {
+) -> Result<(), DictError> {
     let mut file = open_wal_temp_file(temp_path)?;
 
     file.write_all(WAL_MAGIC)
-        .map_err(|e| AlgoError::UserDictPersistFailed {
+        .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
         })?;
@@ -78,7 +78,7 @@ fn write_compact_model_to_temp(
                 continue;
             }
             file.write_all(&frame_buf)
-                .map_err(|e| AlgoError::UserDictPersistFailed {
+                .map_err(|e| DictError::UserDictPersistFailed {
                     path: temp_path.to_path_buf(),
                     source: e,
                 })?;
@@ -128,7 +128,7 @@ fn write_compact_model_to_temp(
     }
 
     file.sync_all()
-        .map_err(|e| AlgoError::UserDictPersistFailed {
+        .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
         })
@@ -143,7 +143,7 @@ fn write_prefixed_wal_frame(
     text: &str,
     timestamp: u64,
     count: u32,
-) -> Result<(), AlgoError> {
+) -> Result<(), DictError> {
     if !super::UserAdaptiveWal::serialize_wal_frame_into(
         frame_buf,
         text,
@@ -154,14 +154,14 @@ fn write_prefixed_wal_frame(
         return Ok(());
     }
     file.write_all(frame_buf)
-        .map_err(|e| AlgoError::UserDictPersistFailed {
+        .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
         })
 }
 
 /// 以截断写入模式打开 WAL 临时文件（属主读写权限，杜绝临时文件被他人读取）
-fn open_wal_temp_file(temp_path: &Path) -> Result<File, AlgoError> {
+fn open_wal_temp_file(temp_path: &Path) -> Result<File, DictError> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -169,7 +169,7 @@ fn open_wal_temp_file(temp_path: &Path) -> Result<File, AlgoError> {
 
     options
         .open(temp_path)
-        .map_err(|e| AlgoError::UserDictPersistFailed {
+        .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
         })
@@ -180,7 +180,7 @@ pub(crate) fn compact_model_internal<F: Fn()>(
     model: &UserAdaptiveModel,
     path_ref: &Path,
     mark_compact_fn: F,
-) -> Result<(), AlgoError> {
+) -> Result<(), DictError> {
     if let Some(parent) = path_ref.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -205,7 +205,7 @@ pub(crate) fn compact_model_internal<F: Fn()>(
     // 在原子重命名前即刻激活内部归并标记，防止内核派发重命名/删除事件与落盘标记产生竞态
     mark_compact_fn();
 
-    std::fs::rename(&temp_path, path_ref).map_err(|e| AlgoError::UserDictPersistFailed {
+    std::fs::rename(&temp_path, path_ref).map_err(|e| DictError::UserDictPersistFailed {
         path: PathBuf::from(path_ref),
         source: e,
     })?;

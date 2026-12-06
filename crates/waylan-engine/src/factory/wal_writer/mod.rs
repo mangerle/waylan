@@ -19,7 +19,7 @@ use std::thread::{self, JoinHandle};
 use log::{error, warn};
 use parking_lot::Mutex;
 
-use waylan_algo::error::AlgoError;
+use waylan_algo::DictError;
 use waylan_algo::user_adaptive::wal::{UserAdaptiveWal, WAL_APP_PREFIX, WAL_NEG_PREFIX};
 use waylan_algo::user_adaptive::{UserAdaptiveModel, WalAppender};
 
@@ -225,8 +225,8 @@ impl AsyncWalWriter {
     /// 同步执行归并压缩并等待后台在途写入全部完成
     ///
     /// # Errors
-    /// 当后台压缩落盘失败时返回对应的 `AlgoError`。
-    pub fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), AlgoError> {
+    /// 当后台压缩落盘失败时返回对应的 `DictError`。
+    pub fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), DictError> {
         let Some(ref tx) = self.cmd_tx else {
             return UserAdaptiveWal::compact_model(model, path);
         };
@@ -318,7 +318,7 @@ impl WalAppender for AsyncWalWriter {
         Self::maybe_compact(self, path, model)
     }
 
-    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), AlgoError> {
+    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), DictError> {
         Self::compact_sync(self, path, model)
     }
 

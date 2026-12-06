@@ -6084,13 +6084,12 @@ name = "waylan-algo"
 version = "1.5.2"
 dependencies = [
  "log",
- "memmap2",
- "parking_lot 0.13.0",
  "pinyin",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
  "waylan-core",
+ "waylan-dict",
  "waylan-opencc",
 ]
 
@@ -6168,6 +6167,19 @@ dependencies = [
 
 [[package]]
 name = "waylan-dict"
+version = "1.5.2"
+dependencies = [
+ "log",
+ "memmap2",
+ "parking_lot 0.13.0",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "waylan-core",
+]
+
+[[package]]
+name = "waylan-dict-cli"
 version = "1.5.2"
 dependencies = [
  "thiserror 2.0.21",

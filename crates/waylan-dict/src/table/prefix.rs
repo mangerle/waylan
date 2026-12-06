@@ -1,7 +1,7 @@
 use super::calculate_length_boost;
 use crate::syllables::find_syllables_by_prefix;
 use crate::table::LexiconTable;
-use crate::types::{AlgoCandidate, CandidateTier};
+use waylan_core::{Candidate, CandidateTier};
 
 impl LexiconTable {
     /// 检索带末尾残存拼音前缀的补全候选词列表
@@ -9,7 +9,7 @@ impl LexiconTable {
         &self,
         prefix_syllables: &[String],
         remaining_initial: &str,
-    ) -> Vec<AlgoCandidate> {
+    ) -> Vec<Candidate> {
         let mut candidates = Vec::new();
         self.lookup_prefix_extension_into(prefix_syllables, remaining_initial, &mut candidates);
         candidates
@@ -20,7 +20,7 @@ impl LexiconTable {
         &self,
         prefix_syllables: &[String],
         remaining_initial: &str,
-        out: &mut Vec<AlgoCandidate>,
+        out: &mut Vec<Candidate>,
     ) {
         if remaining_initial.is_empty() {
             return;
@@ -38,7 +38,7 @@ impl LexiconTable {
         &self,
         prefix_syllables: &[String],
         remaining_initial: &str,
-    ) -> Vec<AlgoCandidate> {
+    ) -> Vec<Candidate> {
         let matched_syllables = find_syllables_by_prefix(remaining_initial);
         let mut candidates = Vec::with_capacity(matched_syllables.len() * 4);
 
@@ -48,7 +48,7 @@ impl LexiconTable {
                     for (text, score, word_id) in matches {
                         if text.chars().count() == 1 {
                             candidates.push(
-                                AlgoCandidate::new(text, syl, score)
+                                Candidate::new(text, syl, score)
                                     .with_tier(CandidateTier::ExactWord)
                                     .with_word_id(word_id),
                             );
@@ -70,7 +70,7 @@ impl LexiconTable {
                         let boost = calculate_length_boost(char_len);
                         let final_score = score.saturating_add(boost);
                         candidates.push(
-                            AlgoCandidate::new(text, full_key.as_str(), final_score)
+                            Candidate::new(text, full_key.as_str(), final_score)
                                 .with_tier(CandidateTier::ExactWord)
                                 .with_word_id(word_id),
                         );
@@ -85,10 +85,7 @@ impl LexiconTable {
     /// 将补全候选词按分值降序合并进复用容器
     ///
     /// 同名候选保留层级更优者（层级相同时取更高分值），最多向容器新增 20 条候选。
-    fn merge_prefix_extension_candidates(
-        mut candidates: Vec<AlgoCandidate>,
-        out: &mut Vec<AlgoCandidate>,
-    ) {
+    fn merge_prefix_extension_candidates(mut candidates: Vec<Candidate>, out: &mut Vec<Candidate>) {
         candidates.sort_by_key(|c| std::cmp::Reverse(c.score));
         let mut count = 0;
         for cand in candidates {
@@ -127,7 +124,7 @@ impl LexiconTable {
     }
 
     /// 检索首字母缩写简拼候选词（如 "bj" 匹配 "北京"）
-    pub fn lookup_acronym(&self, key: &str) -> Vec<AlgoCandidate> {
+    pub fn lookup_acronym(&self, key: &str) -> Vec<Candidate> {
         let mut candidates = Vec::with_capacity(16);
 
         if let Some(compact) = &self.compact_mmap
@@ -135,7 +132,7 @@ impl LexiconTable {
         {
             for (text, score, word_id) in matches {
                 candidates.push(
-                    AlgoCandidate::new(text, key, score)
+                    Candidate::new(text, key, score)
                         .with_tier(CandidateTier::Acronym)
                         .with_word_id(Some(word_id)),
                 );
@@ -146,7 +143,7 @@ impl LexiconTable {
     }
 
     /// 检索首字母缩写简拼候选词并按需截取 Top-K 项（如 "bj" 匹配 "北京"）
-    pub fn lookup_acronym_top_k(&self, key: &str, k: usize) -> Vec<AlgoCandidate> {
+    pub fn lookup_acronym_top_k(&self, key: &str, k: usize) -> Vec<Candidate> {
         let mut candidates = Vec::with_capacity(k);
 
         if let Some(compact) = &self.compact_mmap
@@ -154,7 +151,7 @@ impl LexiconTable {
         {
             for (text, score, word_id) in matches {
                 candidates.push(
-                    AlgoCandidate::new(text, key, score)
+                    Candidate::new(text, key, score)
                         .with_tier(CandidateTier::Acronym)
                         .with_word_id(Some(word_id)),
                 );

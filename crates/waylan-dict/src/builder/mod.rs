@@ -6,7 +6,7 @@
 //! - **代价与局限**：仅在 CLI 词库管理或离线预构建时按需启用。
 
 use crate::custom_phrase::AuxiliaryDict;
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::UserAdaptiveModel;
 use std::collections::HashSet;
 use std::fs::File;
@@ -143,12 +143,12 @@ impl DictBuilder {
     /// 构建包含英文补全与表情符号的辅助词典二进制文件
     ///
     /// # Errors
-    /// 当写出辅助词典持久化文件失败时返回 [`AlgoError`]。
+    /// 当写出辅助词典持久化文件失败时返回 [`DictError`]。
     pub fn build_auxiliary_dict<P: AsRef<Path>, Q: AsRef<Path>, R: AsRef<Path>>(
         en_paths: &[P],
         sym_paths: &[Q],
         output_path: R,
-    ) -> Result<AuxiliaryDict, AlgoError> {
+    ) -> Result<AuxiliaryDict, DictError> {
         let mut dict = AuxiliaryDict::default();
         let mut seen_en: HashSet<String> = HashSet::new();
 
@@ -273,9 +273,9 @@ impl DictBuilder {
         file_path: P,
         user_model: &mut UserAdaptiveModel,
         current_timestamp: u64,
-    ) -> Result<usize, AlgoError> {
+    ) -> Result<usize, DictError> {
         let path_ref = file_path.as_ref();
-        let file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
@@ -317,25 +317,25 @@ impl DictBuilder {
     /// 由多个文本词库源编译紧凑二进制词库（转发至 [`compact::CompactDictBuilder`]）
     ///
     /// # Errors
-    /// 输入读取、词表解析或输出写入失败时返回 [`AlgoError`]。
+    /// 输入读取、词表解析或输出写入失败时返回 [`DictError`]。
     #[inline]
     pub fn build_compact_binary_dict<P: AsRef<Path>, Q: AsRef<Path>>(
         input_paths: &[P],
         bin_path: Q,
-    ) -> Result<BuildStats, AlgoError> {
+    ) -> Result<BuildStats, DictError> {
         self::compact::CompactDictBuilder::build_compact_binary_dict(input_paths, bin_path)
     }
 
     /// 使用指定过滤与索引配置编译紧凑二进制词库
     ///
     /// # Errors
-    /// 输入读取、词表解析或输出写入失败时返回 [`AlgoError`]。
+    /// 输入读取、词表解析或输出写入失败时返回 [`DictError`]。
     #[inline]
     pub fn build_compact_binary_dict_with_options<P: AsRef<Path>, Q: AsRef<Path>>(
         input_paths: &[P],
         bin_path: Q,
         options: DictBuildOptions,
-    ) -> Result<BuildStats, AlgoError> {
+    ) -> Result<BuildStats, DictError> {
         self::compact::CompactDictBuilder::build_compact_binary_dict_with_options(
             input_paths,
             bin_path,

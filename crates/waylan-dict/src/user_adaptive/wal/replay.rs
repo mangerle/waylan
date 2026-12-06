@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use log::warn;
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::wal::compactor::compact_model;
 use crate::user_adaptive::wal::constants::{
     WAL_APP_PREFIX, WAL_CHECKSUM_SEED, WAL_FORGET_PREFIX, WAL_MAGIC, WAL_MAGIC_V1, WAL_NEG_PREFIX,
@@ -226,9 +226,9 @@ fn decode_wal_record<'a>(buf: &'a [u8], cursor: &mut usize, is_v2: bool) -> Deco
 }
 
 /// 在跨进程共享读锁保护下读取并解析 WAL 文件
-fn read_and_replay_file(path_ref: &Path) -> Result<(UserAdaptiveModel, bool), AlgoError> {
+fn read_and_replay_file(path_ref: &Path) -> Result<(UserAdaptiveModel, bool), DictError> {
     let _shared_lock =
-        ProcessFileLock::acquire_shared(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        ProcessFileLock::acquire_shared(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
@@ -237,13 +237,13 @@ fn read_and_replay_file(path_ref: &Path) -> Result<(UserAdaptiveModel, bool), Al
 }
 
 /// 在调用方已持有排他锁的前提下读取并解析 WAL 文件
-fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, bool), AlgoError> {
-    let mut file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, bool), DictError> {
+    let mut file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source: e,
     })?;
 
-    let meta = file.metadata().map_err(|e| AlgoError::DictionaryIo {
+    let meta = file.metadata().map_err(|e| DictError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source: e,
     })?;
@@ -251,7 +251,7 @@ fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, 
         return Ok((UserAdaptiveModel::new(), false));
     }
     if meta.len() > crate::user_adaptive::MAX_USER_DICT_BYTES {
-        return Err(AlgoError::deserialize_failed(
+        return Err(DictError::deserialize_failed(
             path_ref,
             format!(
                 "WAL 用户词库文件体积异常 ({} 字节)，超出 64MB 上限",
@@ -267,7 +267,7 @@ fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, 
         if is_v2 || is_v1 {
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)
-                .map_err(|e| AlgoError::DictionaryIo {
+                .map_err(|e| DictError::DictionaryIo {
                     path: PathBuf::from(path_ref),
                     source: e,
                 })?;
@@ -280,13 +280,13 @@ fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, 
 
             Ok((model, need_compact))
         } else {
-            Err(AlgoError::deserialize_failed(
+            Err(DictError::deserialize_failed(
                 path_ref,
                 "缺少合法的 WAL 魔数标识",
             ))
         }
     } else {
-        Err(AlgoError::deserialize_failed(
+        Err(DictError::deserialize_failed(
             path_ref,
             "文件头部过短，无法读取 WAL 魔数标识",
         ))
@@ -294,7 +294,7 @@ fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, 
 }
 
 /// 从 WAL 日志文件中重放还原用户词库模型，向下兼容旧版全量文件与旧版 V1 WAL
-pub fn load_or_replay<P: AsRef<Path>>(path: P) -> Result<UserAdaptiveModel, AlgoError> {
+pub fn load_or_replay<P: AsRef<Path>>(path: P) -> Result<UserAdaptiveModel, DictError> {
     let path_ref = path.as_ref();
     if !path_ref.exists() {
         return Ok(UserAdaptiveModel::new());
@@ -314,7 +314,7 @@ pub fn load_or_replay<P: AsRef<Path>>(path: P) -> Result<UserAdaptiveModel, Algo
 }
 
 /// 在调用方已持有排他锁时重放 WAL，避免同一进程重复加锁造成自死锁
-pub(crate) fn load_or_replay_without_lock(path: &Path) -> Result<UserAdaptiveModel, AlgoError> {
+pub(crate) fn load_or_replay_without_lock(path: &Path) -> Result<UserAdaptiveModel, DictError> {
     if !path.exists() {
         return Ok(UserAdaptiveModel::new());
     }

@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, SyncSender};
 
 use log::warn;
 use parking_lot::Mutex;
-use waylan_algo::error::AlgoError;
+use waylan_algo::DictError;
 use waylan_algo::user_adaptive::UserAdaptiveModel;
 use waylan_algo::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
@@ -64,7 +64,7 @@ pub(super) enum WalAsyncCommand {
     CompactSync {
         path: PathBuf,
         snapshot: Box<UserAdaptiveModel>,
-        ack_tx: SyncSender<Result<(), AlgoError>>,
+        ack_tx: SyncSender<Result<(), DictError>>,
     },
     /// 刷盘并安全退出后台线程
     Shutdown,
@@ -94,7 +94,7 @@ pub(super) struct WalWorkerState {
 }
 
 impl WalWorkerState {
-    fn handle_append_result(&self, label: &str, res: Result<(), AlgoError>) {
+    fn handle_append_result(&self, label: &str, res: Result<(), DictError>) {
         match res {
             Ok(()) => {
                 self.pending_appends
@@ -122,7 +122,7 @@ impl WalWorkerState {
         &mut self,
         path: &Path,
         snapshot: &UserAdaptiveModel,
-        ack_tx: SyncSender<Result<(), AlgoError>>,
+        ack_tx: SyncSender<Result<(), DictError>>,
     ) {
         let res = self.wal.compact(snapshot, path);
         if res.is_ok() {

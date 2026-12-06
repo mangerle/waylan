@@ -1,4 +1,4 @@
-use crate::error::AlgoError;
+use crate::error::DictError;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
@@ -78,12 +78,12 @@ impl Vocabulary {
     }
 
     /// 从微澜标准拼音词典 YAML 文件集合中解析提取基础词表
-    pub fn load_from_dict_yamls<P: AsRef<Path>>(paths: &[P]) -> Result<Self, AlgoError> {
+    pub fn load_from_dict_yamls<P: AsRef<Path>>(paths: &[P]) -> Result<Self, DictError> {
         let mut vocab = Self::new();
 
         for p in paths {
             let path_ref = p.as_ref();
-            let file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+            let file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?;
@@ -121,7 +121,7 @@ impl Vocabulary {
     /// # 二进制结构
     /// - Header: 16B 魔数 + 4B 版本号(1) + 4B 词表容量 V
     /// - String Table: 连续紧凑 UTF-8 字符串段（每个词以 `u16 长度 + 字节流` 存储）
-    pub fn save_binary(&self, path: impl AsRef<Path>) -> Result<(), AlgoError> {
+    pub fn save_binary(&self, path: impl AsRef<Path>) -> Result<(), DictError> {
         let path_ref = path.as_ref();
         let file = File::create(path_ref).map_err(|e| vocab_io_error(path_ref, e))?;
         let mut writer = BufWriter::new(file);
@@ -139,7 +139,7 @@ impl Vocabulary {
     }
 
     /// 写入词表二进制文件头（魔数、格式版本号与词条数量）
-    fn write_header(writer: &mut impl Write, count: u32, path_ref: &Path) -> Result<(), AlgoError> {
+    fn write_header(writer: &mut impl Write, count: u32, path_ref: &Path) -> Result<(), DictError> {
         writer
             .write_all(VOCAB_MAGIC)
             .map_err(|e| vocab_io_error(path_ref, e))?;
@@ -157,7 +157,7 @@ impl Vocabulary {
         writer: &mut impl Write,
         word: &str,
         path_ref: &Path,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let bytes = word.as_bytes();
         let len = bytes.len() as u16;
         writer
@@ -170,7 +170,7 @@ impl Vocabulary {
     }
 
     /// 从紧凑二进制文件载入词表
-    pub fn load_binary(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    pub fn load_binary(path: impl AsRef<Path>) -> Result<Self, DictError> {
         let path_ref = path.as_ref();
         let file = File::open(path_ref).map_err(|e| vocab_io_error(path_ref, e))?;
         let file_len = file
@@ -199,7 +199,7 @@ impl Vocabulary {
 
             let s = std::str::from_utf8(&buf)
                 .map_err(|e| {
-                    AlgoError::deserialize_failed(path_ref, format!("词条UTF8解析异常: {}", e))
+                    DictError::deserialize_failed(path_ref, format!("词条UTF8解析异常: {}", e))
                 })?
                 .to_string();
 
@@ -215,14 +215,14 @@ impl Vocabulary {
         reader: &mut impl Read,
         path_ref: &Path,
         file_len: usize,
-    ) -> Result<usize, AlgoError> {
+    ) -> Result<usize, DictError> {
         let mut magic = [0u8; 16];
         reader
             .read_exact(&mut magic)
             .map_err(|e| vocab_io_error(path_ref, e))?;
 
         if &magic != VOCAB_MAGIC {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path_ref,
                 "词表文件魔数不匹配",
             ));
@@ -234,7 +234,7 @@ impl Vocabulary {
             .map_err(|e| vocab_io_error(path_ref, e))?;
         let version = u32::from_le_bytes(ver_bytes);
         if version != Self::FORMAT_VERSION {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path_ref,
                 format!("不支持的词表格式版本: {}", version),
             ));
@@ -248,7 +248,7 @@ impl Vocabulary {
         // 每个词条至少包含 2 字节长度前缀，校验剩余字节数可容纳的最大条目数防止伪造大数触发 OOM
         let max_possible = file_len.saturating_sub(24) / 2;
         if count > max_possible || count > Self::MAX_VOCAB_ENTRIES {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path_ref,
                 format!("词表头部声明的词条数量异常越界: {}", count),
             ));
@@ -259,8 +259,8 @@ impl Vocabulary {
 }
 
 /// 构造词表持久化过程中的文件 IO 错误（统一附带出错文件路径）
-fn vocab_io_error(path_ref: &Path, source: std::io::Error) -> AlgoError {
-    AlgoError::DictionaryIo {
+fn vocab_io_error(path_ref: &Path, source: std::io::Error) -> DictError {
+    DictError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source,
     }

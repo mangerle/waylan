@@ -1,9 +1,9 @@
 use crate::bigram::CompactMmapBigram;
 use crate::compact_writer::compile_entries_to_compact_bytes;
-use crate::error::AlgoError;
-use crate::types::AlgoCandidate;
+use crate::error::DictError;
 use std::collections::HashMap;
 use std::path::Path;
+use waylan_core::Candidate;
 
 pub mod mmap;
 mod mmap_header;
@@ -97,8 +97,8 @@ impl LexiconTable {
     /// 自动校验 DAT 一体化格式（魔数 `WAYLAN_COMPACT02`），并自动探测挂载同目录下的 `bigram.table.bin`。
     ///
     /// # Errors
-    /// 当词库文件不存在、读取失败或格式魔数/头部校验不通过时返回 [`AlgoError`]。
-    pub fn load_binary(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    /// 当词库文件不存在、读取失败或格式魔数/头部校验不通过时返回 [`DictError`]。
+    pub fn load_binary(path: impl AsRef<Path>) -> Result<Self, DictError> {
         let path_ref = path.as_ref();
         let compact = CompactMmapLexicon::open(path_ref)?;
 
@@ -151,14 +151,14 @@ impl LexiconTable {
     }
 
     /// 根据归一化拼音键检索候选词
-    pub fn lookup(&self, key: &str) -> Vec<AlgoCandidate> {
+    pub fn lookup(&self, key: &str) -> Vec<Candidate> {
         let mut candidates = Vec::new();
         self.lookup_into(key, &mut candidates);
         candidates
     }
 
     /// 根据归一化拼音键检索候选词并写入指定的复用容器中（避免堆重新分配）
-    pub fn lookup_into(&self, key: &str, out: &mut Vec<AlgoCandidate>) {
+    pub fn lookup_into(&self, key: &str, out: &mut Vec<Candidate>) {
         if let Some(compact) = &self.compact_mmap
             && let Some(matches) = compact.lookup(key)
         {
@@ -167,20 +167,20 @@ impl LexiconTable {
                 let char_len = text.chars().count() as u32;
                 let boost = calculate_length_boost(char_len);
                 let final_score = score.saturating_add(boost);
-                out.push(AlgoCandidate::new(text, key, final_score).with_word_id(Some(word_id)));
+                out.push(Candidate::new(text, key, final_score).with_word_id(Some(word_id)));
             }
         }
     }
 
     /// 根据归一化拼音键检索按需截取 Top-K 候选词（避免全量同音词解码与分配）
-    pub fn lookup_top_k(&self, key: &str, k: usize) -> Vec<AlgoCandidate> {
+    pub fn lookup_top_k(&self, key: &str, k: usize) -> Vec<Candidate> {
         let mut candidates = Vec::with_capacity(k);
         self.lookup_top_k_into(key, k, &mut candidates);
         candidates
     }
 
     /// 根据归一化拼音键检索按需截取 Top-K 候选词并写入指定的复用容器中（避免堆重新分配）
-    pub fn lookup_top_k_into(&self, key: &str, k: usize, out: &mut Vec<AlgoCandidate>) {
+    pub fn lookup_top_k_into(&self, key: &str, k: usize, out: &mut Vec<Candidate>) {
         if let Some(compact) = &self.compact_mmap
             && let Some(matches) = compact.lookup_top_k(key, k)
         {
@@ -189,7 +189,7 @@ impl LexiconTable {
                 let char_len = text.chars().count() as u32;
                 let boost = calculate_length_boost(char_len);
                 let final_score = score.saturating_add(boost);
-                out.push(AlgoCandidate::new(text, key, final_score).with_word_id(Some(word_id)));
+                out.push(Candidate::new(text, key, final_score).with_word_id(Some(word_id)));
             }
         }
     }

@@ -1,7 +1,7 @@
 pub use super::mmap_header::COMPACT_DICT_MAGIC;
 use super::mmap_header::CompactDictHeader;
 use crate::dat::DatReader;
-use crate::error::AlgoError;
+use crate::error::DictError;
 use memmap2::{Mmap, MmapOptions};
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -47,15 +47,15 @@ impl std::fmt::Debug for CompactMmapLexicon {
 
 impl CompactMmapLexicon {
     /// 打开紧凑二进制词库文件并建立零拷贝内存映射
-    pub fn open(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, DictError> {
         let path_ref = path.as_ref();
-        let file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
         // SAFETY: 紧凑词库文件属于编译期生成的只读静态资产，运行期仅以只读方式映射且不会在外部被并发截断或原地修改。
         let mmap = unsafe {
-            Mmap::map(&file).map_err(|e| AlgoError::DictionaryIo {
+            Mmap::map(&file).map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?
@@ -66,11 +66,11 @@ impl CompactMmapLexicon {
     /// 从内存字节切片构建零拷贝只读词典（通过匿名只读内存映射实现，零磁盘 I/O）
     ///
     /// # Errors
-    /// 当字节长度不足、匿名内存映射失败或紧凑词典头部/段校验失败时返回 [`AlgoError`]。
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, AlgoError> {
+    /// 当字节长度不足、匿名内存映射失败或紧凑词典头部/段校验失败时返回 [`DictError`]。
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, DictError> {
         let mem_path = Path::new("<memory>");
         if bytes.len() < 64 {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 mem_path,
                 "紧凑词典字节数据不足 64 字节",
             ));
@@ -78,14 +78,14 @@ impl CompactMmapLexicon {
         let mut mmap_mut = MmapOptions::new()
             .len(bytes.len())
             .map_anon()
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| DictError::DictionaryIo {
                 path: mem_path.to_path_buf(),
                 source: e,
             })?;
         mmap_mut.copy_from_slice(bytes);
         let mmap = mmap_mut
             .make_read_only()
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| DictError::DictionaryIo {
                 path: mem_path.to_path_buf(),
                 source: e,
             })?;
@@ -93,7 +93,7 @@ impl CompactMmapLexicon {
     }
 
     /// 从已就绪的内存切片解析紧凑只读词典结构
-    pub fn from_mmap(mmap: Mmap, path: &Path) -> Result<Self, AlgoError> {
+    pub fn from_mmap(mmap: Mmap, path: &Path) -> Result<Self, DictError> {
         let header = CompactDictHeader::parse(&mmap, path)?;
         Ok(Self {
             mmap,
@@ -115,7 +115,7 @@ impl CompactMmapLexicon {
 
     /// 获取只读 DAT 视图
     #[inline]
-    pub(crate) fn get_dat_reader(&self) -> DatReader<'_> {
+    pub fn get_dat_reader(&self) -> DatReader<'_> {
         // SAFETY: `from_mmap` 构造期已严格验证 `mmap` 总长度覆盖 `dat_base_offset + dat_node_count * 4`
         // 且映射基地址与 `dat_base_offset` 均满足 `i32` 的 4 字节对齐要求，目标架构为小端序。
         let base_slice = unsafe {
@@ -190,7 +190,7 @@ impl CompactMmapLexicon {
     }
 
     /// 按指定 key_idx 零拷贝迭代前 `limit` 条候选（仅传递 mmap 内的 `&str` 切片与 `(score, word_id)`）
-    pub(crate) fn for_each_candidate_by_key_idx(
+    pub fn for_each_candidate_by_key_idx(
         &self,
         key_idx: usize,
         expected_type: Option<u8>,

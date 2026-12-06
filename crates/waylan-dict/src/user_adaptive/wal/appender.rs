@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicU64;
 use log::warn;
 use parking_lot::Mutex;
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::UserAdaptiveModel;
 use crate::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
@@ -49,8 +49,8 @@ pub trait WalAppender: Send + Sync + std::fmt::Debug {
     /// 同步执行归并压缩并等待在途写入完成
     ///
     /// # Errors
-    /// 当底层磁盘归并压缩或刷盘失败时返回 [`AlgoError`]。
-    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), AlgoError>;
+    /// 当底层磁盘归并压缩或刷盘失败时返回 [`DictError`]。
+    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), DictError>;
 
     /// 获取最近一次内部 WAL 归并落盘时间戳共享原子句柄
     fn last_compact_time(&self) -> Arc<AtomicU64>;
@@ -152,7 +152,7 @@ impl WalAppender for SyncWalAppender {
         }
     }
 
-    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), AlgoError> {
+    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), DictError> {
         let mut wal = self.wal.lock();
         let res = wal.compact(model, path);
         if res.is_ok() {

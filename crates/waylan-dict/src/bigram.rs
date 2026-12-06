@@ -1,4 +1,4 @@
-use crate::error::AlgoError;
+use crate::error::DictError;
 use memmap2::Mmap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -66,28 +66,28 @@ struct BigramHeader {
 
 impl BigramHeader {
     /// 解析并校验 Bigram 文件头（魔数、版本与各数据段起始偏移量）
-    fn parse(mmap: &Mmap, path: &Path) -> Result<Self, AlgoError> {
+    fn parse(mmap: &Mmap, path: &Path) -> Result<Self, DictError> {
         let version = Self::validate_magic_and_version(mmap, path)?;
 
         let vocab_size = read_u32_le(mmap, 20)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram词表大小读取失败"))?
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram词表大小读取失败"))?
             as usize;
         let total_pairs = read_u32_le(mmap, 24)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram词对总数读取失败"))?
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram词对总数读取失败"))?
             as usize;
         let codebook_offset = read_u64_le(mmap, 28)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram码本偏移读取失败"))?
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram码本偏移读取失败"))?
             as usize;
         let row_offsets_offset = read_u64_le(mmap, 36)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram行偏移表读取失败"))?
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram行偏移表读取失败"))?
             as usize;
         let cols_offset = read_u64_le(mmap, 44)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram列数据偏移读取失败"))?
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram列数据偏移读取失败"))?
             as usize;
 
         let (unigram_offset, backoff_offset) = if version >= 3 {
             let uni_off = read_u64_le(mmap, 52)
-                .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram一元表偏移读取失败"))?
+                .ok_or_else(|| DictError::deserialize_failed(path, "Bigram一元表偏移读取失败"))?
                 as usize;
             let back_off = uni_off
                 .saturating_add(CODEBOOK_SIZE)
@@ -110,19 +110,19 @@ impl BigramHeader {
     }
 
     /// 校验 Bigram 文件的体积下限、魔数标识与版本号
-    fn validate_magic_and_version(mmap: &Mmap, path: &Path) -> Result<u32, AlgoError> {
+    fn validate_magic_and_version(mmap: &Mmap, path: &Path) -> Result<u32, DictError> {
         if mmap.len() < BIGRAM_HEADER_SIZE.saturating_add(CODEBOOK_SIZE) {
-            return Err(AlgoError::deserialize_failed(path, "Bigram文件体积过小"));
+            return Err(DictError::deserialize_failed(path, "Bigram文件体积过小"));
         }
 
         if &mmap[0..16] != BIGRAM_MAGIC {
-            return Err(AlgoError::deserialize_failed(path, "Bigram文件魔数不匹配"));
+            return Err(DictError::deserialize_failed(path, "Bigram文件魔数不匹配"));
         }
 
         let version = read_u32_le(mmap, 16)
-            .ok_or_else(|| AlgoError::deserialize_failed(path, "Bigram版本字段缺失"))?;
+            .ok_or_else(|| DictError::deserialize_failed(path, "Bigram版本字段缺失"))?;
         if version != 2 && version != 3 {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path,
                 format!("不支持的Bigram版本号: {}", version),
             ));
@@ -131,7 +131,7 @@ impl BigramHeader {
     }
 
     /// 校验各数据段的结束偏移是否均落在内存映射范围内
-    fn validate_sections(&self, mmap: &Mmap, path: &Path) -> Result<(), AlgoError> {
+    fn validate_sections(&self, mmap: &Mmap, path: &Path) -> Result<(), DictError> {
         let codebook_end = self.codebook_offset.saturating_add(CODEBOOK_SIZE);
         let row_offsets_end = self
             .row_offsets_offset
@@ -147,7 +147,7 @@ impl BigramHeader {
             expected_size = expected_size.max(backoff_end);
         }
         if mmap.len() < expected_size {
-            return Err(AlgoError::deserialize_failed(path, "Bigram数据区截断损坏"));
+            return Err(DictError::deserialize_failed(path, "Bigram数据区截断损坏"));
         }
         Ok(())
     }
@@ -164,15 +164,15 @@ impl std::fmt::Debug for CompactMmapBigram {
 
 impl CompactMmapBigram {
     /// 打开二进制矩阵文件并建立零拷贝内存映射
-    pub fn open(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, DictError> {
         let path_ref = path.as_ref();
-        let file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
         // SAFETY: 二元语言模型矩阵文件属于编译期固化的静态只读资产，运行期仅以只读方式映射且不会在外部被并发截断或原地修改。
         let mmap = unsafe {
-            Mmap::map(&file).map_err(|e| AlgoError::DictionaryIo {
+            Mmap::map(&file).map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?
@@ -181,7 +181,7 @@ impl CompactMmapBigram {
     }
 
     /// 从已映射的内存切片解析矩阵元数据并验证合法性
-    pub fn from_mmap(mmap: Mmap, path: &Path) -> Result<Self, AlgoError> {
+    pub fn from_mmap(mmap: Mmap, path: &Path) -> Result<Self, DictError> {
         let header = BigramHeader::parse(&mmap, path)?;
         header.validate_sections(&mmap, path)?;
         Ok(Self {

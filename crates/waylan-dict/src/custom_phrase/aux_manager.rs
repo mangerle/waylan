@@ -1,7 +1,7 @@
 use super::AuxiliaryDict;
-use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
+use waylan_core::{Candidate, CandidateTier};
 
 static DEFAULT_ENGLISH_MANAGER: OnceLock<Arc<EnglishSuggestionManager>> = OnceLock::new();
 static DEFAULT_SYMBOL_MANAGER: OnceLock<Arc<SymbolSuggestionManager>> = OnceLock::new();
@@ -114,14 +114,14 @@ impl EnglishSuggestionManager {
     }
 
     /// 匹配输入前缀对应的英文单词
-    pub fn lookup(&self, input: &str) -> Vec<AlgoCandidate> {
+    pub fn lookup(&self, input: &str) -> Vec<Candidate> {
         let input_lower = input.to_lowercase();
         let mut results = Vec::new();
 
         // 1. 完全精确匹配 (O(1) 哈希命中)
         if let Some((orig_word, score)) = self.exact_index.get(&input_lower) {
             results.push(
-                AlgoCandidate::new(orig_word, input, 4_500_000_u32.saturating_add(*score))
+                Candidate::new(orig_word, input, 4_500_000_u32.saturating_add(*score))
                     .with_tier(CandidateTier::Acronym),
             );
             return results;
@@ -142,7 +142,7 @@ impl EnglishSuggestionManager {
                 if w_lower.starts_with(&input_lower) {
                     if w_lower != &input_lower {
                         prefix_cands.push(
-                            AlgoCandidate::new(
+                            Candidate::new(
                                 orig_word,
                                 input,
                                 3_000_000_u32.saturating_add(*score / 2),
@@ -231,13 +231,13 @@ impl SymbolSuggestionManager {
     }
 
     /// 检索符号表情候选 (O(1) 哈希查询)
-    pub fn lookup(&self, pinyin: &str) -> Vec<AlgoCandidate> {
+    pub fn lookup(&self, pinyin: &str) -> Vec<Candidate> {
         let pinyin_clean = pinyin.replace('\'', "").to_lowercase();
         let mut results = Vec::new();
         if let Some(list) = self.index.get(&pinyin_clean) {
             for (sym, desc) in list {
                 results.push(
-                    AlgoCandidate::new(sym, pinyin, 4_800_000)
+                    Candidate::new(sym, pinyin, 4_800_000)
                         .with_comment(desc)
                         .with_tier(CandidateTier::Acronym),
                 );

@@ -3,11 +3,11 @@
 //! 支持用户在纯文本文件 (~/.config/waylan/phrases.txt) 中维护个性化快捷短语。
 //! 格式支持 "缩写=展开短语" 或 "缩写 展开短语"（如 mymail=abc@domain.com）。
 
-use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use waylan_core::{Candidate, CandidateTier};
 
 /// 自定义短语动态宏展开器契约（由上层运行时注入具体实现，算法库保持纯静态查表）
 pub trait PhraseMacroExpander: Send + Sync + std::fmt::Debug {
@@ -148,7 +148,7 @@ impl CustomPhraseManager {
     }
 
     /// 依据输入拼音查询自定义短语（实时求值并展开其中的动态宏指令）
-    pub fn lookup(&self, code: &str) -> Vec<AlgoCandidate> {
+    pub fn lookup(&self, code: &str) -> Vec<Candidate> {
         let mut candidates = Vec::new();
         let key = code.to_lowercase();
         if let Some(list) = self.phrases.get(&key) {
@@ -158,8 +158,7 @@ impl CustomPhraseManager {
                     None => text.clone(),
                 };
                 candidates.push(
-                    AlgoCandidate::new(expanded, code, 9_999_999)
-                        .with_tier(CandidateTier::ExactWord),
+                    Candidate::new(expanded, code, 9_999_999).with_tier(CandidateTier::ExactWord),
                 );
             }
         }

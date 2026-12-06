@@ -12,24 +12,24 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 
-/// 校验文件体积是否处于安全上限内，超限返回 [`AlgoError::FileTooLarge`]
+/// 校验文件体积是否处于安全上限内，超限返回 [`DictError::FileTooLarge`]
 ///
 /// # Errors
-/// 当无法读取文件元数据时返回 [`AlgoError::DictionaryIo`]，
-/// 当文件体积超过 `limit_bytes` 时返回 [`AlgoError::FileTooLarge`]。
-pub(crate) fn ensure_within_limit(path: &Path, limit_bytes: u64) -> Result<(), AlgoError> {
+/// 当无法读取文件元数据时返回 [`DictError::DictionaryIo`]，
+/// 当文件体积超过 `limit_bytes` 时返回 [`DictError::FileTooLarge`]。
+pub fn ensure_within_limit(path: &Path, limit_bytes: u64) -> Result<(), DictError> {
     let actual_bytes =
         path.metadata()
             .map(|meta| meta.len())
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path),
                 source: e,
             })?;
 
     if actual_bytes > limit_bytes {
-        return Err(AlgoError::FileTooLarge {
+        return Err(DictError::FileTooLarge {
             path: PathBuf::from(path),
             actual_bytes,
             limit_bytes,
@@ -52,7 +52,7 @@ mod tests {
         let err = ensure_within_limit(&file, 64).expect_err("超限文件必须被拒绝");
         assert!(matches!(
             err,
-            AlgoError::FileTooLarge {
+            DictError::FileTooLarge {
                 actual_bytes: 128,
                 limit_bytes: 64,
                 ..
@@ -68,6 +68,6 @@ mod tests {
     fn test_missing_file_returns_io_error() {
         let missing = Path::new("/nonexistent/waylan_fs_guard_missing.bin");
         let err = ensure_within_limit(missing, 1024).expect_err("缺失文件必须报错");
-        assert!(matches!(err, AlgoError::DictionaryIo { .. }));
+        assert!(matches!(err, DictError::DictionaryIo { .. }));
     }
 }

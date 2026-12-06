@@ -12,7 +12,7 @@ pub(crate) use crate::compact_key_encoder::{
 };
 use crate::dat::DoubleArrayTrie;
 #[cfg(any(feature = "dict-builder", test))]
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::table::COMPACT_DICT_MAGIC;
 use std::collections::HashMap;
 #[cfg(any(feature = "dict-builder", test))]
@@ -63,7 +63,7 @@ struct SectionOffsets {
 
 /// 组装文件头与各段数据并写入目标磁盘文件
 #[cfg(any(feature = "dict-builder", test))]
-pub fn write_compact_file(payload: CompactWritePayload<'_>) -> Result<(), AlgoError> {
+pub fn write_compact_file(payload: CompactWritePayload<'_>) -> Result<(), DictError> {
     let section_payload = CompactSectionPayload {
         dat: payload.dat,
         key_metas_data: payload.key_metas_data,
@@ -79,12 +79,12 @@ pub fn write_compact_file(payload: CompactWritePayload<'_>) -> Result<(), AlgoEr
         section_payload.candidates_data.len(),
     );
 
-    let out_file = File::create(payload.output_path).map_err(|e| AlgoError::DictionaryIo {
+    let out_file = File::create(payload.output_path).map_err(|e| DictError::DictionaryIo {
         path: PathBuf::from(payload.output_path),
         source: e,
     })?;
     let mut writer = BufWriter::new(out_file);
-    let io_err = |e| AlgoError::DictionaryIo {
+    let io_err = |e| DictError::DictionaryIo {
         path: PathBuf::from(payload.output_path),
         source: e,
     };

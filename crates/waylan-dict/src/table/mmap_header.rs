@@ -1,6 +1,6 @@
 //! 紧凑二进制词典文件头解析与对齐校验模块
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use memmap2::Mmap;
 use std::path::Path;
 
@@ -26,7 +26,7 @@ pub(crate) struct CompactDictHeader {
 
 impl CompactDictHeader {
     /// 解析并校验紧凑词典文件头（魔数、版本、数据区边界与内存对齐契约）
-    pub(crate) fn parse(mmap: &Mmap, path: &Path) -> Result<Self, AlgoError> {
+    pub(crate) fn parse(mmap: &Mmap, path: &Path) -> Result<Self, DictError> {
         Self::validate_magic_and_version(mmap, path)?;
 
         let (num_keys, num_candidates, vocab_size, dat_node_count, dat_tail_len) =
@@ -77,16 +77,16 @@ impl CompactDictHeader {
     }
 
     /// 校验紧凑词典文件的魔数标识与版本号
-    fn validate_magic_and_version(mmap: &Mmap, path: &Path) -> Result<(), AlgoError> {
+    fn validate_magic_and_version(mmap: &Mmap, path: &Path) -> Result<(), DictError> {
         if mmap.len() < 64 || &mmap[0..16] != COMPACT_DICT_MAGIC {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path,
                 "无效的紧凑词典魔数标识 (需 WAYLAN_COMPACT02)",
             ));
         }
         let version = read_u32_le(mmap, 16) as u32;
         if version != 3 {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path,
                 format!("不支持的词库版本号: {} (需版本 3)", version),
             ));
@@ -121,9 +121,9 @@ impl CompactDictHeader {
         mmap: &Mmap,
         path: &Path,
         min_required_len: usize,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         if mmap.len() < min_required_len {
-            return Err(AlgoError::deserialize_failed(path, "紧凑词典数据区截断"));
+            return Err(DictError::deserialize_failed(path, "紧凑词典数据区截断"));
         }
         Ok(())
     }
@@ -134,10 +134,10 @@ impl CompactDictHeader {
         path: &Path,
         dat_base_offset: usize,
         u32_aligned_offsets: &[usize],
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let base_ptr = mmap.as_ptr() as usize;
         if !base_ptr.is_multiple_of(std::mem::align_of::<u32>()) {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path,
                 "内存映射基地址未按 4 字节对齐",
             ));
@@ -147,7 +147,7 @@ impl CompactDictHeader {
                 .iter()
                 .any(|off| !off.is_multiple_of(std::mem::align_of::<u32>()))
         {
-            return Err(AlgoError::deserialize_failed(
+            return Err(DictError::deserialize_failed(
                 path,
                 "紧凑词典内部数据段偏移量未按 4 字节对齐",
             ));

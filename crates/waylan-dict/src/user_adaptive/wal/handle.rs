@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::UserAdaptiveModel;
 
 use super::constants::WAL_MAGIC;
@@ -94,7 +94,7 @@ impl UserAdaptiveWal {
         &mut self,
         mut model: Option<&mut UserAdaptiveModel>,
         path_ref: &Path,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         {
             let guard = self.wal_file.lock();
             if !Self::check_need_reopen(guard.as_ref(), path_ref) {
@@ -105,7 +105,7 @@ impl UserAdaptiveWal {
         if let Some(parent) = path_ref.parent()
             && !parent.as_os_str().is_empty()
         {
-            std::fs::create_dir_all(parent).map_err(|e| AlgoError::UserDictPersistFailed {
+            std::fs::create_dir_all(parent).map_err(|e| DictError::UserDictPersistFailed {
                 path: parent.to_path_buf(),
                 source: e,
             })?;
@@ -126,7 +126,7 @@ impl UserAdaptiveWal {
             use std::os::unix::fs::MetadataExt;
             let meta = file
                 .metadata()
-                .map_err(|e| AlgoError::UserDictPersistFailed {
+                .map_err(|e| DictError::UserDictPersistFailed {
                     path: PathBuf::from(path_ref),
                     source: e,
                 })?;
@@ -166,7 +166,7 @@ impl UserAdaptiveWal {
         &self,
         model: &mut UserAdaptiveModel,
         path_ref: &Path,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         if let Ok(old_model) = replay::load_or_replay_without_lock(path_ref) {
             model.merge(&old_model);
         }
@@ -176,7 +176,7 @@ impl UserAdaptiveWal {
     }
 
     /// 以追加模式打开 WAL 日志文件并按需写入 V2 魔数头（受跨进程排他锁保护）
-    fn open_wal_append_file(path_ref: &Path) -> Result<File, AlgoError> {
+    fn open_wal_append_file(path_ref: &Path) -> Result<File, DictError> {
         let mut options = OpenOptions::new();
         options.create(true).append(true);
         #[cfg(unix)]
@@ -184,14 +184,14 @@ impl UserAdaptiveWal {
 
         let mut file = options
             .open(path_ref)
-            .map_err(|e| AlgoError::UserDictPersistFailed {
+            .map_err(|e| DictError::UserDictPersistFailed {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?;
 
         if file.metadata().map(|m| m.len()).unwrap_or(0) == 0 {
             file.write_all(WAL_MAGIC)
-                .map_err(|e| AlgoError::UserDictPersistFailed {
+                .map_err(|e| DictError::UserDictPersistFailed {
                     path: PathBuf::from(path_ref),
                     source: e,
                 })?;

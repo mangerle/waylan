@@ -1,7 +1,6 @@
 mod affinity;
 pub mod wal;
-use crate::error::AlgoError;
-use crate::types::{AlgoCandidate, CandidateTier};
+use crate::error::DictError;
 pub use affinity::{UserAppAffinityEntry, UserNegativeFeedbackEntry};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -11,6 +10,7 @@ pub use wal::{
     UserDictForgetParams, UserDictNegativeFeedbackParams, UserDictPairParams, WAL_MAGIC,
     WAL_MAGIC_V1, WalAppender, WalLockProvider, register_wal_lock_provider,
 };
+use waylan_core::{Candidate, CandidateTier};
 /// 用户自适应词库与 WAL 文件体积上限（64 MiB）
 pub const MAX_USER_DICT_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -238,7 +238,7 @@ impl UserAdaptiveModel {
     }
 
     /// 根据用户历史为候选词附加动态习惯提权分
-    pub fn apply_boost(&self, candidate: &mut AlgoCandidate, current_timestamp: u64) {
+    pub fn apply_boost(&self, candidate: &mut Candidate, current_timestamp: u64) {
         if candidate.tier == CandidateTier::UserHistory {
             return;
         }
@@ -251,7 +251,7 @@ impl UserAdaptiveModel {
     }
 
     /// 查询用户自造新词（基础库未收录但在用户历史中出现过的词）
-    pub fn lookup_user_words(&self, pinyin: &str, current_timestamp: u64) -> Vec<AlgoCandidate> {
+    pub fn lookup_user_words(&self, pinyin: &str, current_timestamp: u64) -> Vec<Candidate> {
         let mut results = Vec::new();
         self.lookup_user_words_into(pinyin, current_timestamp, &mut results);
         results
@@ -262,7 +262,7 @@ impl UserAdaptiveModel {
         &self,
         pinyin: &str,
         current_timestamp: u64,
-        out: &mut Vec<AlgoCandidate>,
+        out: &mut Vec<Candidate>,
     ) {
         if let Some(list) = self.entries.get(pinyin) {
             out.reserve(list.len());
@@ -271,7 +271,7 @@ impl UserAdaptiveModel {
                 // 与束搜索正向偏置同量纲（200_000 + 对数平滑加权），避免硬常数碾压正常词频与语言模型
                 let score = 200_000_u32.saturating_add(boost);
                 out.push(
-                    AlgoCandidate::new(&entry.text, pinyin, score)
+                    Candidate::new(&entry.text, pinyin, score)
                         .with_tier(CandidateTier::UserHistory),
                 );
             }
@@ -321,12 +321,12 @@ impl UserAdaptiveModel {
     }
 
     /// 从 WAL 日志文件中重放还原用户词库模型，向下兼容旧版全量文件与旧版 V1 WAL
-    pub fn load_or_replay_wal<P: AsRef<Path>>(path: P) -> Result<Self, AlgoError> {
+    pub fn load_or_replay_wal<P: AsRef<Path>>(path: P) -> Result<Self, DictError> {
         UserAdaptiveWal::load_or_replay(path)
     }
 
     /// 对 WAL 文件执行压缩归并快照，清除冗余流水记录
-    pub fn compact_wal<P: AsRef<Path>>(&self, path: P) -> Result<(), AlgoError> {
+    pub fn compact_wal<P: AsRef<Path>>(&self, path: P) -> Result<(), DictError> {
         UserAdaptiveWal::compact_model(self, path)
     }
 }

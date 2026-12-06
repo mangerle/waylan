@@ -22,7 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use parking_lot::Mutex;
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::user_adaptive::UserAdaptiveModel;
 use handle::OpenedWalFile;
 use lock::ProcessFileLock;
@@ -133,9 +133,9 @@ impl UserAdaptiveWal {
         model: Option<&mut UserAdaptiveModel>,
         path_ref: &Path,
         frame_buf: &[u8],
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let _process_lock = ProcessFileLock::acquire_exclusive(path_ref).map_err(|e| {
-            AlgoError::UserDictPersistFailed {
+            DictError::UserDictPersistFailed {
                 path: PathBuf::from(path_ref),
                 source: e,
             }
@@ -148,7 +148,7 @@ impl UserAdaptiveWal {
             opened
                 .file
                 .write_all(frame_buf)
-                .map_err(|e| AlgoError::UserDictPersistFailed {
+                .map_err(|e| DictError::UserDictPersistFailed {
                     path: PathBuf::from(path_ref),
                     source: e,
                 })?;
@@ -163,7 +163,7 @@ impl UserAdaptiveWal {
     pub fn append_frame_only(
         &mut self,
         params: &UserDictAppendParams<'_>,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let Some(frame_buf) = serialize_wal_frame(params.text, params.pinyin, params.timestamp, 1)
         else {
             return Ok(());
@@ -175,7 +175,7 @@ impl UserAdaptiveWal {
     pub fn append_pair_frame_only(
         &mut self,
         params: &UserDictPairParams<'_>,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         if params.prev.is_empty() || params.curr.is_empty() {
             return Ok(());
         }
@@ -191,7 +191,7 @@ impl UserAdaptiveWal {
     pub fn append_forget_frame_only(
         &mut self,
         params: &UserDictForgetParams<'_>,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         if params.text.is_empty() {
             return Ok(());
         }
@@ -214,7 +214,7 @@ impl UserAdaptiveWal {
         key: &str,
         text: &str,
         timestamp: u64,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let Some(norm_key) = (!key.is_empty() && !text.is_empty()).then_some(key) else {
             return Ok(());
         };
@@ -230,7 +230,7 @@ impl UserAdaptiveWal {
         &mut self,
         model: &mut UserAdaptiveModel,
         params: &UserDictAppendParams<'_>,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let Some(frame_buf) = serialize_wal_frame(params.text, params.pinyin, params.timestamp, 1)
         else {
             return Ok(());
@@ -246,7 +246,7 @@ impl UserAdaptiveWal {
         &mut self,
         model: &mut UserAdaptiveModel,
         params: &UserDictPairParams<'_>,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         if params.prev.is_empty() || params.curr.is_empty() {
             return Ok(());
         }
@@ -265,7 +265,7 @@ impl UserAdaptiveWal {
         &mut self,
         model: &mut UserAdaptiveModel,
         params: &UserDictForgetParams<'_>,
-    ) -> Result<bool, AlgoError> {
+    ) -> Result<bool, DictError> {
         if params.text.is_empty() {
             return Ok(false);
         }
@@ -285,7 +285,7 @@ impl UserAdaptiveWal {
         &mut self,
         model: &UserAdaptiveModel,
         path: P,
-    ) -> Result<bool, AlgoError> {
+    ) -> Result<bool, DictError> {
         if self.wal_append_counter >= self.compact_threshold {
             self.compact(model, path)?;
             self.wal_append_counter = 0;
@@ -296,7 +296,7 @@ impl UserAdaptiveWal {
     }
 
     /// 从 WAL 日志文件中重放还原用户词库模型，向下兼容旧版全量文件与旧版 V1 WAL
-    pub fn load_or_replay<P: AsRef<Path>>(path: P) -> Result<UserAdaptiveModel, AlgoError> {
+    pub fn load_or_replay<P: AsRef<Path>>(path: P) -> Result<UserAdaptiveModel, DictError> {
         replay::load_or_replay(path)
     }
 
@@ -305,7 +305,7 @@ impl UserAdaptiveWal {
         &self,
         model: &UserAdaptiveModel,
         path: P,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         let path_ref = path.as_ref();
         // 压缩前主动释放常驻写入句柄，避免占用文件妨碍原子 rename
         *self.wal_file.lock() = None;
@@ -319,7 +319,7 @@ impl UserAdaptiveWal {
     pub fn compact_model<P: AsRef<Path>>(
         model: &UserAdaptiveModel,
         path: P,
-    ) -> Result<(), AlgoError> {
+    ) -> Result<(), DictError> {
         compactor::compact_model(model, path)
     }
 }

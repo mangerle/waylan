@@ -2,7 +2,7 @@
 //!
 //! 提供英文单词补全、Unicode 符号表情、颜文字等混输词库的紧凑二进制编解码与安全原子落盘。
 
-use crate::error::AlgoError;
+use crate::error::DictError;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -28,7 +28,7 @@ impl AuxiliaryDict {
     }
 
     /// 持久化保存为紧凑二进制词库文件 (WAYLAN_AUXCOMP01，采用临时文件+原子rename落盘防损坏)
-    pub fn save_to_file(&self, path: impl AsRef<Path>) -> Result<(), AlgoError> {
+    pub fn save_to_file(&self, path: impl AsRef<Path>) -> Result<(), DictError> {
         let path_ref = path.as_ref();
         if let Some(parent) = path_ref.parent() {
             let _ = fs::create_dir_all(parent);
@@ -36,7 +36,7 @@ impl AuxiliaryDict {
         let temp_path = build_temp_file_path(path_ref);
         let mut guard = TempFileGuard(&temp_path, false);
 
-        let file = fs::File::create(&temp_path).map_err(|e| AlgoError::DictionaryIo {
+        let file = fs::File::create(&temp_path).map_err(|e| DictError::DictionaryIo {
             path: temp_path.clone(),
             source: e,
         })?;
@@ -58,7 +58,7 @@ impl AuxiliaryDict {
 
         flush_and_sync(writer, &temp_path)?;
 
-        fs::rename(&temp_path, path_ref).map_err(|e| AlgoError::DictionaryIo {
+        fs::rename(&temp_path, path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
@@ -69,13 +69,13 @@ impl AuxiliaryDict {
     }
 
     /// 从紧凑二进制文件加载 (强制魔数校验，杜绝隐式回退)
-    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, DictError> {
         let path_ref = path.as_ref();
-        let mut file = fs::File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let mut file = fs::File::open(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
-        let metadata = file.metadata().map_err(|e| AlgoError::DictionaryIo {
+        let metadata = file.metadata().map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
@@ -86,14 +86,14 @@ impl AuxiliaryDict {
 
         let mut en_buf = vec![0u8; num_english.saturating_mul(12)];
         file.read_exact(&mut en_buf)
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?;
 
         let mut sym_buf = vec![0u8; num_symbols.saturating_mul(18)];
         file.read_exact(&mut sym_buf)
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| DictError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?;
@@ -134,16 +134,16 @@ fn build_temp_file_path(path_ref: &Path) -> PathBuf {
 fn flush_and_sync(
     mut writer: std::io::BufWriter<fs::File>,
     temp_path: &Path,
-) -> Result<(), AlgoError> {
-    writer.flush().map_err(|e| AlgoError::DictionaryIo {
+) -> Result<(), DictError> {
+    writer.flush().map_err(|e| DictError::DictionaryIo {
         path: temp_path.to_path_buf(),
         source: e,
     })?;
-    let inner_file = writer.into_inner().map_err(|e| AlgoError::DictionaryIo {
+    let inner_file = writer.into_inner().map_err(|e| DictError::DictionaryIo {
         path: temp_path.to_path_buf(),
         source: e.into_error(),
     })?;
-    inner_file.sync_all().map_err(|e| AlgoError::DictionaryIo {
+    inner_file.sync_all().map_err(|e| DictError::DictionaryIo {
         path: temp_path.to_path_buf(),
         source: e,
     })
@@ -221,8 +221,8 @@ fn write_dict_data(
     writer: &mut impl Write,
     path: &Path,
     payload: &AuxDictPayload<'_>,
-) -> Result<(), AlgoError> {
-    let io_err = |e| AlgoError::DictionaryIo {
+) -> Result<(), DictError> {
+    let io_err = |e| DictError::DictionaryIo {
         path: PathBuf::from(path),
         source: e,
     };
@@ -248,9 +248,9 @@ fn read_and_validate_header(
     file: &mut fs::File,
     path: &Path,
     file_len: usize,
-) -> Result<(usize, usize, usize), AlgoError> {
+) -> Result<(usize, usize, usize), DictError> {
     if file_len < 36 {
-        return Err(AlgoError::deserialize_failed(
+        return Err(DictError::deserialize_failed(
             path,
             "辅助词典文件体积过小或已损坏",
         ));
@@ -258,12 +258,12 @@ fn read_and_validate_header(
 
     let mut magic = [0u8; 16];
     file.read_exact(&mut magic)
-        .map_err(|e| AlgoError::DictionaryIo {
+        .map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path),
             source: e,
         })?;
     if &magic != AUX_DICT_MAGIC {
-        return Err(AlgoError::deserialize_failed(
+        return Err(DictError::deserialize_failed(
             path,
             "无效的辅助词典魔数标识",
         ));
@@ -271,7 +271,7 @@ fn read_and_validate_header(
 
     let mut header = [0u8; 16];
     file.read_exact(&mut header)
-        .map_err(|e| AlgoError::DictionaryIo {
+        .map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path),
             source: e,
         })?;
@@ -285,7 +285,7 @@ fn read_and_validate_header(
         .saturating_add(sym_bytes)
         .saturating_add(4);
     if meta_end > file_len {
-        return Err(AlgoError::deserialize_failed(
+        return Err(DictError::deserialize_failed(
             path,
             "辅助词典索引段长度超出文件边界，文件可能已损坏",
         ));
@@ -300,16 +300,16 @@ fn read_string_pool(
     path: &Path,
     meta_end: usize,
     file_len: usize,
-) -> Result<Vec<u8>, AlgoError> {
+) -> Result<Vec<u8>, DictError> {
     let mut pool_len_buf = [0u8; 4];
     file.read_exact(&mut pool_len_buf)
-        .map_err(|e| AlgoError::DictionaryIo {
+        .map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path),
             source: e,
         })?;
     let pool_len = u32::from_le_bytes(pool_len_buf) as usize;
     if meta_end.saturating_add(pool_len) > file_len {
-        return Err(AlgoError::deserialize_failed(
+        return Err(DictError::deserialize_failed(
             path,
             "辅助词典字符串池长度超出文件边界，文件可能已损坏",
         ));
@@ -317,7 +317,7 @@ fn read_string_pool(
 
     let mut string_pool = vec![0u8; pool_len];
     file.read_exact(&mut string_pool)
-        .map_err(|e| AlgoError::DictionaryIo {
+        .map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path),
             source: e,
         })?;

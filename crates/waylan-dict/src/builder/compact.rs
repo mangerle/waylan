@@ -5,7 +5,7 @@ use crate::compact_writer::{
     write_compact_file,
 };
 use crate::dat::DoubleArrayTrie;
-use crate::error::AlgoError;
+use crate::error::DictError;
 use crate::table::COMPACT_DICT_MAGIC;
 use crate::vocab::Vocabulary;
 use std::collections::HashMap;
@@ -34,11 +34,11 @@ impl CompactDictBuilder {
     /// 由多个文本词库源编译紧凑二进制词库（保留全部词条的默认配置）
     ///
     /// # Errors
-    /// 当输入文件读取失败、词表解析异常或输出文件写入失败时返回 [`AlgoError`]。
+    /// 当输入文件读取失败、词表解析异常或输出文件写入失败时返回 [`DictError`]。
     pub fn build_compact_binary_dict<P: AsRef<Path>, Q: AsRef<Path>>(
         input_paths: &[P],
         output_path: Q,
-    ) -> Result<BuildStats, AlgoError> {
+    ) -> Result<BuildStats, DictError> {
         Self::build_compact_binary_dict_with_options(
             input_paths,
             output_path,
@@ -49,12 +49,12 @@ impl CompactDictBuilder {
     /// 使用指定过滤与索引配置编译紧凑二进制词库
     ///
     /// # Errors
-    /// 当输入文件读取失败、词表解析异常或输出文件写入失败时返回 [`AlgoError`]。
+    /// 当输入文件读取失败、词表解析异常或输出文件写入失败时返回 [`DictError`]。
     pub fn build_compact_binary_dict_with_options<P: AsRef<Path>, Q: AsRef<Path>>(
         input_paths: &[P],
         output_path: Q,
         options: DictBuildOptions,
-    ) -> Result<BuildStats, AlgoError> {
+    ) -> Result<BuildStats, DictError> {
         let start = Instant::now();
         let out_ref = output_path.as_ref();
 
@@ -187,7 +187,7 @@ impl CompactDictBuilder {
         input_paths: &[P],
         vocab: &mut VocabState,
         options: DictBuildOptions,
-    ) -> Result<ParsedTextSources, AlgoError> {
+    ) -> Result<ParsedTextSources, DictError> {
         let mut dict_map: KeyCandidateMap = HashMap::new();
         let mut total_lines = 0usize;
         let mut total_words = 0usize;
@@ -228,8 +228,8 @@ impl CompactDictBuilder {
         dict_map: &mut KeyCandidateMap,
         vocab: &mut VocabState,
         options: DictBuildOptions,
-    ) -> Result<(usize, usize), AlgoError> {
-        let file = File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+    ) -> Result<(usize, usize), DictError> {
+        let file = File::open(path_ref).map_err(|e| DictError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;

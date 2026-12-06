@@ -1,0 +1,22 @@
+[package]
+name = "waylan-dict"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "微澜 (WayLan) 词典存储、内存映射索引、用户自适应持久化与离线构建库"
+
+[features]
+default = []
+dict-builder = []
+
+[dependencies]
+waylan-core = { path = "../waylan-core" }
+serde.workspace = true
+thiserror.workspace = true
+log.workspace = true
+memmap2.workspace = true
+parking_lot.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
