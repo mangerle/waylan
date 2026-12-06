@@ -143,15 +143,7 @@ fn handle_start_command(
         return true;
     }
 
-    let Some((recognizer, vad, afe)) = state.cache.prepare_models(&options.voice_config) else {
-        let message = "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
-        warn!("[语音会话] {}", message);
-        let _ = send_critical_event(&event_tx, VoiceEvent::Error(message.to_string()));
-        clear_session_if_matches(state.active_session_id, session_id);
-        return false;
-    };
-    state.visualizer.reset();
-
+    // 先初始化无锁环形缓冲区并立即启动麦克风采集，避免冷启动加载模型期间丢失用户语音
     let (pcm_tx, pcm_rx) =
         crate::ring_buffer::pcm_ring_buffer(crate::ring_buffer::DEFAULT_RING_CAPACITY);
 
@@ -167,6 +159,17 @@ fn handle_start_command(
             return false;
         }
     };
+
+    let Some((recognizer, vad, afe)) = state.cache.prepare_models(&options.voice_config) else {
+        // 模型未就绪时立即释放已开启的麦克风采集句柄
+        drop(capture);
+        let message = "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
+        warn!("[语音会话] {}", message);
+        let _ = send_critical_event(&event_tx, VoiceEvent::Error(message.to_string()));
+        clear_session_if_matches(state.active_session_id, session_id);
+        return false;
+    };
+    state.visualizer.reset();
 
     info!("[语音会话] 录音捕获流与识别管道启动就绪，正在聆听用户语音...");
     active_recording_loop(ActiveRecordingContext {
