@@ -24,24 +24,12 @@ const MIN_PAIR_COUNT: u32 = 3;
 /// 哈希表触发低频淘汰的容量阈值，防止内存无限膨胀
 const PRUNE_THRESHOLD: usize = 24_000_000;
 
-/// 语料源配置：(文件路径, 采样重复权重)
+/// 语料源配置：(相对文件名, 采样重复权重)
 const CORPUS_SOURCES: &[(&str, usize)] = &[
-    (
-        "/home/wsl/coding/waylan/data/corpus_clean/wiki_clean.txt",
-        1,
-    ),
-    (
-        "/home/wsl/coding/waylan/data/corpus_clean/thucnews_clean.txt",
-        3,
-    ),
-    (
-        "/home/wsl/coding/waylan/data/corpus_clean/knowledge_clean.txt",
-        1,
-    ),
-    (
-        "/home/wsl/coding/waylan/data/corpus_clean/spoken_lccc_clean.txt",
-        1,
-    ),
+    ("wiki_clean.txt", 1),
+    ("thucnews_clean.txt", 3),
+    ("knowledge_clean.txt", 1),
+    ("spoken_lccc_clean.txt", 1),
 ];
 
 fn main() {
@@ -58,6 +46,13 @@ fn main() {
         .and_then(|i| args.get(i + 1))
         .map(String::as_str)
         .unwrap_or("data/bigram.table.v3.bin");
+    let corpus_dir = args
+        .iter()
+        .position(|a| a == "--corpus-dir")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+        .or_else(|| std::env::var("WAYLAN_CORPUS_DIR").ok())
+        .unwrap_or_else(|| "data/corpus_clean".to_string());
 
     let t0 = Instant::now();
     let lexicon = match CompactMmapLexicon::open(base_path) {
@@ -86,8 +81,12 @@ fn main() {
     let mut pair_counts: HashMap<u64, u32> = HashMap::with_capacity(4_000_000);
     let mut total_tokens: u64 = 0;
 
-    for &(path, weight) in CORPUS_SOURCES {
-        if !Path::new(path).exists() {
+    for &(file_name, weight) in CORPUS_SOURCES {
+        let full_path = Path::new(&corpus_dir).join(file_name);
+        let Some(path) = full_path.to_str() else {
+            continue;
+        };
+        if !full_path.exists() {
             println!("[跳过] 未找到语料文件: {path}");
             continue;
         }

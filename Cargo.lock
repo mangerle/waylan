@@ -6098,13 +6098,11 @@ name = "waylan-bigram-builder"
 version = "1.5.2"
 dependencies = [
  "jieba-rs",
- "log",
  "rayon",
  "regex",
  "serde",
  "serde_json",
  "waylan-algo",
- "waylan-core",
 ]
 
 [[package]]
@@ -6170,7 +6168,6 @@ dependencies = [
 name = "waylan-dict"
 version = "1.5.2"
 dependencies = [
- "log",
  "thiserror 2.0.21",
  "waylan-algo",
  "waylan-importer",
@@ -6188,7 +6185,6 @@ dependencies = [
  "waylan-algo",
  "waylan-config",
  "waylan-core",
- "waylan-importer",
  "waylan-sys",
 ]
 
@@ -6216,6 +6212,7 @@ name = "waylan-importer"
 version = "1.5.2"
 dependencies = [
  "log",
+ "parking_lot 0.13.0",
  "tempfile",
  "thiserror 2.0.21",
  "waylan-algo",
