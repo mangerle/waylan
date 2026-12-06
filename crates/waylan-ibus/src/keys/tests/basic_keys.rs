@@ -38,7 +38,8 @@ fn test_ibus_session_pinyin_and_shift_toggle() {
 
 #[test]
 fn test_ibus_date_time_tab_expansion_and_selection() {
-    let engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    waylan_engine::extensions::attach_standard_extensions(&mut engine);
     let mut core = IbusSessionCore::new(engine);
 
     // 1. 输入拼音 "riqi"

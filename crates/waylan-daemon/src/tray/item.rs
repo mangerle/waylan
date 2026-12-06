@@ -288,7 +288,7 @@ mod tests {
         let flags = SharedInputFlags::new(true, false, false, false);
         let (tx, _rx) = mpsc::sync_channel(1);
         let cfg = AppConfig {
-            desktop: waylan_core::config::DesktopConfig {
+            desktop: waylan_config::DesktopConfig {
                 tray_icon_theme_path: Some("/opt/waylan/icons".to_string()),
                 tray_icon_zh: Some("waylan-zh-custom".to_string()),
                 tray_icon_en: Some("waylan-en-custom".to_string()),

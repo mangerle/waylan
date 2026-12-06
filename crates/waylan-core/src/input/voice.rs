@@ -8,8 +8,8 @@
 //! - **代价与局限**：使用动态分派 (`Box<dyn VoiceProvider>`) 带来微不足道的虚表调用开销。
 
 use crate::candidate::VoiceBoxState;
-use crate::config::VoiceConfig;
 use crate::input::modifiers::ConsumedKeyTracker;
+use crate::models::VoiceConfig;
 
 /// 语音按键交互事件的处理决策动作
 #[derive(Debug, Default, Clone, PartialEq, Eq)]

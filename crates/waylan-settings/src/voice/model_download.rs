@@ -11,11 +11,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::voice::model_manager::{download_and_extract_model, find_preset_model_by_id};
 use log::{error, info};
 use parking_lot::Mutex;
 use slint::{ComponentHandle, Model, SharedString};
-use waylan_core::config::AppConfig;
-use waylan_voice::{download_and_extract_model, find_preset_model_by_id};
+use waylan_config::AppConfig;
 
 use super::{apply_asr_model_selection, commit_config_transaction};
 use crate::SettingsWindow;

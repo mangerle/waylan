@@ -20,7 +20,12 @@ pub struct GtcrnSuppressor {
 impl GtcrnSuppressor {
     /// 创建 GTCRN 降噪器实例
     pub fn new() -> Self {
-        let model_path = resolve_gtcrn_model_path();
+        Self::with_model_path(None)
+    }
+
+    /// 使用可选已解析模型路径创建 GTCRN 降噪器实例
+    pub fn with_model_path(custom_path: Option<&str>) -> Self {
+        let model_path = resolve_gtcrn_model_path(custom_path);
         let denoiser = if let Some(ref p) = model_path {
             let mut cfg = sherpa_onnx::OnlineSpeechDenoiserConfig::default();
             cfg.model.gtcrn.model = Some(p.to_string_lossy().to_string());
@@ -86,7 +91,20 @@ impl NoiseSuppressor for GtcrnSuppressor {
     }
 }
 
-/// 解析 GTCRN 模型文件路径（支持 XDG 用户目录、系统共享目录与源码本地目录）
-pub fn resolve_gtcrn_model_path() -> Option<PathBuf> {
-    waylan_core::config::resolve_model_path(None, &["ns/gtcrn/gtcrn_simple.onnx"])
+/// 解析 GTCRN 模型文件路径（优先使用已注入路径，其次探测本地 `models/`）
+pub fn resolve_gtcrn_model_path(custom_path: Option<&str>) -> Option<PathBuf> {
+    if let Some(p) = custom_path
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        && p.exists()
+    {
+        return Some(p);
+    }
+    let rel = PathBuf::from("models/ns/gtcrn/gtcrn_simple.onnx");
+    if rel.exists() {
+        return Some(rel);
+    }
+    let up_rel = PathBuf::from("../../models/ns/gtcrn/gtcrn_simple.onnx");
+    up_rel.exists().then_some(up_rel)
 }

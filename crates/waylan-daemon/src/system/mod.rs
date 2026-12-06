@@ -20,7 +20,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 
-use waylan_algo::custom_phrase::CustomPhraseManager;
 use waylan_sys::LoopWakeup;
 pub use waylan_sys::{SingleInstanceLock, try_acquire_lock_at_path};
 
@@ -133,7 +132,7 @@ pub fn collect_watched_paths() -> (Vec<PathBuf>, Option<waylan_sys::FileSignatur
     if let Some(c_path) = AppConfig::config_path() {
         watched_paths.push(c_path);
     }
-    watched_paths.push(CustomPhraseManager::default_path());
+    watched_paths.push(waylan_config::user_phrases_path());
     watched_paths.push(AppConfig::user_aux_dict_path());
     for path in AppConfig::base_dict_search_paths() {
         if path.exists() {
@@ -148,7 +147,7 @@ pub fn collect_watched_paths() -> (Vec<PathBuf>, Option<waylan_sys::FileSignatur
 
 /// 计算守护进程是否需要拉起专属彩色托盘
 pub fn determine_tray_should_spawn(cfg: &AppConfig, use_ibus_backend: bool) -> bool {
-    let is_gnome = waylan_sys::desktop::is_gnome_desktop();
+    let is_gnome = waylan_ibus::desktop::is_gnome_desktop();
     match cfg.desktop.enable_tray {
         waylan_core::TrayDisplayMode::Always => true,
         waylan_core::TrayDisplayMode::Never => false,

@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use waylan_core::config::AppConfig;
-use waylan_sys::desktop::{
+use waylan_config::AppConfig;
+use waylan_ibus::desktop::{
     GnomeExtensionIntent, WAYLAN_GNOME_EXTENSION_UUID, WAYLAN_IBUS_ENGINE_NAME,
     WAYLAN_IBUS_SOURCE_ENTRY, activate_ibus_engine, enqueue_desktop_task,
     ensure_gnome_extension_files, ensure_input_source_prioritized, is_gnome_desktop,

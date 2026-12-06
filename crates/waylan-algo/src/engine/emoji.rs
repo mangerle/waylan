@@ -14,8 +14,8 @@ use crate::types::{AlgoCandidate, CandidateTier};
 pub(crate) fn suggest_emoji_candidate(
     raw_input: &str,
     candidates: &[AlgoCandidate],
+    sym_mgr: &SymbolSuggestionManager,
 ) -> Option<AlgoCandidate> {
-    let sym_mgr = SymbolSuggestionManager::active_or_default();
     let emoji = candidates
         .iter()
         .take(2)

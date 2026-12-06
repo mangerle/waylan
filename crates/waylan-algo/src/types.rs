@@ -1,7 +1,6 @@
 use crate::decoder::ScoringWeights;
 use serde::{Deserialize, Serialize};
-use waylan_core::AppConfig;
-use waylan_core::config::{FuzzyPinyinRules, TypoCorrectionRules};
+use waylan_core::models::{FuzzyPinyinRules, TypoCorrectionRules};
 
 /// 模糊音细粒度规则配置别名（统一收敛至 core::config::FuzzyPinyinRules，消除重复抽象）
 pub type FuzzyConfig = FuzzyPinyinRules;
@@ -53,9 +52,6 @@ pub struct AlgoConfig {
     /// 数字与中文交界处的盘古之白策略
     #[serde(default)]
     pub pangu_digit_spacing: waylan_core::DigitCjkSpacing,
-    /// 动态场景路由配置（开发应用、社交应用与代码语境关键词，由 `AppConfig::desktop` 同步）
-    #[serde(default)]
-    pub domain_router: crate::engine::DomainRouterConfig,
 }
 
 fn default_true() -> bool {
@@ -82,40 +78,24 @@ impl Default for AlgoConfig {
             typo_rules: TypoCorrectionRules::default(),
             auto_pangu_spacing: false,
             pangu_digit_spacing: waylan_core::DigitCjkSpacing::default(),
-            domain_router: crate::engine::DomainRouterConfig::default(),
         }
     }
 }
 
-impl From<&AppConfig> for AlgoConfig {
-    fn from(cfg: &AppConfig) -> Self {
+/// 当前输入会话的动态领域路由权重
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DomainWeights {
+    /// 技术开发者通道权重（`0.25..=1.0`）
+    pub tech_scale: f32,
+    /// 当前主导领域标签（便于日志追踪与调试）
+    pub domain_label: &'static str,
+}
+
+impl Default for DomainWeights {
+    fn default() -> Self {
         Self {
-            page_size: cfg.ui.page_size,
-            enable_v_mode: cfg.pinyin.v_mode,
-            enable_u_mode: cfg.pinyin.enable_u_mode,
-            enable_i_mode: cfg.pinyin.enable_i_mode,
-            traditional_chinese: cfg.pinyin.traditional_chinese,
-            filter_uncommon_charset: cfg.pinyin.filter_uncommon_charset,
-            filter_rare_ext_chars: cfg.pinyin.filter_uncommon_charset,
-            show_pinyin_comment: cfg.ui.show_pinyin_comment,
-            auto_dedup: cfg.pinyin.auto_dedup,
-            dynamic_adjust_freq: cfg.pinyin.dynamic_adjust_freq,
-            enable_acronym: cfg.pinyin.enable_acronym,
-            enable_emoji_suggest: true,
-            scoring_weights: ScoringWeights::default(),
-            fuzzy: if cfg.pinyin.fuzzy_pinyin {
-                cfg.pinyin.fuzzy_rules
-            } else {
-                FuzzyConfig::default()
-            },
-            typo_rules: cfg.pinyin.typo_rules,
-            auto_pangu_spacing: cfg.pinyin.auto_pangu_spacing,
-            pangu_digit_spacing: cfg.pinyin.pangu_digit_spacing,
-            domain_router: crate::engine::DomainRouterConfig {
-                dev_apps: cfg.desktop.dev_apps.clone(),
-                chat_apps: cfg.desktop.chat_apps.clone(),
-                code_cues: cfg.desktop.code_cues.clone(),
-            },
+            tech_scale: 0.40,
+            domain_label: "general",
         }
     }
 }

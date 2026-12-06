@@ -14,7 +14,7 @@ pub use wayland_dispatcher::{WaylandDispatchOptions, dispatch_wayland_session};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_core::input::VoiceProvider;
 
 use crate::desktop::{
@@ -26,8 +26,10 @@ use crate::tray::TraySyncHandle;
 
 /// 构建双后端共用的统一语音交互适配器
 pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn VoiceProvider>> {
+    let mut voice_cfg = cfg.voice.clone();
+    waylan_config::resolve_voice_models(&mut voice_cfg);
     Some(Box::new(waylan_voice::VoiceInteractionManager::new(
-        cfg.voice.clone(),
+        voice_cfg,
     )))
 }
 
@@ -169,14 +171,16 @@ where
 #[cfg(test)]
 mod tests {
     use waylan_algo::{AlgoConfig, AlgoEngine};
+    use waylan_config::AppConfig;
     use waylan_core::VoiceConfig;
-    use waylan_core::config::AppConfig;
-    use waylan_engine::{ImeRuntime, load_auxiliary_dict, load_lexicon_table, load_opencc_dict};
+    use waylan_engine::{
+        ImeRuntime, algo_config_from_app, load_auxiliary_dict, load_lexicon_table, load_opencc_dict,
+    };
 
     #[test]
     fn test_app_config_to_algo_config_conversion() {
         let cfg = AppConfig::load_or_create();
-        let algo_cfg = AlgoConfig::from(&cfg);
+        let algo_cfg = algo_config_from_app(&cfg);
         assert!(algo_cfg.page_size >= 5 && algo_cfg.page_size <= 9);
         assert!(cfg.ui.font_size >= 12.0 && cfg.ui.font_size <= 24.0);
     }
@@ -236,7 +240,7 @@ mod tests {
 
     #[test]
     fn test_apply_wayland_session_reload_updates_voice_config() {
-        use waylan_core::config::AppConfig;
+        use waylan_config::AppConfig;
         use waylan_wayland::reload_wayland_session;
         use waylan_wayland::session_v2::WaylanV2Session;
         let engine = AlgoEngine::with_sample_data(Default::default());

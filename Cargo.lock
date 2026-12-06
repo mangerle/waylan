@@ -6083,12 +6083,10 @@ dependencies = [
 name = "waylan-algo"
 version = "1.5.2"
 dependencies = [
- "chrono",
  "log",
  "memmap2",
  "parking_lot 0.13.0",
  "pinyin",
- "rustix 1.1.6",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -6110,16 +6108,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "waylan-core"
+name = "waylan-config"
 version = "1.5.2"
 dependencies = [
  "log",
  "parking_lot 0.13.0",
  "serde",
- "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+ "waylan-core",
+]
+
+[[package]]
+name = "waylan-core"
+version = "1.5.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -6137,6 +6144,7 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "waylan-algo",
+ "waylan-config",
  "waylan-core",
  "waylan-engine",
  "waylan-ibus",
@@ -6148,14 +6156,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "waylan-dict"
+version = "1.5.2"
+dependencies = [
+ "log",
+ "thiserror 2.0.21",
+ "waylan-algo",
+ "waylan-engine",
+]
+
+[[package]]
 name = "waylan-engine"
 version = "1.5.2"
 dependencies = [
+ "chrono",
  "log",
  "tempfile",
  "thiserror 2.0.21",
  "waylan-algo",
+ "waylan-config",
  "waylan-core",
+ "waylan-sys",
 ]
 
 [[package]]
@@ -6168,7 +6189,9 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
+ "waylan-config",
  "waylan-core",
  "waylan-engine",
  "waylan-sys",
@@ -6179,6 +6202,7 @@ dependencies = [
 name = "waylan-settings"
 version = "1.5.2"
 dependencies = [
+ "bzip2 0.6.1",
  "chrono",
  "fern",
  "log",
@@ -6186,11 +6210,15 @@ dependencies = [
  "serde",
  "slint",
  "slint-build",
+ "tar",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+ "ureq 3.5.2",
+ "waylan-config",
  "waylan-core",
  "waylan-engine",
+ "waylan-ibus",
  "waylan-sys",
  "waylan-voice",
 ]
@@ -6218,7 +6246,6 @@ dependencies = [
 name = "waylan-voice"
 version = "1.5.2"
 dependencies = [
- "bzip2 0.6.1",
  "cpal",
  "hush-vani",
  "log",
@@ -6226,7 +6253,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sherpa-onnx",
- "tar",
  "tempfile",
  "thiserror 2.0.21",
  "ureq 3.5.2",
@@ -6243,6 +6269,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "thiserror 2.0.21",
+ "waylan-config",
  "waylan-core",
  "waylan-engine",
  "waylan-sys",

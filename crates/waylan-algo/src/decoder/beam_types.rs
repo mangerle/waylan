@@ -111,6 +111,8 @@ pub struct BeamDecodeOptions<'a> {
     pub active_app: Option<&'a str>,
     /// 动态场景路由技术开发者权重（`0.25..=1.0`，用于中英混输微调）
     pub tech_scale: f32,
+    /// 可选显式注入的英文辅助词库（缺席时回退默认全局词库）
+    pub english_suggester: Option<&'a crate::custom_phrase::EnglishSuggestionManager>,
 }
 
 impl Default for BeamDecodeOptions<'_> {
@@ -125,6 +127,7 @@ impl Default for BeamDecodeOptions<'_> {
             last_commit_context: None,
             active_app: None,
             tech_scale: 0.40,
+            english_suggester: None,
         }
     }
 }

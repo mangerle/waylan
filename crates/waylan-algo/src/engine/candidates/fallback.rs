@@ -12,7 +12,7 @@ use crate::decoder::{
 use crate::engine::AlgoEngine;
 use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::types::{AlgoCandidate, CandidateTier, FuzzyConfig};
-use waylan_core::config::TypoCorrectionRules;
+use waylan_core::models::TypoCorrectionRules;
 
 /// 未开启模糊音时，模糊整词需领先当前精确最高分至少该阈值才触发兜底
 const FUZZY_FALLBACK_LEAD: i64 = 6_000;

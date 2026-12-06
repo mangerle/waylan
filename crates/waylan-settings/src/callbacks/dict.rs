@@ -33,7 +33,7 @@ pub struct LexiconStatsBundle {
 
 /// 统计与装载词库信息到窗口（耗时的 WAL 重放与系统词典扫描均卸载至后台线程执行，保障窗口秒开）
 pub fn populate_lexicon_statistics(window: &SettingsWindow) -> LexiconStatsBundle {
-    let phrase_path = CustomPhraseManager::default_path();
+    let phrase_path = waylan_config::user_phrases_path();
     let phrase_manager = CustomPhraseManager::load_or_init(&phrase_path);
     let phrases_data: Vec<PhraseItem> = phrase_manager
         .all_entries()

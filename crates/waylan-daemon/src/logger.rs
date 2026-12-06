@@ -185,7 +185,7 @@ pub fn log_file_path() -> PathBuf {
         return PathBuf::from(custom_path);
     }
 
-    waylan_core::config::user_state_dir().join("waylan.log")
+    waylan_config::user_state_dir().join("waylan.log")
 }
 
 #[cfg(test)]

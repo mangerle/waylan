@@ -7,6 +7,7 @@ description = "微澜 (WayLan) IBus 协议客户端与 D-Bus 输入法引擎服�
 
 [dependencies]
 waylan-core = { path = "../waylan-core" }
+waylan-config = { path = "../waylan-config" }
 waylan-engine = { path = "../waylan-engine" }
 waylan-sys = { path = "../waylan-sys" }
 zbus.workspace = true
@@ -17,3 +18,6 @@ rustix.workspace = true
 parking_lot.workspace = true
 serde_json.workspace = true
 futures-util = "0.3"
+
+[dev-dependencies]
+tempfile.workspace = true

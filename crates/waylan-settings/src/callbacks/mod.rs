@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 
 use crate::SettingsWindow;
 use crate::sync::{sync_config_to_window, update_config_from_window};

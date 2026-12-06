@@ -8,9 +8,8 @@
 use crate::custom_phrase::{
     CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
 };
-use crate::evaluator::DateTimeEvaluator;
 use crate::opencc::OpenCcDict;
-use crate::types::{AlgoCandidate, CandidateTier};
+use crate::types::{AlgoCandidate, AlgoConfig, CandidateTier};
 
 /// 候选扩展上下文
 pub struct ExtensionContext<'a> {
@@ -22,15 +21,22 @@ pub struct ExtensionContext<'a> {
     pub opencc: Option<&'a OpenCcDict>,
 }
 
+/// 特殊前缀模式分流器特型（如 V/U/I 模式，由上层引擎注入实现）
+pub trait SpecialModeDispatcher: Send + Sync + std::fmt::Debug {
+    /// 尝试按特殊模式进行前缀分流处理，命中则返回候选列表
+    fn try_dispatch(&self, raw_input: &str, config: &AlgoConfig) -> Option<Vec<AlgoCandidate>>;
+}
+
 /// 候选扩展项提供者特型 (Candidate Extension Provider)
 ///
 /// 遵循开闭原则 (OCP)，支持动态插拔不同类型的候选词扩展源。
-pub trait CandidateExtensionProvider {
+pub trait CandidateExtensionProvider: Send + Sync + std::fmt::Debug {
     /// 根据当前上下文生成扩展候选词并追加至输出缓冲区（推荐零分配实现）
     fn append_candidates(&self, ctx: &ExtensionContext<'_>, out: &mut Vec<AlgoCandidate>);
 }
 
 /// 用户自定义短语提供者（最高优先级，标记为 ProtectedEntity 置顶）
+#[derive(Debug)]
 pub struct CustomPhraseProvider<'a> {
     pub custom_phrases: &'a CustomPhraseManager,
 }
@@ -49,25 +55,8 @@ impl<'a> CandidateExtensionProvider for CustomPhraseProvider<'a> {
     }
 }
 
-/// 动态扩展功能提供者（日期、时间、干支等强相关功能卡片）
-pub struct DateTimeProvider;
-
-impl CandidateExtensionProvider for DateTimeProvider {
-    fn append_candidates(&self, ctx: &ExtensionContext<'_>, out: &mut Vec<AlgoCandidate>) {
-        if let Some(mut dynamic_cand) = DateTimeEvaluator::try_evaluate(ctx.raw_input) {
-            if let Some(opencc) = ctx.opencc {
-                dynamic_cand.text = opencc.convert_text(&dynamic_cand.text);
-                for sub in &mut dynamic_cand.sub_candidates {
-                    *sub = opencc.convert_text(sub);
-                }
-            }
-            dynamic_cand.consumed_len = Some(ctx.raw_input.len());
-            out.push(dynamic_cand);
-        }
-    }
-}
-
 /// 英文单词联想建议提供者（次要辅助建议，至多取 1 项避免污染候选列表）
+#[derive(Debug)]
 pub struct EnglishSuggesterProvider<'a> {
     pub english_suggester: &'a EnglishSuggestionManager,
 }
@@ -89,6 +78,7 @@ impl<'a> CandidateExtensionProvider for EnglishSuggesterProvider<'a> {
 }
 
 /// 符号与表情联想建议提供者（次要辅助建议，至多取 1 项）
+#[derive(Debug)]
 pub struct SymbolSuggesterProvider<'a> {
     pub symbol_suggester: &'a SymbolSuggestionManager,
 }

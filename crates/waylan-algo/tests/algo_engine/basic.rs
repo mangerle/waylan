@@ -20,23 +20,6 @@ fn test_engine_end_to_end_xian() {
 }
 
 #[test]
-fn test_engine_v_mode() {
-    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
-    for ch in "v20*5".chars() {
-        engine.push_char(ch);
-    }
-
-    let candidates = engine.candidates();
-    assert!(!candidates.is_empty());
-    assert_eq!(candidates[0].text, "100");
-
-    let (text, remaining) = engine.select_candidate(0, 1_700_000_000).expect("选词");
-    assert_eq!(text, "100");
-    assert_eq!(remaining, 0);
-    assert!(engine.raw_input().is_empty());
-}
-
-#[test]
 fn test_engine_select_and_partial_commit() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
     for ch in "wo'men".chars() {
@@ -61,26 +44,6 @@ fn test_engine_women_exact_first_and_preedit() {
     assert_eq!(candidates[0].text, "我们");
     // 预编辑文本必须智能显示为 "wo'men"
     assert_eq!(engine.formatted_preedit(), "wo'men");
-}
-
-#[test]
-fn test_engine_dynamic_date_expand_and_select() {
-    let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
-    for ch in "riqi".chars() {
-        engine.push_char(ch);
-    }
-
-    let candidates = engine.candidates();
-    assert!(candidates.len() >= 2);
-    // 验证第 2 位为可展开的动态日期功能项
-    assert!(candidates[1].text.contains('年'));
-    assert!(candidates[1].is_expandable);
-    assert_eq!(candidates[1].sub_candidates.len(), 7);
-
-    // 验证二级卡片子项选择并消费拼音
-    let (chosen_text, remaining) = engine.select_expanded_item(1, 2).expect("选择连字符日期");
-    assert!(chosen_text.contains('-'));
-    assert_eq!(remaining, 0);
 }
 
 #[test]

@@ -7,8 +7,9 @@
 //!   简繁转换词库采用按需懒加载，未启用繁体输出时不占用守护进程启动内存与解析耗时。
 //! - **代价与局限**：外部更新辅助词库时需经由资源包中继；首次触发繁体转换时存在一次性词库载入延迟。
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
+use super::extension::{CandidateExtensionProvider, SpecialModeDispatcher};
 use crate::custom_phrase::{
     AuxiliaryDict, CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
 };
@@ -29,8 +30,12 @@ pub struct LexiconResources {
     pub symbol_suggester: Arc<SymbolSuggestionManager>,
     /// 专有名词与实体保护管理器
     pub entity_manager: EntityProtectionManager,
-    /// 简繁转换两级词库引擎（STPhrases + STCharacters，按需懒加载）
-    opencc_dict: OnceLock<Arc<OpenCcDict>>,
+    /// 简繁转换两级词库引擎（STPhrases + STCharacters，支持上层显式注入与热重载替换）
+    opencc_dict: Option<Arc<OpenCcDict>>,
+    /// 可选外部特殊前缀模式分流器（如 V/U/I 模式）
+    pub special_mode_dispatcher: Option<Arc<dyn SpecialModeDispatcher>>,
+    /// 外部注册的候选词扩展源（如日期时间扩展卡片等）
+    pub external_extensions: Vec<Arc<dyn CandidateExtensionProvider>>,
 }
 
 impl LexiconResources {
@@ -42,7 +47,9 @@ impl LexiconResources {
             english_suggester: EnglishSuggestionManager::default_global(),
             symbol_suggester: SymbolSuggestionManager::default_global(),
             entity_manager: EntityProtectionManager::new(),
-            opencc_dict: OnceLock::new(),
+            opencc_dict: None,
+            special_mode_dispatcher: None,
+            external_extensions: Vec::new(),
         }
     }
 
@@ -54,7 +61,6 @@ impl LexiconResources {
     /// 载入外部辅助与混输二进制词库（包含英文词库与符号表情库）
     pub fn load_auxiliary_dict(&mut self, dict: AuxiliaryDict) {
         let eng = Arc::new(EnglishSuggestionManager::from_words(dict.english_words));
-        EnglishSuggestionManager::set_active_global(eng.clone());
         self.english_suggester = eng;
         self.symbol_suggester = Arc::new(SymbolSuggestionManager::from_symbols(dict.symbols));
     }
@@ -65,14 +71,21 @@ impl LexiconResources {
         english: Arc<EnglishSuggestionManager>,
         symbols: Arc<SymbolSuggestionManager>,
     ) {
-        EnglishSuggestionManager::set_active_global(english.clone());
         self.english_suggester = english;
         self.symbol_suggester = symbols;
     }
 
-    /// 获取简繁转换词典（按需懒加载，未启用繁体输出时不占用启动内存与解析耗时）
+    /// 显式注入简繁转换词典实例（支持热重载替换）
+    pub fn set_opencc_dict(&mut self, dict: Arc<OpenCcDict>) {
+        self.opencc_dict = Some(dict);
+    }
+
+    /// 获取简繁转换词典（优先返回已显式注入的实例，否则回退至全局默认词典）
     pub fn opencc_dict(&self) -> &OpenCcDict {
-        self.opencc_dict.get_or_init(OpenCcDict::global)
+        match &self.opencc_dict {
+            Some(dict) => dict.as_ref(),
+            None => OpenCcDict::global_ref(),
+        }
     }
 
     /// 获取当前生效的高频英文混输词目数量

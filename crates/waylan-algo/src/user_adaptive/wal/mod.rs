@@ -26,6 +26,7 @@ use crate::error::AlgoError;
 use crate::user_adaptive::UserAdaptiveModel;
 use handle::OpenedWalFile;
 use lock::ProcessFileLock;
+pub use lock::{WalLockProvider, register_wal_lock_provider};
 
 pub use async_writer::AsyncWalWriter;
 pub use compactor::compact_model;

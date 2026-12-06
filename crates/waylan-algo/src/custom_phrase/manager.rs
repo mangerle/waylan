@@ -3,11 +3,20 @@
 //! 支持用户在纯文本文件 (~/.config/waylan/phrases.txt) 中维护个性化快捷短语。
 //! 格式支持 "缩写=展开短语" 或 "缩写 展开短语"（如 mymail=abc@domain.com）。
 
-use super::dynamic_macro::expand_dynamic_macros;
 use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
+
+/// 自定义短语动态宏展开器契约（由上层运行时注入具体实现，算法库保持纯静态查表）
+pub trait PhraseMacroExpander: Send + Sync + std::fmt::Debug {
+    /// 展开短语模板中的动态宏指令（如日期、时间等）
+    fn expand(&self, template: &str) -> String;
+}
+
+/// 自定义短语文件体积上限（16 MiB）
+const MAX_PHRASE_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// 用户自定义短语管理器
 ///
@@ -19,6 +28,8 @@ use std::path::{Path, PathBuf};
 pub struct CustomPhraseManager {
     /// 缩写代码到短语列表的映射
     phrases: HashMap<String, Vec<String>>,
+    /// 可选的动态宏展开器（由上层注入）
+    macro_expander: Option<Arc<dyn PhraseMacroExpander>>,
 }
 
 impl CustomPhraseManager {
@@ -26,14 +37,13 @@ impl CustomPhraseManager {
     pub fn new() -> Self {
         Self {
             phrases: HashMap::new(),
+            macro_expander: None,
         }
     }
 
-    /// 获取默认自定义短语配置文件路径
-    pub fn default_path() -> PathBuf {
-        waylan_core::config::user_config_dir()
-            .map(|dir| dir.join("phrases.txt"))
-            .unwrap_or_else(|| PathBuf::from("phrases.txt"))
+    /// 注入自定义短语动态宏展开器
+    pub fn set_macro_expander(&mut self, expander: Arc<dyn PhraseMacroExpander>) {
+        self.macro_expander = Some(expander);
     }
 
     /// 从文件加载自定义短语，若不存在可自动创建模板
@@ -43,9 +53,7 @@ impl CustomPhraseManager {
     pub fn load_or_init(path: &Path) -> Self {
         let mut manager = Self::new();
         if path.exists() {
-            if let Err(e) =
-                crate::fs_guard::ensure_within_limit(path, waylan_core::MAX_PHRASE_FILE_BYTES)
-            {
+            if let Err(e) = crate::fs_guard::ensure_within_limit(path, MAX_PHRASE_FILE_BYTES) {
                 log::warn!("[算法引擎] 跳过加载异常体积的自定义短语文件: {}", e);
                 return manager;
             }
@@ -145,7 +153,10 @@ impl CustomPhraseManager {
         let key = code.to_lowercase();
         if let Some(list) = self.phrases.get(&key) {
             for text in list {
-                let expanded = expand_dynamic_macros(text);
+                let expanded = match &self.macro_expander {
+                    Some(expander) => expander.expand(text),
+                    None => text.clone(),
+                };
                 candidates.push(
                     AlgoCandidate::new(expanded, code, 9_999_999)
                         .with_tier(CandidateTier::ExactWord),

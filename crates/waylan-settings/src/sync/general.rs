@@ -1,7 +1,7 @@
 //! 常规输入模式、快捷键、候选排版与主题状态双向同步模块
 
 use crate::SettingsWindow;
-use waylan_core::config::{
+use waylan_config::{
     AppConfig, CandidateDensity, CandidateIndexStyle, CandidateOrientation, CandidateThemePreset,
     CandidateWindowMode, DesktopConfig, FuzzyPinyinRules, PageKeys, PinyinConfig, ShortcutConfig,
     SwitchKey, TrayDisplayMode, UiConfig, UiIndexEnum, normalize_shortcut_text,

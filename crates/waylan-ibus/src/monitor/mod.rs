@@ -64,11 +64,14 @@ fn handle_config_reload_event(
     *last_reload_instant = now;
 
     if let Some(ref reloader) = params.config_reloader {
+        // 1. 锁外执行磁盘配置读取与词库预加载，绝不阻塞 D-Bus 按键响应
+        let prepared = reloader.prepare_reload();
+        // 2. 持锁临界区内仅做微秒级内存替换
         let should_restart = {
             let mut guard = shared_core.lock();
-            reloader.reload(&mut guard)
+            reloader.reload_with_prepared(&mut guard, prepared)
         };
-        // 核心互斥锁 guard 已经彻底析构释放，在临界区外安全执行外部命令或 I/O，绝不阻塞打字按键
+        // 3. 临界区外安全执行外部命令或 I/O
         reloader.post_reload();
         if should_restart {
             info!("[微澜 IBus] 热重载检测到指示器形态变更，正在触发平滑自重启...");

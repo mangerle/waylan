@@ -1,13 +1,11 @@
 use super::AuxiliaryDict;
 use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, OnceLock};
 
 static DEFAULT_AUX_DICT: OnceLock<Option<AuxiliaryDict>> = OnceLock::new();
 static DEFAULT_ENGLISH_MANAGER: OnceLock<Arc<EnglishSuggestionManager>> = OnceLock::new();
-static ACTIVE_ENGLISH_MANAGER: OnceLock<RwLock<Arc<EnglishSuggestionManager>>> = OnceLock::new();
 static DEFAULT_SYMBOL_MANAGER: OnceLock<Arc<SymbolSuggestionManager>> = OnceLock::new();
-static ACTIVE_SYMBOL_MANAGER: OnceLock<RwLock<Arc<SymbolSuggestionManager>>> = OnceLock::new();
 
 fn default_aux_dict() -> Option<&'static AuxiliaryDict> {
     DEFAULT_AUX_DICT
@@ -55,22 +53,6 @@ impl EnglishSuggestionManager {
                 Arc::new(Self::new())
             })
             .clone()
-    }
-
-    /// 获取当前激活的共享英文词库管理器（未设置外部词库时回退到内置默认词库）
-    pub fn active_or_default() -> Arc<Self> {
-        let lock = ACTIVE_ENGLISH_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
-        lock.read()
-            .map(|guard| guard.clone())
-            .unwrap_or_else(|_| Self::default_global())
-    }
-
-    /// 更新当前激活的共享英文词库管理器，供词图级中英混输直接复用外部完整词库
-    pub fn set_active_global(manager: Arc<Self>) {
-        let lock = ACTIVE_ENGLISH_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
-        if let Ok(mut guard) = lock.write() {
-            *guard = manager;
-        }
     }
 
     /// $O(1)$ 零分配精确查询小写英文词条，返回 `(原始大小写词面, 基础词频)`
@@ -219,22 +201,6 @@ impl SymbolSuggestionManager {
             .clone()
     }
 
-    /// 获取当前激活的共享符号表情管理器（未加载外部词库时回退到默认实例）
-    pub fn active_or_default() -> Arc<Self> {
-        let lock = ACTIVE_SYMBOL_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
-        lock.read()
-            .map(|guard| guard.clone())
-            .unwrap_or_else(|_| Self::default_global())
-    }
-
-    /// 更新当前激活的共享符号表情管理器
-    pub fn set_active_global(manager: Arc<Self>) {
-        let lock = ACTIVE_SYMBOL_MANAGER.get_or_init(|| RwLock::new(Self::default_global()));
-        if let Ok(mut guard) = lock.write() {
-            *guard = manager;
-        }
-    }
-
     /// 按拼音检索最匹配的 Emoji 符号（过滤纯 ASCII 颜文字）
     pub fn lookup_emoji(&self, pinyin: &str) -> Option<&str> {
         let key: String = pinyin
@@ -308,8 +274,6 @@ pub fn load_auxiliary_managers_from_paths(
         {
             let en = Arc::new(EnglishSuggestionManager::from_words(dict.english_words));
             let sym = Arc::new(SymbolSuggestionManager::from_symbols(dict.symbols));
-            EnglishSuggestionManager::set_active_global(Arc::clone(&en));
-            SymbolSuggestionManager::set_active_global(Arc::clone(&sym));
             return (en, sym);
         }
     }

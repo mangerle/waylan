@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use waylan_algo::AlgoEngine;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_ui::CandidateBoxRenderer;
 use waylan_wayland::{WaylandCapabilities, WaylandSessionOptions, run_wayland_session};
 

@@ -4,7 +4,7 @@ use super::constants::{
     KEY_COMMA, KEY_DOT, KEY_EQUAL, KEY_LEFTBRACE, KEY_MINUS, KEY_PAGEDOWN, KEY_PAGEUP,
     KEY_RIGHTBRACE,
 };
-use crate::config::PageKeys;
+use crate::models::PageKeys;
 
 /// 候选词翻页快捷键配置模式（支持多选同时生效）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

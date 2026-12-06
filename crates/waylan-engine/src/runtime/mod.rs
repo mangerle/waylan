@@ -12,14 +12,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::SyncSender;
 
 use waylan_algo::AlgoEngine;
-use waylan_core::config::DesktopConfig;
+use waylan_config::AppConfig;
+use waylan_config::DesktopConfig;
 use waylan_core::input::VoiceProvider;
 use waylan_core::state::SharedInputFlags;
-use waylan_core::{
-    AppConfig, CandidateIndexStyle, CandidateOrientation, InputMode, ParsedShortcut,
-};
+use waylan_core::{CandidateIndexStyle, CandidateOrientation, InputMode, ParsedShortcut};
 
 pub mod candidate_builder;
+pub mod domain_router;
 pub mod key_dispatcher;
 pub mod state_sync;
 pub mod types;
@@ -30,6 +30,7 @@ pub mod window_tracker;
 mod tests;
 
 pub use candidate_builder::{CandidateBoxBuildOptions, build_common_candidate_box_state};
+pub use domain_router::{DomainRouter, DomainRouterConfig};
 pub use types::{CandidateCommitOutcome, CandidateSelectTarget, ProcessKeyEventParams};
 pub use window_tracker::WindowModeTracker;
 
@@ -49,6 +50,10 @@ pub struct ImeRuntime {
     pub terminal_apps: Vec<String>,
     /// 自定义默认使用英文模式的应用标识列表（如 code、zed、idea、obsidian）
     pub default_english_apps: Vec<String>,
+    /// 动态场景路由配置（开发应用、社交应用与代码语境关键词）
+    domain_router_config: DomainRouterConfig,
+    /// 当前活跃宿主应用标识（供场景权重评估）
+    active_app: Option<String>,
     /// 候选词序号显示风格
     candidate_index_style: CandidateIndexStyle,
     /// 候选框排列方向
@@ -85,6 +90,15 @@ impl ImeRuntime {
             terminal_default_english: true,
             terminal_apps: DesktopConfig::default().terminal_apps,
             default_english_apps: Vec::new(),
+            domain_router_config: {
+                let d = DesktopConfig::default();
+                DomainRouterConfig {
+                    dev_apps: d.dev_apps,
+                    chat_apps: d.chat_apps,
+                    code_cues: d.code_cues,
+                }
+            },
+            active_app: None,
             candidate_index_style: CandidateIndexStyle::default(),
             candidate_orientation: CandidateOrientation::default(),
             is_protected_context: false,
@@ -239,7 +253,17 @@ impl ImeRuntime {
 
     /// 热重载应用程序配置与词库资源（使输入法交互运行时自闭环更新）
     pub fn reload_config(&mut self, cfg: &AppConfig) {
-        crate::factory::reload_engine_resources(&mut self.core.engine, cfg);
+        let prepared = crate::factory::prepare_engine_resources(cfg);
+        self.apply_prepared_config(cfg, prepared);
+    }
+
+    /// 应用已在互斥锁外预加载完成的配置与词库资源（临界区内仅执行内存替换，避免阻塞按键）
+    pub fn apply_prepared_config(
+        &mut self,
+        cfg: &AppConfig,
+        prepared: crate::factory::PreparedEngineResources,
+    ) {
+        crate::factory::apply_prepared_resources(&mut self.core.engine, prepared);
 
         self.core.shift_sm.set_toggle_key(cfg.shortcuts.switch_key);
         self.core
@@ -266,6 +290,11 @@ impl ImeRuntime {
         self.terminal_apps = cfg.desktop.terminal_apps.clone();
         self.default_english_apps = cfg.desktop.default_english_apps.clone();
         self.window_mode_memory = cfg.desktop.window_mode_memory;
+        self.domain_router_config = DomainRouterConfig {
+            dev_apps: cfg.desktop.dev_apps.clone(),
+            chat_apps: cfg.desktop.chat_apps.clone(),
+            code_cues: cfg.desktop.code_cues.clone(),
+        };
 
         // 语音配置同步
         if let Some(ref mut vm) = self.voice_manager {
@@ -309,7 +338,10 @@ impl ImeRuntime {
 
     /// 窗口获得焦点时切换当前活动上下文并恢复该窗口记录的基础模式
     pub fn focus_window(&mut self, window_id: &str, app_name: Option<&str>) {
+        self.active_app = app_name.map(ToString::to_string);
         self.core.engine.set_active_app(app_name);
+        let weights = DomainRouter::evaluate(app_name, None, &self.domain_router_config);
+        self.core.engine.set_domain_weights(weights);
         let base_mode = self.window_tracker.focus_window_with_policy(
             window_id,
             window_tracker::FocusWindowPolicy {

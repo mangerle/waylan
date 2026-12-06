@@ -1,7 +1,6 @@
 pub mod adaptive;
 pub mod candidates;
 pub mod composition_buffer;
-pub mod domain_router;
 pub(crate) mod emoji;
 pub mod extension;
 pub mod resources;
@@ -12,10 +11,9 @@ mod tests;
 
 pub use adaptive::UserAdaptiveState;
 pub use composition_buffer::CompositionBuffer;
-pub use domain_router::{DomainRouter, DomainRouterConfig, DomainWeights};
 pub use extension::{
-    CandidateExtensionProvider, CustomPhraseProvider, DateTimeProvider, EnglishSuggesterProvider,
-    ExtensionContext, ExtensionPipeline, SymbolSuggesterProvider,
+    CandidateExtensionProvider, CustomPhraseProvider, EnglishSuggesterProvider, ExtensionContext,
+    ExtensionPipeline, SpecialModeDispatcher, SymbolSuggesterProvider,
 };
 pub use resources::LexiconResources;
 pub use waylan_core::PanguSpacing;
@@ -29,7 +27,7 @@ use crate::custom_phrase::AuxiliaryDict;
 use crate::decoder::{IncrementalBeamCache, LatticeOptions, SyllableLattice};
 use crate::error::AlgoError;
 use crate::table::LexiconTable;
-use crate::types::{AlgoCandidate, AlgoConfig, ImportedDictEntry};
+use crate::types::{AlgoCandidate, AlgoConfig, DomainWeights, ImportedDictEntry};
 
 /// 微澜统一核心算法引擎门面 (AlgoEngine)
 ///
@@ -61,6 +59,8 @@ pub struct AlgoEngine {
     pub(crate) prepared_up_to: usize,
     /// 当前宿主应用标识（用于应用级词频亲和度加权）
     pub(crate) active_app: Option<String>,
+    /// 当前会话动态领域路由权重（由上层运行时按宿主上下文注入）
+    pub(crate) domain_weights: DomainWeights,
 }
 
 impl AlgoEngine {
@@ -76,6 +76,24 @@ impl AlgoEngine {
         self.resources.register_entity(entity);
     }
 
+    /// 注入特殊前缀模式分流器（如 V/U/I 模式）
+    pub fn set_special_mode_dispatcher(&mut self, dispatcher: Arc<dyn SpecialModeDispatcher>) {
+        self.resources.special_mode_dispatcher = Some(dispatcher);
+    }
+
+    /// 注册外部候选词扩展提供者（如日期时间卡片扩展）
+    pub fn register_extension(&mut self, provider: Arc<dyn CandidateExtensionProvider>) {
+        self.resources.external_extensions.push(provider);
+    }
+
+    /// 注入自定义短语动态宏展开器
+    pub fn set_phrase_macro_expander(
+        &mut self,
+        expander: Arc<dyn crate::custom_phrase::PhraseMacroExpander>,
+    ) {
+        self.resources.custom_phrases.set_macro_expander(expander);
+    }
+
     /// 使用指定词典表与配置创建算法引擎
     pub fn new(table: LexiconTable, config: AlgoConfig) -> Self {
         Self {
@@ -88,6 +106,7 @@ impl AlgoEngine {
             beam_cache: IncrementalBeamCache::new(),
             prepared_up_to: 0,
             active_app: None,
+            domain_weights: DomainWeights::default(),
         }
     }
 
@@ -408,14 +427,19 @@ impl AlgoEngine {
         PanguSpacing::should_insert_pangu_space(prev_context, curr_commit)
     }
 
-    /// 评估当前宿主应用与上文语境的动态领域路由权重
+    /// 注入当前宿主应用与上下文计算出的动态领域路由权重
+    #[inline]
+    pub fn set_domain_weights(&mut self, weights: DomainWeights) {
+        if self.domain_weights != weights {
+            self.domain_weights = weights;
+            self.beam_cache.invalidate();
+        }
+    }
+
+    /// 获取当前生效的动态领域路由权重
     #[inline]
     pub fn domain_weights(&self) -> DomainWeights {
-        DomainRouter::evaluate(
-            self.active_app.as_deref(),
-            self.composition.surrounding_prefix.as_deref(),
-            &self.config.domain_router,
-        )
+        self.domain_weights
     }
 }
 

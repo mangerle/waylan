@@ -10,7 +10,7 @@ use crate::error::DaemonError;
 use crate::system::ShutdownCoordinator;
 use log::info;
 use waylan_algo::AlgoEngine;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_engine::{create_engine_with_table, load_lexicon_table};
 
 /// 构建算法引擎并加载全量汉字库、自定义短语与用户个性化词库
@@ -30,8 +30,7 @@ pub fn build_algo_engine(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_algo::AlgoConfig;
-    use waylan_core::config::FuzzyPinyinRules;
+    use waylan_config::FuzzyPinyinRules;
 
     #[test]
     fn test_build_algo_config_fuzzy_rules_inherited() {
@@ -50,7 +49,7 @@ mod tests {
             g_k: false,
         };
 
-        let algo_cfg = AlgoConfig::from(&cfg);
+        let algo_cfg = waylan_engine::algo_config_from_app(&cfg);
         assert!(algo_cfg.fuzzy.z_zh);
         assert!(!algo_cfg.fuzzy.c_ch);
         assert!(algo_cfg.fuzzy.s_sh);
@@ -65,7 +64,7 @@ mod tests {
         cfg.pinyin.fuzzy_pinyin = false;
         cfg.pinyin.fuzzy_rules.z_zh = true;
 
-        let algo_cfg = AlgoConfig::from(&cfg);
+        let algo_cfg = waylan_engine::algo_config_from_app(&cfg);
         assert!(
             !algo_cfg.fuzzy.z_zh,
             "当 fuzzy_pinyin 为 false 时所有规则均应处于关闭状态"

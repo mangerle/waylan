@@ -5,8 +5,8 @@
 //! - **核心优势**：在热路径中提供 `collect_default_extensions`，消除击键敏感循环内的堆微分配。
 
 use super::providers::{
-    CandidateExtensionProvider, CustomPhraseProvider, DateTimeProvider, EnglishSuggesterProvider,
-    ExtensionContext, SymbolSuggesterProvider,
+    CandidateExtensionProvider, CustomPhraseProvider, EnglishSuggesterProvider, ExtensionContext,
+    SymbolSuggesterProvider,
 };
 use crate::engine::resources::LexiconResources;
 use crate::types::AlgoCandidate;
@@ -31,7 +31,6 @@ impl<'a> ExtensionPipeline<'a> {
                 Box::new(CustomPhraseProvider {
                     custom_phrases: &resources.custom_phrases,
                 }),
-                Box::new(DateTimeProvider),
                 Box::new(EnglishSuggesterProvider {
                     english_suggester: &resources.english_suggester,
                 }),
@@ -52,7 +51,9 @@ impl<'a> ExtensionPipeline<'a> {
             custom_phrases: &resources.custom_phrases,
         }
         .append_candidates(ctx, out);
-        DateTimeProvider.append_candidates(ctx, out);
+        for ext in &resources.external_extensions {
+            ext.append_candidates(ctx, out);
+        }
         EnglishSuggesterProvider {
             english_suggester: &resources.english_suggester,
         }

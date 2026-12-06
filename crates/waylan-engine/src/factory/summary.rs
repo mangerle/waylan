@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::table::CompactMmapLexicon;
 use waylan_algo::user_adaptive::UserAdaptiveModel;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 
 use super::loader::load_auxiliary_dict;
 

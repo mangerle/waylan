@@ -298,7 +298,8 @@ mod tests {
 
     #[test]
     fn test_ui_snapshot_date_tab_expansion() {
-        let engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+        let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+        waylan_engine::extensions::attach_standard_extensions(&mut engine);
         let mut core = IbusSessionCore::new(engine);
 
         // 模拟输入 "riqi"

@@ -1,7 +1,7 @@
 //! 拼音音节格数据结构与边类型定义
 
 use crate::types::FuzzyConfig;
-use waylan_core::config::TypoCorrectionRules;
+use waylan_core::models::TypoCorrectionRules;
 
 /// 容错边细分类别
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

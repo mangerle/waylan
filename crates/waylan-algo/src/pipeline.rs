@@ -53,26 +53,27 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
         return false;
     };
 
-    // 提取单次纠错候选的最高分
-    let best_typo = candidates
-        .iter()
-        .filter(|c| c.tier == CandidateTier::TypoCorrection && c.typo_count == 1)
-        .map(|c| c.score)
-        .max();
+    // 单次线性扫描同时提取单次纠错最高分、正常句法最高分与精确整词存在性
+    let mut best_typo: Option<u32> = None;
+    let mut best_mixed: Option<u32> = None;
+    let mut has_exact_word = false;
 
-    let Some(typo_score) = best_typo else {
-        return false;
-    };
+    for c in candidates {
+        match c.tier {
+            CandidateTier::TypoCorrection if c.typo_count == 1 => {
+                best_typo = Some(best_typo.map_or(c.score, |m| m.max(c.score)));
+            }
+            CandidateTier::SentenceViterbi if c.typo_count == 0 => {
+                best_mixed = Some(best_mixed.map_or(c.score, |m| m.max(c.score)));
+            }
+            CandidateTier::ExactWord => {
+                has_exact_word = true;
+            }
+            _ => {}
+        }
+    }
 
-    // 提取混拼/正常句法候选的最高分（不依赖 comment 是否填充，覆盖多词拼句）
-    let best_mixed = candidates
-        .iter()
-        .filter(|c| c.tier == CandidateTier::SentenceViterbi && c.typo_count == 0)
-        .map(|c| c.score)
-        .max();
-
-    // 仅在真实存在 SentenceViterbi 候选被压制时，才允许单次纠错按分数竞争；若无则不触发（如纯简拼 bj）
-    let Some(mixed_score) = best_mixed else {
+    let (Some(typo_score), Some(mixed_score)) = (best_typo, best_mixed) else {
         return false;
     };
 
@@ -82,9 +83,6 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
     } else {
         // 合法全拼（如 nihaao -> ni'ha'ao 或 yingai -> yin'gai）下，若不存在精确整词且 1-edit 纠错
         // 显著碾压低分拆字/模糊句 20,000+ 分（如 你好 vs 你哈奥、应该 vs 因该），同样允许提权
-        let has_exact_word = candidates
-            .iter()
-            .any(|c| c.tier == CandidateTier::ExactWord);
         !has_exact_word && typo_score >= mixed_score.saturating_add(20_000)
     }
 }
@@ -194,13 +192,23 @@ pub struct CandidatePipeline;
 
 /// 格式化延迟拼音注释：短词展示完整 `(pinyin)`，长句仅提取与原输入不同的修正音节（最多 2 个）
 fn format_compact_deferred_comment(pinyin: &str, raw_input: Option<&str>) -> Option<String> {
-    let syls: Vec<&str> = pinyin.split('\'').filter(|s| !s.is_empty()).collect();
-    if syls.len() <= 3 || pinyin.len() <= 14 {
+    let syl_count = pinyin.split('\'').filter(|s| !s.is_empty()).count();
+    if syl_count <= 3 || pinyin.len() <= 14 {
         return Some(format!("({pinyin})"));
     }
     let Some(raw) = raw_input else {
         return Some(format!("({pinyin})"));
     };
+    // 快速短路：绝大多数正常输入忽略隔音符后与拼音完全一致，零堆分配直接返回 None
+    if raw
+        .bytes()
+        .filter(|&b| b != b'\'' && b.is_ascii_alphabetic())
+        .map(|b| b.to_ascii_lowercase())
+        .eq(pinyin.bytes().filter(|&b| b != b'\''))
+    {
+        return None;
+    }
+    let syls: Vec<&str> = pinyin.split('\'').filter(|s| !s.is_empty()).collect();
     let raw_clean: String = raw
         .bytes()
         .filter(|&b| b != b'\'' && b.is_ascii_alphabetic())

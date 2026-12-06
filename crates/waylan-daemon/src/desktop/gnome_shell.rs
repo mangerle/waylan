@@ -5,9 +5,9 @@
 //! - **核心优势**：消除重复代码，保障单一真相源，避免输入源覆盖与子进程超时隐患。
 //!   配置到扩展意图的映射集中在本模块，`waylan-sys` 保持不感知应用配置层。
 
-use waylan_core::config::AppConfig;
-pub use waylan_sys::desktop::GnomeExtensionIntent;
-use waylan_sys::desktop::{
+use waylan_config::AppConfig;
+pub use waylan_ibus::desktop::GnomeExtensionIntent;
+use waylan_ibus::desktop::{
     WAYLAN_GNOME_EXTENSION_UUID, WAYLAN_IBUS_SOURCE_ENTRY, enqueue_desktop_task,
     ensure_gnome_extension_files, ensure_input_source_prioritized, is_gnome_desktop,
     set_gnome_extension_enabled,
@@ -56,7 +56,7 @@ pub fn gnome_extension_intent(cfg: &AppConfig) -> GnomeExtensionIntent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::config::CandidateWindowMode;
+    use waylan_config::CandidateWindowMode;
 
     #[test]
     fn test_intent_requires_extension_for_custom_candidate_view() {

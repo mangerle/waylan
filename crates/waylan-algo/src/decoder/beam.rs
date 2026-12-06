@@ -367,7 +367,14 @@ fn advance_beam(
     } else {
         ctx.options.beam_width
     };
-    let english_suggester = EnglishSuggestionManager::active_or_default();
+    let default_en;
+    let english_suggester = match ctx.options.english_suggester {
+        Some(en) => en,
+        None => {
+            default_en = EnglishSuggestionManager::default_global();
+            default_en.as_ref()
+        }
+    };
     let run_cache = AlphaRunPinyinCache::new(&ctx.lattice.raw);
     let mut prune_scratch = BeamPruneScratch::with_default_capacity();
     for pos in ws.loop_start..len {
@@ -411,7 +418,7 @@ fn advance_beam(
         append_english_lexicon_edges(
             ctx.lattice,
             pos,
-            &english_suggester,
+            english_suggester,
             &run_cache,
             &mut matches,
         );

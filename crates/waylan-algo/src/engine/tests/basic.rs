@@ -84,6 +84,43 @@ fn test_dynamic_adjust_freq_configuration() {
     );
 }
 
+#[derive(Debug)]
+struct MockExpandableProvider;
+
+impl crate::engine::CandidateExtensionProvider for MockExpandableProvider {
+    fn append_candidates(
+        &self,
+        ctx: &crate::engine::ExtensionContext<'_>,
+        out: &mut Vec<crate::types::AlgoCandidate>,
+    ) {
+        if ctx.raw_input == "riqi" {
+            out.push(
+                crate::types::AlgoCandidate::new("2026年10月9日", "riqi", 999_999)
+                    .with_sub_candidates(vec![
+                        "2026年10月9日".to_string(),
+                        "2026-10-09".to_string(),
+                    ]),
+            );
+        }
+    }
+}
+
+#[derive(Debug)]
+struct MockSpecialDispatcher;
+
+impl crate::engine::SpecialModeDispatcher for MockSpecialDispatcher {
+    fn try_dispatch(
+        &self,
+        raw_input: &str,
+        _config: &AlgoConfig,
+    ) -> Option<Vec<crate::types::AlgoCandidate>> {
+        if let Some(expr) = raw_input.strip_prefix('v') {
+            return Some(vec![crate::types::AlgoCandidate::new("5", expr, 99_000)]);
+        }
+        None
+    }
+}
+
 #[test]
 fn test_pagination_truncate_and_last_page_guard() {
     let config = AlgoConfig {
@@ -91,6 +128,7 @@ fn test_pagination_truncate_and_last_page_guard() {
         ..Default::default()
     };
     let mut engine = AlgoEngine::with_sample_data(config);
+    engine.register_extension(std::sync::Arc::new(MockExpandableProvider));
 
     for ch in "riqi".chars() {
         engine.push_char(ch);
@@ -199,6 +237,8 @@ fn test_engine_persist_and_drop_saves_user_dict() {
 #[test]
 fn test_special_and_traditional_candidates_do_not_pollute_user_dict() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.register_extension(std::sync::Arc::new(MockExpandableProvider));
+    engine.set_special_mode_dispatcher(std::sync::Arc::new(MockSpecialDispatcher));
 
     // 1. 选中动态日期扩展项不应写入用户词库
     for ch in "riqi".chars() {

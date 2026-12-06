@@ -16,7 +16,7 @@ use voice::{sync_voice_to_window, update_voice_from_window};
 pub(crate) use voice_models::sync_asr_models_to_window;
 
 use crate::SettingsWindow;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 
 /// 将 AppConfig 数据应用到 Slint 界面属性
 pub fn sync_config_to_window(window: &SettingsWindow, cfg: &AppConfig) {
@@ -41,7 +41,7 @@ pub fn extract_config_from_window(window: &SettingsWindow) -> AppConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::config::{
+    use waylan_config::{
         CandidateDensity, CandidateIndexStyle, CandidateThemePreset, CandidateWindowMode,
         DesktopConfig, PinyinConfig, TrayDisplayMode, UiConfig, VoiceVisualEffect,
     };

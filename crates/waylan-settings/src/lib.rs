@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 
 use crate::callbacks::{
     SettingsCallbacksContext, populate_lexicon_statistics, register_settings_callbacks,
@@ -76,8 +76,8 @@ pub fn run_settings_gui() -> Result<(), SettingsError> {
     // 注册全局快捷键按键捕获与格式化回调
     let shortcut_helper = window.global::<ShortcutHelper>();
     shortcut_helper.on_format_key(|ctrl, alt, shift, meta, text| {
-        let modifiers = waylan_core::config::KeyModifiers::new(ctrl, alt, shift, meta);
-        match waylan_core::config::format_key_combination(&modifiers, text.as_str()) {
+        let modifiers = waylan_config::KeyModifiers::new(ctrl, alt, shift, meta);
+        match waylan_config::format_key_combination(&modifiers, text.as_str()) {
             Some(formatted) => SharedString::from(formatted),
             None => SharedString::from(""),
         }
@@ -109,7 +109,7 @@ pub fn run_settings_gui() -> Result<(), SettingsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::config::{
+    use waylan_config::{
         CandidateDensity, CandidateIndexStyle, CandidateOrientation, CandidateThemePreset,
         CandidateWindowMode, DesktopConfig, FuzzyPinyinRules, PageKeys, PinyinConfig,
         ShortcutConfig, SwitchKey, ThemeMode, TypoCorrectionRules, UiConfig,

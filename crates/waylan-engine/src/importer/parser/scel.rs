@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use log::warn;
 use waylan_algo::types::ImportedDictEntry;
-use waylan_core::MAX_IMPORT_FILE_BYTES;
+use waylan_config::MAX_IMPORT_FILE_BYTES;
 
 use crate::error::DictImportError;
 

@@ -80,6 +80,54 @@ pub fn try_acquire_lock_at_path(lock_path: &Path) -> io::Result<Option<SingleIns
     }
 }
 
+/// 跨进程文件排他与共享锁守卫 (RAII)，用于多进程读写 WAL 等共享数据文件
+pub struct ProcessFileLock {
+    file: File,
+}
+
+impl ProcessFileLock {
+    /// 获取跨进程排他锁（写锁，互斥阻塞）
+    pub fn acquire_exclusive(path: &Path) -> io::Result<Self> {
+        Self::acquire_internal(path, FlockOperation::LockExclusive)
+    }
+
+    /// 获取跨进程共享锁（读锁，允许多读，阻塞排他写）
+    pub fn acquire_shared(path: &Path) -> io::Result<Self> {
+        Self::acquire_internal(path, FlockOperation::LockShared)
+    }
+
+    fn acquire_internal(path: &Path, op: FlockOperation) -> io::Result<Self> {
+        let lock_path = Self::lock_path(path);
+        if let Some(parent) = lock_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .open(&lock_path)?;
+        flock(&file, op)?;
+        Ok(Self { file })
+    }
+
+    /// 构造关联 `.lock` 文件路径
+    pub fn lock_path(path: &Path) -> PathBuf {
+        let mut p = path.as_os_str().to_os_string();
+        p.push(".lock");
+        PathBuf::from(p)
+    }
+}
+
+impl Drop for ProcessFileLock {
+    fn drop(&mut self) {
+        let _ = flock(&self.file, FlockOperation::Unlock);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -113,5 +161,25 @@ mod tests {
             .err()
             .expect("符号链接锁文件必须被拒绝");
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn test_process_file_lock_lifecycle() {
+        let temp_dir = tempfile::tempdir().expect("创建临时目录失败");
+        let wal_path = temp_dir.path().join("test.wal");
+
+        {
+            let lock1 = ProcessFileLock::acquire_exclusive(&wal_path);
+            assert!(lock1.is_ok(), "排他锁获取应当成功");
+        }
+
+        {
+            let lock_shared1 = ProcessFileLock::acquire_shared(&wal_path);
+            let lock_shared2 = ProcessFileLock::acquire_shared(&wal_path);
+            assert!(lock_shared1.is_ok(), "首个共享锁获取应当成功");
+            assert!(lock_shared2.is_ok(), "并发共享锁获取应当成功");
+        }
+
+        assert!(ProcessFileLock::lock_path(&wal_path).exists());
     }
 }

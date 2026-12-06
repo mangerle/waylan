@@ -9,11 +9,20 @@ use waylan_core::{OfflineAsrConfig, OfflineModelType};
 use super::traits::VoiceRecognizer;
 use crate::error::VoiceError;
 
-/// 解析指定的本地 ASR 模型目录路径（支持自定义配置、XDG 用户目录、系统共享目录与本地相对目录）
+/// 解析指定的本地 ASR 模型目录路径（优先使用上层注入路径，其次探测本地 `models/` 目录）
 pub fn resolve_asr_model_dir(
     custom_dir: Option<&str>,
     model_type: OfflineModelType,
 ) -> Option<PathBuf> {
+    if let Some(p) = custom_dir
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        && p.exists()
+    {
+        return Some(p);
+    }
+
     let subnames: &[&str] = match model_type {
         OfflineModelType::SenseVoice => &[
             "asr/sensevoice-small",
@@ -47,11 +56,17 @@ pub fn resolve_asr_model_dir(
         ],
     };
 
-    let custom = custom_dir
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(Path::new);
-    waylan_core::config::resolve_model_path(custom, subnames)
+    for sub in subnames {
+        let p = Path::new("models").join(sub);
+        if p.exists() {
+            return Some(p);
+        }
+        let up = Path::new("../../models").join(sub);
+        if up.exists() {
+            return Some(up);
+        }
+    }
+    None
 }
 
 /// 侦测到的本地离线模型文件集合（收敛为 SenseVoice、Fun-ASR-Nano、Qwen3-ASR 与 FireRedASR2 结构）
@@ -164,7 +179,7 @@ fn detect_offline_files(path: &Path, model_type: OfflineModelType) -> Option<Det
 /// - **实现初衷**：与运行期 [`detect_offline_files`] 共享同一套权重文件探测规则，消除下载器与加载器两套校验标准漂移风险。
 /// - **核心优势**：保证安装状态判定与离线识别器真实可加载状态严格一致。
 /// - **代价与局限**：需对目录内候选文件名执行少量元数据 `exists()` 探测。
-pub(crate) fn is_offline_model_dir_complete(path: &Path, model_type: OfflineModelType) -> bool {
+pub fn is_offline_model_dir_complete(path: &Path, model_type: OfflineModelType) -> bool {
     path.is_dir() && detect_offline_files(path, model_type).is_some()
 }
 

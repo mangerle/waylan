@@ -12,7 +12,7 @@ use std::sync::atomic::AtomicBool;
 
 use log::info;
 use waylan_algo::AlgoEngine;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_ibus::keys::IbusSessionCore;
 use waylan_ibus::{
     IbusConfigReloader, IbusMenuActionHandler, IbusSessionOptions, IbusShutdownCoordinator,
@@ -73,13 +73,45 @@ struct DaemonIbusConfigReloader {
     bridge: HostReloadBridge,
 }
 
+struct PreparedIbusReload {
+    new_cfg: AppConfig,
+    prepared_engine: waylan_engine::PreparedEngineResources,
+}
+
 impl IbusConfigReloader for DaemonIbusConfigReloader {
+    fn prepare_reload(&self) -> Option<Box<dyn std::any::Any + Send>> {
+        let mut new_cfg = AppConfig::load_or_create();
+        waylan_config::resolve_voice_models(&mut new_cfg.voice);
+        let prepared_engine = waylan_engine::prepare_engine_resources(&new_cfg);
+        Some(Box::new(PreparedIbusReload {
+            new_cfg,
+            prepared_engine,
+        }))
+    }
+
     fn reload(&self, core: &mut IbusSessionCore) -> bool {
-        let new_cfg = AppConfig::load_or_create();
+        let mut new_cfg = AppConfig::load_or_create();
+        waylan_config::resolve_voice_models(&mut new_cfg.voice);
         if self.bridge.handle_reload(&new_cfg, false, false) {
             return true;
         }
         core.runtime_mut().reload_config(&new_cfg);
+        false
+    }
+
+    fn reload_with_prepared(
+        &self,
+        core: &mut IbusSessionCore,
+        prepared: Option<Box<dyn std::any::Any + Send>>,
+    ) -> bool {
+        let Some(boxed) = prepared.and_then(|b| b.downcast::<PreparedIbusReload>().ok()) else {
+            return self.reload(core);
+        };
+        if self.bridge.handle_reload(&boxed.new_cfg, false, false) {
+            return true;
+        }
+        core.runtime_mut()
+            .apply_prepared_config(&boxed.new_cfg, boxed.prepared_engine);
         false
     }
 

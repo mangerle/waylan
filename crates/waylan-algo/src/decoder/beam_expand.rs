@@ -176,12 +176,19 @@ pub(super) fn init_beam_from_cache(
     prefix_word_matches: &mut Vec<PhraseMatch>,
 ) -> BeamWorkspace {
     let mut ws = restore_cached_workspace(ctx, c, freeze_pos);
-    let english_suggester = EnglishSuggestionManager::active_or_default();
+    let default_en;
+    let english_suggester = match ctx.options.english_suggester {
+        Some(en) => en,
+        None => {
+            default_en = EnglishSuggestionManager::default_global();
+            default_en.as_ref()
+        }
+    };
     let run_cache = AlphaRunPinyinCache::new(&ctx.lattice.raw);
     let env = BridgeReplayEnv {
         ctx,
         freeze_pos,
-        english_suggester: &english_suggester,
+        english_suggester,
         run_cache: &run_cache,
     };
 

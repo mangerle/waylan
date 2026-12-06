@@ -9,9 +9,10 @@ use std::path::Path;
 pub use wal::{
     AsyncWalWriter, UserAdaptiveWal, UserDictAppAffinityParams, UserDictAppendParams,
     UserDictForgetParams, UserDictNegativeFeedbackParams, UserDictPairParams, WAL_MAGIC,
-    WAL_MAGIC_V1,
+    WAL_MAGIC_V1, WalLockProvider, register_wal_lock_provider,
 };
-pub use waylan_core::MAX_USER_DICT_BYTES;
+/// 用户自适应词库与 WAL 文件体积上限（64 MiB）
+pub const MAX_USER_DICT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// 用户词条上屏次数记录的参数对象
 ///

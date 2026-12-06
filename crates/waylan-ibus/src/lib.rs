@@ -10,6 +10,7 @@
 //! - **代价与局限**：依赖宿主机运行中的 `ibus-daemon` 会话实例。
 
 pub mod component;
+pub mod desktop;
 pub mod discovery;
 pub mod engine;
 pub mod error;
@@ -45,9 +46,23 @@ pub trait IbusMenuActionHandler: Send + Sync {
 
 /// IBus 词库与运行配置热重载驱动接口
 pub trait IbusConfigReloader: Send + Sync {
+    /// 在获取核心互斥锁之前执行耗时的磁盘配置读取与词库预加载（绝不阻塞输入法按键）
+    fn prepare_reload(&self) -> Option<Box<dyn std::any::Any + Send>> {
+        None
+    }
+
     /// 当检测到配置文件修改或收到重载信号时在互斥锁保护下调用以更新内存数据。
     /// 返回值：若由于配置变更（如托盘与原生指示器切换）需要触发平滑自重启则返回 true。
     fn reload(&self, core: &mut keys::IbusSessionCore) -> bool;
+
+    /// 使用锁外预加载的数据在互斥锁保护下执行快速内存替换（默认回退至 `reload`）
+    fn reload_with_prepared(
+        &self,
+        core: &mut keys::IbusSessionCore,
+        _prepared: Option<Box<dyn std::any::Any + Send>>,
+    ) -> bool {
+        self.reload(core)
+    }
 
     /// 在释放核心互斥锁守卫后调用的后置操作（可安全执行耗时外部子进程调用或 I/O，绝不阻塞输入法按键）
     fn post_reload(&self) {}

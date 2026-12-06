@@ -8,18 +8,19 @@
 pub mod cloud_profiles;
 pub mod model_download;
 pub mod model_import;
+pub mod model_manager;
 
 use std::path::Path;
 use std::sync::Arc;
 
+use model_manager::{
+    find_preset_model_by_id, get_preset_model_dest_dir, is_preset_model_installed,
+};
 use parking_lot::Mutex;
 use slint::SharedString;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_core::{CloudAsrConfig, VoiceEngineType};
-use waylan_voice::{
-    find_preset_model_by_id, get_preset_model_dest_dir, infer_offline_model_type,
-    is_preset_model_installed,
-};
+use waylan_voice::infer_offline_model_type;
 
 use crate::SettingsWindow;
 use crate::sync::sync_config_to_window;

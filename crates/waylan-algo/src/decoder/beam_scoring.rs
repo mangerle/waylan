@@ -129,18 +129,6 @@ pub(super) fn prune_beam_slot_with_scratch(
     slot.truncate(dst);
 }
 
-/// 兼容旧调用的剪枝入口（内部创建临时缓冲区，热路径请使用 `prune_beam_slot_with_scratch`）
-#[allow(dead_code)]
-pub(super) fn prune_beam_slot(
-    slot: &mut Vec<BeamState>,
-    beam_width: usize,
-    spans_by_pos: &[Vec<PhraseMatch>],
-    seed_word: &str,
-) {
-    let mut scratch = super::beam_types::BeamPruneScratch::with_default_capacity();
-    prune_beam_slot_with_scratch(slot, beam_width, spans_by_pos, seed_word, &mut scratch);
-}
-
 /// 原始轻量词匹配打分参数（用于延迟物化前排序截断）
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RawScoreParams {

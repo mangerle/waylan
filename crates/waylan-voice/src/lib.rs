@@ -10,7 +10,6 @@ pub mod capture;
 pub mod error;
 pub mod interaction;
 pub mod itn;
-pub mod model_manager;
 pub mod recognizer;
 pub mod session;
 pub mod vad;
@@ -24,13 +23,6 @@ pub use interaction::{VoiceInteractionManager, VoiceKeyAction};
 pub use itn::{
     apply_pangu_spacing, convert_chinese_numbers, filter_filler_words, normalize_voice_text,
 };
-pub use model_manager::{
-    AsrModelInstallState, ModelItem, ModelSubdirectory, OnlineAsrModelMeta, PRESET_ASR_MODELS,
-    download_and_extract_model, ensure_user_models_dirs, find_preset_model_by_id,
-    get_preset_model_dest_dir, import_asr_model_from_dir, import_onnx_model_from_file,
-    is_preset_model_installed, list_asr_models, list_ns_models, list_vad_models,
-    open_user_models_directory, user_models_dir,
-};
 pub use recognizer::{
     CloudVoiceRecognizer, MockVoiceRecognizer, OfflineVoiceRecognizer, VoiceRecognizer,
     create_recognizer, encode_pcm_to_wav, infer_offline_model_type, test_cloud_profile_connection,
@@ -40,7 +32,7 @@ pub use vad::{
     EnergyVad, ModelVad, VadDetector, VadProcessor, WaveformVisualizer, calculate_rms, create_vad,
 };
 
-pub use waylan_core::config::{
+pub use waylan_core::{
     AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, NsEngineType,
     OfflineAsrConfig, OfflineModelType, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
     VoiceInteractionConfig, VoiceItnConfig, VoiceVisualEffect,

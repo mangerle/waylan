@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use waylan_core::config::env_var_non_empty;
+use waylan_config::env_var_non_empty;
 use waylan_sys::assets::{detect_default_assets_path, resolve_icon_path_or_name};
 use waylan_sys::process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, spawn_command_detached,

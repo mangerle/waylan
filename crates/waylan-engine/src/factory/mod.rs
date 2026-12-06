@@ -15,11 +15,12 @@ use std::sync::Arc;
 use waylan_algo::custom_phrase::{
     EnglishSuggestionManager, SymbolSuggestionManager, load_auxiliary_managers_from_paths,
 };
-use waylan_core::AppConfig;
+use waylan_config::AppConfig;
 
 pub use builder::{
-    apply_default_engine_reload, apply_default_runtime_reload, create_engine_with_table,
-    create_standard_engine, reload_engine_resources,
+    PreparedEngineResources, algo_config_from_app, apply_default_engine_reload,
+    apply_default_runtime_reload, apply_prepared_resources, create_engine_with_table,
+    create_standard_engine, prepare_engine_resources, reload_engine_resources,
 };
 pub use loader::{
     ensure_user_dictionaries_linked, load_auxiliary_dict, load_lexicon_table, load_opencc_dict,
@@ -38,7 +39,7 @@ mod tests {
     use super::*;
     use waylan_algo::table::LexiconTable;
     use waylan_algo::{AlgoConfig, AlgoEngine};
-    use waylan_core::config::AppConfig;
+    use waylan_config::AppConfig;
 
     #[test]
     fn test_create_engine_with_sample_table() {

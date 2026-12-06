@@ -198,7 +198,7 @@ mod tests {
         terminal_default_english: bool,
         window_mode_memory: bool,
     ) -> InputMode {
-        let default_terms = waylan_core::config::DesktopConfig::default().terminal_apps;
+        let default_terms = waylan_config::DesktopConfig::default().terminal_apps;
         tracker.focus_window_with_policy(
             window_id,
             FocusWindowPolicy {
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn test_is_terminal_app_detection() {
-        let terms = waylan_core::config::DesktopConfig::default().terminal_apps;
+        let terms = waylan_config::DesktopConfig::default().terminal_apps;
         assert!(is_terminal_app("gnome-terminal-server", &terms));
         assert!(is_terminal_app("Alacritty", &terms));
         assert!(is_terminal_app("kitty", &terms));

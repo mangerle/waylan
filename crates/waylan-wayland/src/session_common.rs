@@ -14,8 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 
 use log::{debug, info};
+use waylan_config::AppConfig;
 use waylan_core::input::{MOD_CAPS, ModifierState, update_modifier_masks};
-use waylan_core::{AppConfig, InputMode, SharedInputFlags, VoiceProvider};
+use waylan_core::{InputMode, SharedInputFlags, VoiceProvider};
 use waylan_engine::ImeRuntime;
 use waylan_sys::LoopWakeup;
 use waylan_ui::CandidateBoxRenderer;

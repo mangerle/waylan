@@ -259,9 +259,7 @@ fn test_render_voice_capsule_bar() {
 #[test]
 fn test_renderer_applies_ui_config_and_index_style() {
     use waylan_core::ThemeMode;
-    use waylan_core::config::{
-        CandidateDensity, CandidateIndexStyle, CandidateThemePreset, UiConfig,
-    };
+    use waylan_core::{CandidateDensity, CandidateIndexStyle, CandidateThemePreset, UiConfig};
 
     let ui = UiConfig {
         candidate_density: CandidateDensity::Compact,

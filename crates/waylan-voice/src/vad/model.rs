@@ -12,12 +12,19 @@ use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// 解析指定的 VAD 模型文件路径（支持自定义路径、XDG 用户目录与系统目录）
+/// 解析指定的 VAD 模型文件路径（优先使用已注入路径，其次回退相对目录 `models/`）
 pub fn resolve_vad_model_path(custom_path: Option<&PathBuf>) -> Option<PathBuf> {
-    waylan_core::config::resolve_model_path(
-        custom_path.map(PathBuf::as_path),
-        &["vad/silero_vad.onnx"],
-    )
+    if let Some(p) = custom_path
+        && p.exists()
+    {
+        return Some(p.clone());
+    }
+    let rel = PathBuf::from("models/vad/silero_vad.onnx");
+    if rel.exists() {
+        return Some(rel);
+    }
+    let up_rel = PathBuf::from("../../models/vad/silero_vad.onnx");
+    up_rel.exists().then_some(up_rel)
 }
 
 /// 神经网络 ONNX VAD 模型适配器（基于 sherpa-onnx Silero VAD 原生推理引擎）

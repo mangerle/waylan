@@ -42,7 +42,8 @@ impl AlgoEngine {
         // 4. 实时 Emoji 推荐（在第三候选位插入匹配表情，受配置开关控制）
         if self.config.enable_emoji_suggest
             && candidates.len() >= 2
-            && let Some(emoji_cand) = suggest_emoji_candidate(raw_input, candidates)
+            && let Some(emoji_cand) =
+                suggest_emoji_candidate(raw_input, candidates, &self.resources.symbol_suggester)
         {
             let insert_pos = 2.min(candidates.len());
             candidates.insert(insert_pos, emoji_cand);

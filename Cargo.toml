@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/waylan-core",
+    "crates/waylan-config",
     "crates/waylan-algo",
     "crates/waylan-ui",
     "crates/waylan-wayland",
@@ -12,6 +13,7 @@ members = [
     "crates/waylan-engine",
     "crates/waylan-sys",
     "tools/waylan-bigram-builder",
+    "tools/waylan-dict",
 ]
 
 [workspace.package]

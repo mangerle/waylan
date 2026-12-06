@@ -9,7 +9,8 @@
 //!   3. Tier 3：基于 `OnceLock` 惰性索引的全量 20,992 个 Unicode CJK 基本区汉字兜底。
 //! - **代价与局限**：首次触发单音节查询时约有 ~2 ms 的一次性索引构建开销。
 
-use std::collections::{HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use pinyin::ToPinyinMulti;
@@ -19,13 +20,34 @@ use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::syllables::is_valid_syllable;
 use crate::types::{AlgoCandidate, CandidateTier};
 
+/// 紧凑扁平化 CJK 基本区单字拼音倒排索引（单次连续内存分配 + 二分查找）
+struct CompactCjkPinyinIndex {
+    /// 按音节键字典序排列的索引段：(音节键, 起始偏移, 长度)
+    entries: Vec<(Cow<'static, str>, u32, u32)>,
+    /// 所有单字连续平铺存储
+    chars: Vec<char>,
+}
+
+impl CompactCjkPinyinIndex {
+    fn get(&self, syllable: &str) -> Option<&[char]> {
+        let idx = self
+            .entries
+            .binary_search_by(|(k, _, _)| k.as_ref().cmp(syllable))
+            .ok()?;
+        let &(_, start, len) = self.entries.get(idx)?;
+        let s = start as usize;
+        let e = s.saturating_add(len as usize);
+        self.chars.get(s..e)
+    }
+}
+
 /// Unicode CJK 统一表意文字基本区全量索引（`U+4E00..=U+9FFF`，共 20,992 字）
-static CJK_PINYIN_INDEX: OnceLock<HashMap<String, Vec<char>>> = OnceLock::new();
+static CJK_PINYIN_INDEX: OnceLock<CompactCjkPinyinIndex> = OnceLock::new();
 
 /// 获取或惰性初始化全量 CJK 基本区单字拼音倒排表
-fn cjk_pinyin_index() -> &'static HashMap<String, Vec<char>> {
+fn cjk_pinyin_index() -> &'static CompactCjkPinyinIndex {
     CJK_PINYIN_INDEX.get_or_init(|| {
-        let mut map: HashMap<String, Vec<char>> = HashMap::with_capacity(430);
+        let mut pairs: Vec<(Cow<'static, str>, char)> = Vec::with_capacity(24_000);
         for code in 0x4E00u32..=0x9FFFu32 {
             let Some(ch) = char::from_u32(code) else {
                 continue;
@@ -34,23 +56,36 @@ fn cjk_pinyin_index() -> &'static HashMap<String, Vec<char>> {
                 continue;
             };
             for py in multi {
-                let normalized = normalize_pinyin_key(py.plain());
-                let bucket = map.entry(normalized).or_default();
-                if !bucket.contains(&ch) {
-                    bucket.push(ch);
-                }
+                pairs.push((normalize_pinyin_key(py.plain()), ch));
             }
         }
-        map
+        pairs.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        pairs.dedup();
+
+        let mut entries: Vec<(Cow<'static, str>, u32, u32)> = Vec::with_capacity(430);
+        let mut chars: Vec<char> = Vec::with_capacity(pairs.len());
+        for (key, ch) in pairs {
+            if let Some(last) = entries.last_mut()
+                && last.0 == key
+            {
+                last.2 += 1;
+            } else {
+                let start = chars.len() as u32;
+                entries.push((key, start, 1));
+            }
+            chars.push(ch);
+        }
+
+        CompactCjkPinyinIndex { entries, chars }
     })
 }
 
-/// 规范化 `pinyin` crate 输出的音节键（将 `ü` 统一转为输入法常用 `v`，如 `lü` -> `lv`）
-fn normalize_pinyin_key(plain: &str) -> String {
+/// 规范化 `pinyin` crate 输出的音节键（将 `ü` 统一转为输入法常用 `v`，无 `ü` 时零分配借用）
+fn normalize_pinyin_key(plain: &'static str) -> Cow<'static, str> {
     if plain.contains('ü') {
-        plain.replace('ü', "v")
+        Cow::Owned(plain.replace('ü', "v"))
     } else {
-        plain.to_string()
+        Cow::Borrowed(plain)
     }
 }
 

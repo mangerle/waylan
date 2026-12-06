@@ -1,7 +1,6 @@
 use cosmic_text::FontSystem;
 use log::{debug, info};
-use std::path::Path;
-use waylan_core::config::user_data_dir_opt;
+use std::path::{Path, PathBuf};
 
 /// 系统字体加载与探测模块
 ///
@@ -47,7 +46,16 @@ impl FontManager {
             }
         }
 
-        if let Some(data_dir) = user_data_dir_opt() {
+        let user_data_dir = std::env::var_os("XDG_DATA_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|v| !v.is_empty())
+                    .map(|h| PathBuf::from(h).join(".local/share"))
+            })
+            .map(|base| base.join("waylan"));
+        if let Some(data_dir) = user_data_dir {
             let user_noto = data_dir.join("fonts/NotoSansCJK-Regular.ttc");
             if user_noto.exists() {
                 let _ = font_system.db_mut().load_font_file(&user_noto);

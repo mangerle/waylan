@@ -1,9 +1,13 @@
 //! 语音模型列表（ASR / VAD / NS 降噪）与 Slint 界面的双向同步映射
 
 use slint::Model;
-use waylan_core::config::{AppConfig, UiIndexEnum};
+use waylan_config::{AppConfig, UiIndexEnum};
 use waylan_voice::{NsEngineType, VadModelType, VoiceEngineType};
 
+use crate::voice::model_manager::{
+    ModelItem, PRESET_ASR_MODELS, get_preset_model_dest_dir, is_preset_model_installed,
+    list_asr_models, list_ns_models, list_vad_models,
+};
 use crate::{AsrModelCardItem, SettingsWindow};
 
 /// ASR 模型卡片的 Slint UI 状态码枚举（与 `voice_tab.slint` 约定一一对应）
@@ -51,7 +55,7 @@ impl AsrCardState {
 }
 
 /// 根据路径或后缀在模型列表中查找匹配项下标
-fn find_model_index_by_path(models: &[waylan_voice::ModelItem], path: &str) -> Option<usize> {
+fn find_model_index_by_path(models: &[ModelItem], path: &str) -> Option<usize> {
     models.iter().position(|m| {
         m.path.as_deref() == Some(path)
             || m.path
@@ -91,8 +95,8 @@ impl AsrModelListBuilder {
     }
 
     fn append_preset_models(&mut self, cfg: &AppConfig, is_cloud_mode: bool) {
-        for meta in waylan_voice::PRESET_ASR_MODELS {
-            let is_installed = waylan_voice::is_preset_model_installed(meta);
+        for meta in PRESET_ASR_MODELS {
+            let is_installed = is_preset_model_installed(meta);
             let is_configured = if is_cloud_mode {
                 false
             } else if let Some(dir) = cfg
@@ -119,7 +123,7 @@ impl AsrModelListBuilder {
                 meta.badge.to_string()
             };
 
-            let dest_path_str = waylan_voice::get_preset_model_dest_dir(meta)
+            let dest_path_str = get_preset_model_dest_dir(meta)
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_default();
 
@@ -141,10 +145,10 @@ impl AsrModelListBuilder {
     }
 
     fn append_local_models(&mut self, cfg: &AppConfig, is_cloud_mode: bool) {
-        let local_asrs = waylan_voice::list_asr_models();
+        let local_asrs = list_asr_models();
         for m in &local_asrs {
             let path_str = m.path.as_deref().unwrap_or_default();
-            let is_preset_dir = waylan_voice::PRESET_ASR_MODELS
+            let is_preset_dir = PRESET_ASR_MODELS
                 .iter()
                 .any(|meta| path_str.contains(meta.dir_name));
             if is_preset_dir || m.display_name.contains("[推荐]") {
@@ -239,7 +243,7 @@ pub(crate) fn sync_asr_models_to_window(window: &SettingsWindow, cfg: &AppConfig
 
 /// 同步 VAD 端点检测模型下拉列表与选中索引
 fn sync_vad_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
-    let vad_models = waylan_voice::list_vad_models();
+    let vad_models = list_vad_models();
     let vad_names: Vec<slint::SharedString> = vad_models
         .iter()
         .map(|m| slint::SharedString::from(&m.display_name))
@@ -262,7 +266,7 @@ fn sync_vad_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
 
 /// 同步人声智能降噪 (NS) 模型下拉列表与选中索引
 fn sync_ns_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
-    let ns_models = waylan_voice::list_ns_models();
+    let ns_models = list_ns_models();
     let ns_names: Vec<slint::SharedString> = ns_models
         .iter()
         .filter(|m| m.path.as_deref() != Some("__bypass__"))
@@ -304,7 +308,7 @@ fn update_asr_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
 
 /// 依据界面下拉索引同步 VAD 端点检测模型类型与模型路径
 fn update_vad_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
-    let vad_models = waylan_voice::list_vad_models();
+    let vad_models = list_vad_models();
     let Ok(vad_idx) = usize::try_from(window.get_vad_model_index()) else {
         return;
     };
@@ -321,7 +325,7 @@ fn update_vad_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
 
 /// 依据界面下拉索引同步人声智能降噪 (NS) 引擎类型
 fn update_ns_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
-    let ns_models = waylan_voice::list_ns_models();
+    let ns_models = list_ns_models();
     let ns_filtered: Vec<_> = ns_models
         .into_iter()
         .filter(|m| m.path.as_deref() != Some("__bypass__"))

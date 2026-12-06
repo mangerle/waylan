@@ -13,8 +13,8 @@ mod providers;
 
 pub use pipeline::ExtensionPipeline;
 pub use providers::{
-    CandidateExtensionProvider, CustomPhraseProvider, DateTimeProvider, EnglishSuggesterProvider,
-    ExtensionContext, SymbolSuggesterProvider,
+    CandidateExtensionProvider, CustomPhraseProvider, EnglishSuggesterProvider, ExtensionContext,
+    SpecialModeDispatcher, SymbolSuggesterProvider,
 };
 
 #[cfg(test)]
@@ -22,6 +22,7 @@ mod tests {
     use super::*;
     use crate::types::{AlgoCandidate, CandidateTier};
 
+    #[derive(Debug)]
     struct MockCustomProvider;
     impl CandidateExtensionProvider for MockCustomProvider {
         fn append_candidates(&self, ctx: &ExtensionContext<'_>, out: &mut Vec<AlgoCandidate>) {

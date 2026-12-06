@@ -1,5 +1,4 @@
 use super::AlgoEngine;
-use crate::dispatcher::ModeDispatcher;
 use crate::types::{AlgoCandidate, CandidateTier};
 use waylan_core::{PanguSpacing, is_cjk_character};
 
@@ -32,7 +31,13 @@ impl AlgoEngine {
         if selected.comment.as_deref() == Some("自定义短语") {
             return false;
         }
-        if ModeDispatcher::try_dispatch(self.composition.as_str(), &self.config).is_some() {
+        if self
+            .resources
+            .special_mode_dispatcher
+            .as_ref()
+            .and_then(|d| d.try_dispatch(self.composition.as_str(), &self.config))
+            .is_some()
+        {
             return false;
         }
         selected.text.chars().all(is_cjk_character)
@@ -123,7 +128,12 @@ impl AlgoEngine {
         } else if selected.is_expandable
             || selected.tier == CandidateTier::TypoCorrection
             || self.composition.as_str().starts_with('v')
-            || ModeDispatcher::try_dispatch(self.composition.as_str(), &self.config).is_some()
+            || self
+                .resources
+                .special_mode_dispatcher
+                .as_ref()
+                .and_then(|d| d.try_dispatch(self.composition.as_str(), &self.config))
+                .is_some()
         {
             self.composition.len()
         } else {

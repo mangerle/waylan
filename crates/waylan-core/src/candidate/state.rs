@@ -13,7 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::VoiceVisualEffect;
+use crate::models::VoiceVisualEffect;
 
 use super::entity::Candidate;
 use super::view::{CandidateBoxView, CandidateViewMode};

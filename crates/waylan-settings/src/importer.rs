@@ -12,8 +12,8 @@
 //!   模块依赖 `waylan-engine` 提供的错误模型契约。
 
 use std::path::Path;
-pub use waylan_core::MAX_IMPORT_FILE_BYTES;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
+pub use waylan_config::MAX_IMPORT_FILE_BYTES;
 use waylan_engine::AuxiliaryDict;
 pub use waylan_engine::importer::DictImportError as ImportError;
 use waylan_engine::importer::DictImportService;

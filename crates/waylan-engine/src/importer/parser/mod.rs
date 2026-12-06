@@ -21,7 +21,7 @@ use std::io::{BufReader, Read};
 use std::path::Path;
 use waylan_algo::syllables::normalize_pinyin_tones;
 use waylan_algo::types::ImportedDictEntry;
-use waylan_core::MAX_IMPORT_FILE_BYTES;
+use waylan_config::MAX_IMPORT_FILE_BYTES;
 
 use crate::error::DictImportError;
 

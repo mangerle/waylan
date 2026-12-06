@@ -1,0 +1,18 @@
+[package]
+name = "waylan-dict"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "微澜 (WayLan) 词库离线构建、导入与量化评测工具集"
+default-run = "waylan-dict"
+
+[[bin]]
+name = "waylan-dict"
+path = "src/main.rs"
+
+[dependencies]
+waylan-algo = { path = "../../crates/waylan-algo", features = ["dict-builder"] }
+waylan-engine = { path = "../../crates/waylan-engine" }
+thiserror.workspace = true
+log.workspace = true

@@ -78,7 +78,9 @@ pub fn create_noise_suppressor(config: &AudioFrontEndConfig) -> Box<dyn NoiseSup
         }
         NsEngineType::Gtcrn => {
             info!("[音频前端] 激活系统内置 SOTA 级 GTCRN 深度降噪引擎 (523KB 极速)");
-            Box::new(GtcrnSuppressor::new())
+            Box::new(GtcrnSuppressor::with_model_path(
+                config.ns_model_path.as_deref(),
+            ))
         }
         NsEngineType::Rnnoise => {
             info!("[音频前端] 启用系统内置极轻量级 RNNoise 智能人声降噪引擎 (零资源占用)");

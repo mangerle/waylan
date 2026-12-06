@@ -2,7 +2,7 @@
 
 use super::voice_models::{sync_voice_models_to_window, update_voice_models_from_window};
 use crate::{CloudProfileItem, SettingsWindow};
-use waylan_core::config::{AppConfig, UiIndexEnum};
+use waylan_config::{AppConfig, UiIndexEnum};
 use waylan_voice::VoiceVisualEffect;
 
 /// VAD 静音超时档位选项表（索引对应下拉选项，值为毫秒）
@@ -112,9 +112,9 @@ pub(super) fn sync_voice_to_window(window: &SettingsWindow, cfg: &AppConfig) {
 pub(super) fn update_voice_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
     cfg.voice.enabled = window.get_voice_enabled();
     cfg.voice.toggle_shortcut =
-        waylan_core::config::normalize_shortcut_text(&window.get_toggle_shortcut());
+        waylan_config::normalize_shortcut_text(&window.get_toggle_shortcut());
     cfg.voice.push_to_talk_shortcut =
-        waylan_core::config::normalize_shortcut_text(&window.get_push_to_talk_shortcut());
+        waylan_config::normalize_shortcut_text(&window.get_push_to_talk_shortcut());
 
     // 阶段一 AFE 前端增强
     cfg.voice.afe.enabled = window.get_afe_enabled();

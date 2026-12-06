@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::model_manager::ModelSubdirectory;
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
-use waylan_core::config::AppConfig;
-use waylan_voice::{ModelSubdirectory, VadModelType, VoiceEngineType, infer_offline_model_type};
+use waylan_config::AppConfig;
+use waylan_voice::{VadModelType, VoiceEngineType, infer_offline_model_type};
 
 use super::commit_config_transaction;
 use crate::SettingsWindow;
@@ -97,7 +98,7 @@ pub(crate) fn register_model_import_callbacks(
     });
 
     window.on_open_models_directory(move || {
-        waylan_voice::open_user_models_directory();
+        crate::voice::model_manager::open_user_models_directory();
     });
 }
 
@@ -292,8 +293,12 @@ fn dispatch_model_import(pending: PendingModelImport, selected: Option<PathBuf>)
 fn run_model_import_worker(pending: PendingModelImport, src_path: PathBuf) {
     let _guard = TaskRunningGuard(pending.is_importing.clone());
     let imported_opt = match pending.kind {
-        ModelImportKind::AsrPackage => waylan_voice::import_asr_model_from_dir(&src_path),
-        ModelImportKind::Onnx(sub) => waylan_voice::import_onnx_model_from_file(sub, &src_path),
+        ModelImportKind::AsrPackage => {
+            crate::voice::model_manager::import_asr_model_from_dir(&src_path)
+        }
+        ModelImportKind::Onnx(sub) => {
+            crate::voice::model_manager::import_onnx_model_from_file(sub, &src_path)
+        }
     };
     drop(_guard);
     let _ = slint::invoke_from_event_loop(move || {

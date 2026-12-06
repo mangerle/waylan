@@ -16,7 +16,6 @@ use crate::decoder::{
     BeamDecodeOptions, DecodeResult, LatticeOptions, MatcherOptions, PositionalBeamDecoder,
     SyllableLattice, compute_decode_config_sig,
 };
-use crate::dispatcher::ModeDispatcher;
 use crate::pipeline::CandidatePipeline;
 use crate::types::AlgoCandidate;
 
@@ -60,8 +59,10 @@ impl AlgoEngine {
 
     /// 尝试前缀特殊模式分流 (V计算器、U拆字、I特殊符号)，若命中则更新候选并返回 true
     fn try_dispatch_special_mode(&mut self) -> bool {
-        let Some(dispatched) =
-            ModeDispatcher::try_dispatch(self.composition.as_str(), &self.config)
+        let Some(dispatcher) = &self.resources.special_mode_dispatcher else {
+            return false;
+        };
+        let Some(dispatched) = dispatcher.try_dispatch(self.composition.as_str(), &self.config)
         else {
             return false;
         };
@@ -115,6 +116,7 @@ impl AlgoEngine {
                 .or(self.composition.surrounding_prefix.as_deref()),
             active_app: self.active_app.as_deref(),
             tech_scale: domain.tech_scale,
+            english_suggester: Some(&self.resources.english_suggester),
         };
         let f = &self.config.fuzzy;
         let fuzzy_mask = (u16::from(f.c_ch))

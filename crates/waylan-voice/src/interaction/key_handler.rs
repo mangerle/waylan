@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use log::info;
-use waylan_core::config::KeyModifiers;
+use waylan_core::KeyModifiers;
 use waylan_core::input::*;
 
 use super::VoiceInteractionManager;

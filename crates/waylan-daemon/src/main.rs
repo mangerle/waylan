@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread;
 
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_daemon::cli::{self, CliCommand, DaemonOptions};
 use waylan_daemon::error::DaemonError;
 use waylan_daemon::session_bundle::{
@@ -214,11 +214,11 @@ fn handle_instance_conflict(opts: &DaemonOptions) {
 
 /// 激活当前桌面会话的微澜输入源并置顶为首选
 fn activate_desktop_input_source() {
-    if waylan_sys::desktop::is_gnome_desktop() {
+    if waylan_ibus::desktop::is_gnome_desktop() {
         desktop::ensure_gnome_input_source_registered(false);
     }
 
-    waylan_sys::desktop::activate_ibus_engine(waylan_sys::WAYLAN_IBUS_ENGINE_NAME);
+    waylan_ibus::desktop::activate_ibus_engine(waylan_ibus::desktop::WAYLAN_IBUS_ENGINE_NAME);
 }
 
 /// 决策并派发 Wayland 或 IBus 前端会话

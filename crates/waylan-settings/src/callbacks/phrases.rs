@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use slint::{ComponentHandle, Model, SharedString, VecModel};
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 use waylan_engine::CustomPhraseManager;
 
 use crate::{PhraseItem, SettingsWindow};

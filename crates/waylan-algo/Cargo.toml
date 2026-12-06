@@ -9,33 +9,6 @@ description = "微澜 (WayLan) - 纯 Rust 现代中文拼音输入核心算法�
 [features]
 default = []
 dict-builder = []
-tools = ["dict-builder"]
-eval-bench = []
-
-[[example]]
-name = "eval_bench"
-path = "examples/eval_bench.rs"
-required-features = ["eval-bench"]
-
-[[example]]
-name = "build_aux_dict"
-path = "examples/build_aux_dict.rs"
-required-features = ["tools"]
-
-[[example]]
-name = "build_base_dict"
-path = "examples/build_base_dict.rs"
-required-features = ["tools"]
-
-[[example]]
-name = "bench_dat"
-path = "examples/bench_dat.rs"
-required-features = ["tools"]
-
-[[example]]
-name = "optimize_dict_bundle"
-path = "examples/optimize_dict_bundle.rs"
-required-features = ["dict-builder"]
 
 [dependencies]
 waylan-core = { path = "../waylan-core" }
@@ -43,8 +16,6 @@ serde.workspace = true
 thiserror.workspace = true
 log.workspace = true
 memmap2.workspace = true
-chrono.workspace = true
-rustix.workspace = true
 parking_lot.workspace = true
 pinyin.workspace = true
 

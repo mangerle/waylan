@@ -1,6 +1,7 @@
 use super::*;
+use waylan_config::AppConfig;
+use waylan_core::InputMode;
 use waylan_core::state::SharedInputFlags;
-use waylan_core::{AppConfig, InputMode};
 
 #[test]
 fn test_apply_initial_config_sets_mode_and_decorations() {

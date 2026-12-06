@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 waylan-core = { path = "../waylan-core" }
+waylan-config = { path = "../waylan-config" }
+waylan-ibus = { path = "../waylan-ibus" }
 waylan-engine = { path = "../waylan-engine" }
 waylan-voice = { path = "../waylan-voice" }
 waylan-sys = { path = "../waylan-sys" }
@@ -23,6 +25,10 @@ toml.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 parking_lot.workspace = true
+ureq.workspace = true
+tempfile.workspace = true
+tar = "0.4.46"
+bzip2 = "0.6.1"
 
 [dev-dependencies]
 tempfile.workspace = true

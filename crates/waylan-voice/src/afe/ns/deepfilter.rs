@@ -86,11 +86,20 @@ impl NoiseSuppressor for DeepFilterSuppressor {
     }
 }
 
-/// 解析指定的 DeepFilterNet3 降噪模型路径
+/// 解析指定的 DeepFilterNet3 降噪模型路径（优先使用已注入路径，其次探测本地 `models/`）
 pub fn resolve_ns_model_path(custom_path: Option<&str>) -> Option<PathBuf> {
-    let custom = custom_path
+    if let Some(p) = custom_path
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(std::path::Path::new);
-    waylan_core::config::resolve_model_path(custom, &["ns/deepfilternet3"])
+        .map(PathBuf::from)
+        && p.exists()
+    {
+        return Some(p);
+    }
+    let rel = PathBuf::from("models/ns/deepfilternet3");
+    if rel.exists() {
+        return Some(rel);
+    }
+    let up_rel = PathBuf::from("../../models/ns/deepfilternet3");
+    up_rel.exists().then_some(up_rel)
 }

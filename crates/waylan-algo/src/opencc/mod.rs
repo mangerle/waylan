@@ -57,17 +57,23 @@ impl OpenCcDict {
         self.phrases.get(simp).map(|s| s.as_str())
     }
 
-    /// 获取全局共享简繁转换词典实例（优先加载二进制 opencc.dict.bin，其次加载开源词表文本，最后使用内置核心表兜底）
+    /// 获取全局共享简繁转换词典实例
     pub fn global() -> Arc<Self> {
         GLOBAL_OPENCC_DICT
             .get_or_init(|| Arc::new(Self::load_default()))
             .clone()
     }
 
-    /// 按多级路径加载默认简繁词典
+    /// 获取全局共享简繁转换词典不可变引用
+    pub fn global_ref() -> &'static Self {
+        GLOBAL_OPENCC_DICT
+            .get_or_init(|| Arc::new(Self::load_default()))
+            .as_ref()
+    }
+
+    /// 加载默认简繁词典（仅基于内置路径与核心词表，不主动探测系统 XDG 配置）
     pub fn load_default() -> Self {
-        let bin_candidates = waylan_core::config::opencc_dict_search_paths();
-        Self::load_from_search_paths(&bin_candidates)
+        Self::load_from_search_paths(&[])
     }
 
     /// 从显式传入的二进制词典候选路径列表加载简繁词典，均未命中时回退至内置 TSV 或核心表

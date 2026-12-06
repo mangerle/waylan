@@ -10,11 +10,11 @@ use log::{info, warn};
 use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::opencc::OpenCcDict;
 use waylan_algo::table::LexiconTable;
-use waylan_core::config::AppConfig;
+use waylan_config::AppConfig;
 
 /// 自动建立用户数据目录 (~/.local/share/waylan/) 与外部全量词库的符号链接
 pub fn ensure_user_dictionaries_linked() {
-    let Some(user_data_dir) = waylan_core::config::user_data_dir_opt() else {
+    let Some(user_data_dir) = waylan_config::user_data_dir_opt() else {
         return;
     };
     if fs::create_dir_all(&user_data_dir).is_err() {
@@ -97,7 +97,7 @@ pub fn load_auxiliary_dict() -> AuxiliaryDict {
                     // 防止用户目录残留的极小测试/空壳 aux.dict.bin 遮蔽系统全量英文与符号词库
                     if dict.english_words.len() < 100
                         && path.starts_with(
-                            waylan_core::config::user_data_dir_opt()
+                            waylan_config::user_data_dir_opt()
                                 .as_deref()
                                 .unwrap_or_else(|| std::path::Path::new("")),
                         )
