@@ -9,15 +9,20 @@ use std::time::Duration;
 use log::warn;
 use waylan_config::VoiceConfig;
 
+use super::model_cache::WorkerModelCache;
 use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
 use crate::recognizer::VoiceRecognizer;
 use crate::ring_buffer::SpscConsumer;
-use crate::vad::{VadProcessor, WaveformVisualizer};
+use crate::vad::WaveformVisualizer;
 
-/// 起音前置环形预缓冲区容量（以 16kHz 单声道采样点计）：500ms = 8000 采样点
-/// 用于在 VAD 判定为说话前的静音抑制期间暂存最近 500ms 音频，确保起音瞬间不被切断微弱辅音声母
-pub const PRE_SPEECH_BUFFER_CAPACITY: usize = 16_000 * 500 / 1000;
+/// 起音前置环形预缓冲区容量（以 16kHz 单声道采样点计）：800ms = 12800 采样点
+/// 用于在 VAD 判定为说话前的静音抑制期间暂存最近 800ms 音频，确保起音瞬间不被切断微弱辅音声母
+pub const PRE_SPEECH_BUFFER_CAPACITY: usize = 16_000 * 800 / 1000;
+
+/// 模型异步冷启动期间的无损音频预热缓冲上限（16kHz 单声道 15 秒 = 240000 采样点，约 937 KiB）
+/// 用于在后台加载大模型（如 Qwen3-ASR）期间持续接收已完成前端增强的语音采样，避免丢字或环形缓冲溢出
+pub const WARMUP_BUFFER_CAPACITY: usize = 16_000 * 15;
 
 /// 语音模型空闲自动卸载超时阈值（5 分钟无录音活动自动释放权重，归还 250MB+ 系统内存）
 pub const IDLE_MODEL_UNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
@@ -60,6 +65,8 @@ pub(super) enum WorkerCommand {
     Cancel { session_id: u64 },
     /// 卸载并释放已加载的模型权重，释放系统内存
     UnloadModels,
+    /// 静默异步预热指定配置对应的识别器与 VAD 模型权重
+    Prewarm { options: Box<VoiceSessionOptions> },
     /// 销毁常驻线程平滑退出
     Shutdown,
 }
@@ -113,6 +120,19 @@ pub(super) struct StopCommitContext<'a> {
     pub active_session_id: &'a Arc<AtomicU64>,
 }
 
+/// 模型尚在异步预热加载阶段收到停止指令时的结算参数上下文
+pub(super) struct WarmupStopCommitContext<'a> {
+    pub session_id: u64,
+    pub capture: Option<AudioCapture>,
+    pub pcm_rx: &'a mut SpscConsumer,
+    pub cache: &'a mut WorkerModelCache,
+    pub warmup_buffer: &'a mut VecDeque<f32>,
+    pub voice_config: &'a VoiceConfig,
+    pub event_tx: &'a SyncSender<VoiceEvent>,
+    pub active_session_id: &'a Arc<AtomicU64>,
+    pub shutdown_requested: &'a Arc<AtomicBool>,
+}
+
 /// 活跃录音与实时推理运行上下文参数结构体
 pub(super) struct ActiveRecordingContext<'a> {
     pub session_id: u64,
@@ -121,9 +141,7 @@ pub(super) struct ActiveRecordingContext<'a> {
     pub cmd_rx: &'a Receiver<WorkerCommand>,
     pub event_tx: &'a SyncSender<VoiceEvent>,
     pub visualizer: &'a mut WaveformVisualizer,
-    pub vad: &'a mut dyn VadProcessor,
-    pub recognizer: &'a mut dyn VoiceRecognizer,
-    pub afe: &'a mut AudioFrontEndPipeline,
+    pub cache: &'a mut WorkerModelCache,
     pub voice_config: &'a VoiceConfig,
     pub active_session_id: &'a Arc<AtomicU64>,
     pub shutdown_requested: &'a Arc<AtomicBool>,

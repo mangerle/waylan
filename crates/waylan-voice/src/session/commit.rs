@@ -11,11 +11,15 @@ use std::time::{Duration, Instant};
 
 use log::{debug, info, warn};
 
+use super::model_cache::ModelPrepareState;
 use super::types::{
     PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext, VoiceEvent,
-    clear_session_if_matches, send_critical_event,
+    WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext, clear_session_if_matches, send_critical_event,
 };
+use crate::afe::AudioFrontEndPipeline;
+use crate::capture::AudioCapture;
 use crate::recognizer::VoiceRecognizer;
+use crate::ring_buffer::SpscConsumer;
 
 /// 处理主动停止录音与优雅排空提交
 pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
@@ -30,12 +34,138 @@ pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
         let _ = ctx.recognizer.feed_pcm(&buffered);
     }
 
-    // 3. 注入约 200ms 的尾部静音 padding（3200 个 16kHz 零采样点）
+    // 3. 注入尾部静音并提取最终整句识别文字与标点预测
+    finalize_commit_after_drain(&mut ctx);
+}
+
+/// 排空管道中残留的在途音频并彻底终止麦克风硬件录入，每块经过前端增强后交由回调处理
+fn drain_capture_with<F>(
+    capture: &mut Option<AudioCapture>,
+    pcm_rx: &mut SpscConsumer,
+    afe: &mut AudioFrontEndPipeline,
+    mut on_chunk: F,
+) where
+    F: FnMut(&[f32]),
+{
+    let mut pcm_buf = Vec::with_capacity(4096);
+    // 1. 等待并排空麦克风硬件驱动与管道中的在途音频（最长 80ms，单次 40ms 无新数据即快速跳出）
+    let drain_start = Instant::now();
+    while drain_start.elapsed() < Duration::from_millis(80) {
+        match pcm_rx.recv_timeout_into(&mut pcm_buf, 4096, Duration::from_millis(40)) {
+            crate::ring_buffer::SpscRecvResult::Data(_) => {
+                afe.process(&mut pcm_buf);
+                on_chunk(&pcm_buf);
+            }
+            crate::ring_buffer::SpscRecvResult::Timeout
+            | crate::ring_buffer::SpscRecvResult::Disconnected => break,
+        }
+    }
+
+    // 2. 显式释放音频捕获硬件，彻底终止麦克风录入并触发 SpscProducer 析构置位
+    drop(capture.take());
+
+    // 3. 将环形缓冲区中可能剩余的任何采样彻底清空并处理
+    loop {
+        pcm_buf.clear();
+        if pcm_rx.pop_into(&mut pcm_buf, 4096) == 0 {
+            break;
+        }
+        afe.process(&mut pcm_buf);
+        on_chunk(&pcm_buf);
+    }
+}
+
+/// 排空管道中残留的在途音频并彻底终止麦克风硬件录入
+fn drain_pending_audio(ctx: &mut StopCommitContext<'_>) {
+    let mut capture = ctx.capture.take();
+    let real_time_preview = ctx.voice_config.interaction.real_time_preview;
+    let recognizer = &mut *ctx.recognizer;
+    let pre_speech_buffer = &mut *ctx.pre_speech_buffer;
+    let last_partial_text = &mut *ctx.last_partial_text;
+    let event_tx = ctx.event_tx;
+
+    drain_capture_with(&mut capture, ctx.pcm_rx, ctx.afe, |chunk| {
+        let _ = process_recognition_feed(
+            RecognitionFeedContext {
+                recognizer,
+                pre_speech_buffer,
+                last_partial_text,
+                event_tx,
+                real_time_preview,
+            },
+            chunk,
+        );
+    });
+}
+
+/// 将采样切片压入有界预热缓冲区，超出容量时丢弃最早采样以防 OOM
+#[inline]
+pub(super) fn push_bounded_samples(
+    buffer: &mut VecDeque<f32>,
+    samples: &[f32],
+    max_capacity: usize,
+) {
+    buffer.extend(samples.iter().copied());
+    if buffer.len() > max_capacity {
+        let excess = buffer.len() - max_capacity;
+        buffer.drain(0..excess);
+    }
+}
+
+/// 处理模型尚在异步加载阶段时收到的主动停止与排空提交指令
+pub(super) fn handle_warmup_stop_and_commit(mut ctx: WarmupStopCommitContext<'_>) {
+    info!("[语音会话] 模型尚在预热加载中收到停止指令，先排空麦克风并等待模型就绪后完成整句识别");
+
+    if let Some(afe) = ctx.cache.afe_mut() {
+        let warmup_buffer = &mut *ctx.warmup_buffer;
+        drain_capture_with(&mut ctx.capture, ctx.pcm_rx, afe, |chunk| {
+            push_bounded_samples(warmup_buffer, chunk, WARMUP_BUFFER_CAPACITY);
+        });
+    } else {
+        drop(ctx.capture.take());
+    }
+
+    if ctx.cache.wait_for_pending_models(ctx.shutdown_requested) != ModelPrepareState::Ready {
+        let message = "语音识别模型未就绪，无法完成本次识别；请检查本地模型文件或云端 API Key 配置";
+        warn!("[语音会话] {}", message);
+        let _ = send_critical_event(ctx.event_tx, VoiceEvent::Error(message.to_string()));
+        clear_session_if_matches(ctx.active_session_id, ctx.session_id);
+        return;
+    }
+
+    let Some((recognizer, _vad, afe)) = ctx.cache.active_parts_mut() else {
+        clear_session_if_matches(ctx.active_session_id, ctx.session_id);
+        return;
+    };
+
+    let buffered: Vec<f32> = ctx.warmup_buffer.drain(..).collect();
+    if !buffered.is_empty() {
+        let _ = recognizer.feed_pcm(&buffered);
+    }
+    let mut empty_pre = VecDeque::new();
+    let mut empty_partial = String::new();
+    let mut commit_ctx = StopCommitContext {
+        session_id: ctx.session_id,
+        capture: None,
+        pcm_rx: ctx.pcm_rx,
+        recognizer,
+        afe,
+        pre_speech_buffer: &mut empty_pre,
+        last_partial_text: &mut empty_partial,
+        voice_config: ctx.voice_config,
+        event_tx: ctx.event_tx,
+        active_session_id: ctx.active_session_id,
+    };
+    finalize_commit_after_drain(&mut commit_ctx);
+}
+
+/// 排空完成后注入尾部静音、提取最终文本并提交上屏事件
+fn finalize_commit_after_drain(ctx: &mut StopCommitContext<'_>) {
+    // 注入约 200ms 的尾部静音 padding（3200 个 16kHz 零采样点）
     const TRAILING_SILENCE_SAMPLES: usize = 16_000 * 200 / 1000;
     let silence = vec![0.0f32; TRAILING_SILENCE_SAMPLES];
-    feed_recognition(&mut ctx, &silence);
+    feed_recognition(ctx, &silence);
 
-    // 4. 调用 finish 提取最终整句识别文字与标点预测
     let mut final_text = match extract_final_text(
         ctx.recognizer,
         ctx.voice_config.auto_punctuation,
@@ -71,39 +201,6 @@ pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
     clear_session_if_matches(ctx.active_session_id, ctx.session_id);
 }
 
-/// 排空管道中残留的在途音频并彻底终止麦克风硬件录入
-fn drain_pending_audio(ctx: &mut StopCommitContext<'_>) {
-    let mut pcm_buf = Vec::with_capacity(4096);
-    // 1. 等待并排空麦克风硬件驱动与管道中的在途音频（最长 80ms，单次 40ms 无新数据即快速跳出）
-    let drain_start = Instant::now();
-    while drain_start.elapsed() < Duration::from_millis(80) {
-        match ctx
-            .pcm_rx
-            .recv_timeout_into(&mut pcm_buf, 4096, Duration::from_millis(40))
-        {
-            crate::ring_buffer::SpscRecvResult::Data(_) => {
-                ctx.afe.process(&mut pcm_buf);
-                feed_recognition(ctx, &pcm_buf);
-            }
-            crate::ring_buffer::SpscRecvResult::Timeout
-            | crate::ring_buffer::SpscRecvResult::Disconnected => break,
-        }
-    }
-
-    // 2. 显式释放音频捕获硬件，彻底终止麦克风录入并触发 SpscProducer 析构置位
-    drop(ctx.capture.take());
-
-    // 3. 将环形缓冲区中可能剩余的任何采样彻底清空并处理
-    loop {
-        pcm_buf.clear();
-        if ctx.pcm_rx.pop_into(&mut pcm_buf, 4096) == 0 {
-            break;
-        }
-        ctx.afe.process(&mut pcm_buf);
-        feed_recognition(ctx, &pcm_buf);
-    }
-}
-
 /// 将音频采样喂入识别器并推进流式解码
 fn feed_recognition(ctx: &mut StopCommitContext<'_>, samples: &[f32]) {
     let _ = process_recognition_feed(
@@ -121,11 +218,7 @@ fn feed_recognition(ctx: &mut StopCommitContext<'_>, samples: &[f32]) {
 /// 将静音音频采样压入前置环形队列，并维持最大容量限制
 #[inline]
 pub(super) fn push_pre_speech_silence(buffer: &mut VecDeque<f32>, samples: &[f32]) {
-    buffer.extend(samples.iter().copied());
-    if buffer.len() > PRE_SPEECH_BUFFER_CAPACITY {
-        let excess = buffer.len() - PRE_SPEECH_BUFFER_CAPACITY;
-        buffer.drain(0..excess);
-    }
+    push_bounded_samples(buffer, samples, PRE_SPEECH_BUFFER_CAPACITY);
 }
 
 /// 推进 ASR 解码流并向外部通道发送流式文字

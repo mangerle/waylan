@@ -200,6 +200,18 @@ impl VoiceSessionController {
         }
     }
 
+    /// 静默异步预热当前配置对应的语音识别与 VAD 模型（非阻塞）
+    pub fn prewarm(&self, options: VoiceSessionOptions) {
+        if self.worker_handle.is_some()
+            && !self.shutdown_requested.load(Ordering::Acquire)
+            && self.active_session_id.load(Ordering::Acquire) == 0
+        {
+            let _ = self.cmd_tx.try_send(WorkerCommand::Prewarm {
+                options: Box::new(options),
+            });
+        }
+    }
+
     /// 请求平滑终止后台常驻语音工作线程并等待线程资源完全回收（具备幂等性）
     ///
     /// # 设计原理

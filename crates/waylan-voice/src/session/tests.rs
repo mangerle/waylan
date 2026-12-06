@@ -1,7 +1,10 @@
 use super::pipeline::{
-    extract_final_text, handle_stop_and_commit, process_recognition_feed, push_pre_speech_silence,
+    extract_final_text, handle_stop_and_commit, handle_warmup_stop_and_commit,
+    process_recognition_feed, push_bounded_samples, push_pre_speech_silence,
 };
-use super::types::{PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext};
+use super::types::{
+    PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext, WarmupStopCommitContext,
+};
 use super::*;
 use crate::afe::AudioFrontEndPipeline;
 use crate::recognizer::{MockVoiceRecognizer, VoiceRecognizer};
@@ -229,4 +232,63 @@ fn test_stop_and_commit_command_reaches_worker() {
         "停止录音时必须先确保携带当前会话 ID 的 StopAndCommit 命令送达工作线程"
     );
     controller.shutdown();
+}
+
+#[test]
+fn test_push_bounded_samples_evicts_oldest() {
+    let mut buf = VecDeque::new();
+    push_bounded_samples(&mut buf, &[1.0, 2.0, 3.0], 4);
+    assert_eq!(buf.iter().copied().collect::<Vec<_>>(), vec![1.0, 2.0, 3.0]);
+
+    push_bounded_samples(&mut buf, &[4.0, 5.0, 6.0], 4);
+    assert_eq!(
+        buf.iter().copied().collect::<Vec<_>>(),
+        vec![3.0, 4.0, 5.0, 6.0]
+    );
+}
+
+#[test]
+fn test_warmup_stop_and_commit_processes_buffered_audio_after_model_ready() {
+    let (mut pcm_tx, mut pcm_rx) = crate::ring_buffer::pcm_ring_buffer(8192);
+    assert_eq!(pcm_tx.push_slice(&vec![0.15; 1600]), 1600);
+    drop(pcm_tx);
+
+    let (event_tx, event_rx) = sync_channel::<VoiceEvent>(16);
+    let mut voice_cfg = VoiceConfig {
+        engine_type: waylan_config::VoiceEngineType::Mock,
+        ..Default::default()
+    };
+    voice_cfg.vad.vad_type = waylan_config::VadModelType::Energy;
+
+    let mut cache = super::model_cache::WorkerModelCache::default();
+    cache.prepare_afe(&voice_cfg);
+    let _ = cache.begin_or_poll_models(&voice_cfg);
+
+    let mut warmup_buffer = VecDeque::from(vec![0.1; 1600]);
+    let active_session_id = Arc::new(AtomicU64::new(9));
+    let shutdown_requested = Arc::new(AtomicBool::new(false));
+
+    handle_warmup_stop_and_commit(WarmupStopCommitContext {
+        session_id: 9,
+        capture: None,
+        pcm_rx: &mut pcm_rx,
+        cache: &mut cache,
+        warmup_buffer: &mut warmup_buffer,
+        voice_config: &voice_cfg,
+        event_tx: &event_tx,
+        active_session_id: &active_session_id,
+        shutdown_requested: &shutdown_requested,
+    });
+
+    assert!(pcm_rx.is_empty(), "预热阶段收尾后环形缓冲区应已排空");
+    assert_eq!(active_session_id.load(Ordering::Acquire), 0);
+
+    let mut final_commit_received = false;
+    while let Ok(evt) = event_rx.try_recv() {
+        if let VoiceEvent::FinalCommit(text) = evt {
+            assert!(!text.is_empty(), "预热阶段提前停止也应正常识别并上屏");
+            final_commit_received = true;
+        }
+    }
+    assert!(final_commit_received, "必须收到 FinalCommit 终态事件");
 }

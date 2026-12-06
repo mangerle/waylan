@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 
 use log::{info, warn};
 
-use super::model_cache::{WorkerModelCache, check_idle_timeout_and_calculate_deadline};
+use super::model_cache::{
+    ModelPrepareState, WorkerModelCache, check_idle_timeout_and_calculate_deadline,
+};
 use super::pipeline::active_recording_loop;
 use super::types::{
     ActiveRecordingContext, VoiceEvent, VoiceSessionOptions, WorkerCommand,
@@ -24,6 +26,8 @@ use crate::vad::WaveformVisualizer;
 
 /// 空闲等待期间检查停机标志的最大间隔
 const SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(200);
+/// 后台模型预热加载期间轮询收割的步长
+const PREWARM_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 /// 语音后台常驻工作循环持久状态
 struct VoiceWorkerLoopState<'a> {
@@ -51,7 +55,12 @@ fn wait_for_worker_command(
     last_activity_time: Instant,
 ) -> WorkerCommandWait {
     let idle_timeout = check_idle_timeout_and_calculate_deadline(cache, last_activity_time);
-    let timeout = idle_timeout.min(SHUTDOWN_POLL_INTERVAL);
+    let max_interval = if cache.has_pending_load() {
+        PREWARM_POLL_INTERVAL
+    } else {
+        SHUTDOWN_POLL_INTERVAL
+    };
+    let timeout = idle_timeout.min(max_interval);
     match cmd_rx.recv_timeout(timeout) {
         Ok(cmd) => WorkerCommandWait::Received(cmd, Instant::now()),
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => WorkerCommandWait::TimedOut,
@@ -83,6 +92,21 @@ fn dispatch_worker_command(cmd: WorkerCommand, state: &mut VoiceWorkerLoopState<
             info!("[语音会话] 已卸载内存中缓存的语音识别、VAD与标点模型权重，完全释放常驻内存");
             false
         }
+        WorkerCommand::Prewarm { options } => {
+            state.cache.prepare_afe(&options.voice_config);
+            match state.cache.begin_or_poll_models(&options.voice_config) {
+                ModelPrepareState::Ready => {
+                    info!("[语音会话] 语音模型已完成后台静默预热并就绪");
+                }
+                ModelPrepareState::Loading => {
+                    info!("[语音会话] 已触发后台异步预热加载语音模型");
+                }
+                ModelPrepareState::Failed => {
+                    warn!("[语音会话] 后台预热语音模型未就绪，将在实际录音时重试或提示");
+                }
+            }
+            false
+        }
         WorkerCommand::Shutdown => {
             info!("[语音会话] 收到销毁指令，后台常驻语音工作线程平滑退出");
             true
@@ -99,6 +123,7 @@ pub(crate) fn run_worker_main(
     let mut visualizer = WaveformVisualizer::new();
     let mut cache = WorkerModelCache::default();
     let mut last_activity_time = Instant::now();
+    let mut last_prewarm_config: Option<waylan_config::VoiceConfig> = None;
 
     info!("[语音会话] 后台常驻语音工作线程启动完成，进入就绪待命状态");
 
@@ -117,10 +142,24 @@ pub(crate) fn run_worker_main(
         }
 
         match wait_for_worker_command(state.cmd_rx, state.cache, last_activity_time) {
-            WorkerCommandWait::TimedOut => continue,
+            WorkerCommandWait::TimedOut => {
+                if state.cache.has_pending_load()
+                    && let Some(cfg) = last_prewarm_config.as_ref()
+                    && state.cache.begin_or_poll_models(cfg) == ModelPrepareState::Ready
+                {
+                    last_activity_time = Instant::now();
+                    info!("[语音会话] 后台静默预热语音模型已加载就绪");
+                }
+                continue;
+            }
             WorkerCommandWait::Disconnected => break,
             WorkerCommandWait::Received(cmd, activity_time) => {
                 last_activity_time = activity_time;
+                if let WorkerCommand::Prewarm { ref options } = cmd {
+                    last_prewarm_config = Some(options.voice_config.clone());
+                } else if matches!(cmd, WorkerCommand::UnloadModels) {
+                    last_prewarm_config = None;
+                }
                 if dispatch_worker_command(cmd, &mut state) {
                     break;
                 }
@@ -160,30 +199,40 @@ fn handle_start_command(
         }
     };
 
-    let Some((recognizer, vad, afe)) = state.cache.prepare_models(&options.voice_config) else {
-        // 模型未就绪时立即释放已开启的麦克风采集句柄
-        drop(capture);
-        let message = "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
-        warn!("[语音会话] {}", message);
-        let _ = send_critical_event(&event_tx, VoiceEvent::Error(message.to_string()));
-        clear_session_if_matches(state.active_session_id, session_id);
-        return false;
+    state.cache.prepare_afe(&options.voice_config);
+    let initial_ready = match state.cache.begin_or_poll_models(&options.voice_config) {
+        ModelPrepareState::Ready => true,
+        ModelPrepareState::Loading => {
+            info!("[语音会话] 模型正在后台异步加载，先立即开启麦克风采集与实时波形反馈");
+            false
+        }
+        ModelPrepareState::Failed => {
+            // 模型未就绪时立即释放已开启的麦克风采集句柄
+            drop(capture);
+            let message =
+                "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
+            warn!("[语音会话] {}", message);
+            let _ = send_critical_event(&event_tx, VoiceEvent::Error(message.to_string()));
+            clear_session_if_matches(state.active_session_id, session_id);
+            return false;
+        }
     };
     state.visualizer.reset();
 
     info!("[语音会话] 录音捕获流与识别管道启动就绪，正在聆听用户语音...");
-    active_recording_loop(ActiveRecordingContext {
-        session_id,
-        capture: Some(capture),
-        pcm_rx,
-        cmd_rx: state.cmd_rx,
-        event_tx: &event_tx,
-        visualizer: state.visualizer,
-        vad,
-        recognizer,
-        afe,
-        voice_config: &options.voice_config,
-        active_session_id: state.active_session_id,
-        shutdown_requested: state.shutdown_requested,
-    })
+    active_recording_loop(
+        ActiveRecordingContext {
+            session_id,
+            capture: Some(capture),
+            pcm_rx,
+            cmd_rx: state.cmd_rx,
+            event_tx: &event_tx,
+            visualizer: state.visualizer,
+            cache: state.cache,
+            voice_config: &options.voice_config,
+            active_session_id: state.active_session_id,
+            shutdown_requested: state.shutdown_requested,
+        },
+        initial_ready,
+    )
 }
