@@ -77,8 +77,8 @@ fn test_voice_interaction_manager_finalize_timeout_fallback() {
     let (_tx, rx) = sync_channel(16);
     mgr.state = VoiceSessionState::Finalizing {
         rx,
-        // 模拟 3 秒前进入结算（超过 2 秒超时限制）
-        start_time: Instant::now() - Duration::from_secs(3),
+        // 模拟 16 秒前进入结算（超过默认 Offline 引擎 15 秒超时限制）
+        start_time: Instant::now() - Duration::from_secs(16),
         fallback_committed: false,
     };
     mgr.partial_text = Some("超时保底文本".to_string());
@@ -182,4 +182,42 @@ fn test_voice_empty_final_commit_skips_completed_state() {
     assert!(!mgr.is_active());
     assert!(!mgr.is_completed());
     assert!(matches!(mgr.state, VoiceSessionState::Idle));
+}
+
+#[test]
+fn test_voice_finalizing_timeout_respects_engine_type() {
+    let cloud_cfg = VoiceConfig {
+        engine_type: VoiceEngineType::Cloud,
+        ..VoiceConfig::default()
+    };
+    let mut cloud_mgr = VoiceInteractionManager::new(cloud_cfg);
+    assert_eq!(cloud_mgr.finalizing_timeout(), Duration::from_secs(47));
+
+    // 云端模式下即使经过 2.5 秒也绝不应被提前清空，直到收到最终提交
+    let (tx, rx) = sync_channel(16);
+    cloud_mgr.state = VoiceSessionState::Finalizing {
+        rx,
+        start_time: Instant::now() - Duration::from_millis(2500),
+        fallback_committed: false,
+    };
+    assert!(cloud_mgr.poll_events().is_none());
+    assert!(cloud_mgr.is_finalizing());
+
+    tx.send(VoiceEvent::FinalCommit("云端延迟到达结果".to_string()))
+        .unwrap();
+    assert_eq!(cloud_mgr.poll_events().as_deref(), Some("云端延迟到达结果"));
+
+    let offline_cfg = VoiceConfig {
+        engine_type: VoiceEngineType::Offline,
+        ..VoiceConfig::default()
+    };
+    let offline_mgr = VoiceInteractionManager::new(offline_cfg);
+    assert_eq!(offline_mgr.finalizing_timeout(), Duration::from_secs(15));
+
+    let mock_cfg = VoiceConfig {
+        engine_type: VoiceEngineType::Mock,
+        ..VoiceConfig::default()
+    };
+    let mock_mgr = VoiceInteractionManager::new(mock_cfg);
+    assert_eq!(mock_mgr.finalizing_timeout(), Duration::from_secs(2));
 }

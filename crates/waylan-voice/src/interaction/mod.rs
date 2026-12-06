@@ -15,7 +15,7 @@ use std::sync::mpsc::sync_channel;
 use std::time::{Duration, Instant};
 
 use log::{debug, error, info, warn};
-use waylan_core::{ParsedShortcut, VoiceConfig};
+use waylan_core::{ParsedShortcut, VoiceConfig, VoiceEngineType};
 
 use crate::session::{VoiceEvent, VoiceSessionController, VoiceSessionOptions};
 
@@ -213,16 +213,36 @@ impl VoiceInteractionManager {
         }
     }
 
-    /// 检查处于 Finalizing 状态是否超过 2 秒防假死，若超时启用流式预览兜底
+    /// 根据当前识别引擎类型计算 `Finalizing` 结算阶段的合理兜底超时时长
+    ///
+    /// # 设计原理
+    /// - **实现初衷**：离线大模型整段推理（如 Qwen3-ASR / Fun-ASR-Nano）与云端 HTTP 请求（全局超时 45 秒）
+    ///   均属于非流式整段结算，耗时常超过 2 秒；固定 2 秒超时会直接丢弃后台耗时算出的最终文本。
+    /// - **核心优势**：按引擎类型分层设置超时上限（云端 47s 覆盖 45s HTTP 上限 + 2s 余量，离线 15s，Mock 2s），
+    ///   既防假死又避免误杀合法长句结果。
+    /// - **代价与局限**：长句识别未出结果前会保持 `Finalizing` 展示态直至超时或按 Esc 取消。
+    fn finalizing_timeout(&self) -> Duration {
+        match self.config.engine_type {
+            VoiceEngineType::Cloud => Duration::from_secs(47),
+            VoiceEngineType::Offline => Duration::from_secs(15),
+            VoiceEngineType::Mock => Duration::from_secs(2),
+        }
+    }
+
+    /// 检查处于 Finalizing 状态是否超时防假死，若超时启用流式预览兜底
     fn check_finalizing_timeout_fallback(&mut self) -> Option<String> {
+        let timeout = self.finalizing_timeout();
         if let VoiceSessionState::Finalizing {
             start_time,
             fallback_committed,
             ..
         } = self.state
-            && start_time.elapsed() >= Duration::from_millis(2000)
+            && start_time.elapsed() >= timeout
         {
-            warn!("[微澜语音] 等待最终结算超时(2s)，启用流式预览兜底并强制重置状态");
+            warn!(
+                "[微澜语音] 等待最终结算超时({}s)，启用流式预览兜底并强制重置状态",
+                timeout.as_secs()
+            );
             let fallback = self.partial_text.take();
             if !fallback_committed && let Some(fb) = fallback {
                 let trimmed = fb.trim().to_string();
