@@ -11,18 +11,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::Mutex;
-use waylan_config::AppConfig;
-pub use waylan_desktop::{GnomeExtensionIntent, sync_gnome_indicator_mode};
+pub use waylan_desktop::{GnomeExtensionIntent, gnome_extension_intent, sync_gnome_indicator_mode};
 use waylan_sys::process::run_command_with_timeout;
 
 /// 默认系统原生对话框等待超时时间（2分钟）
 const DEFAULT_DIALOG_TIMEOUT: Duration = Duration::from_secs(120);
-
-/// 由配置解析 GNOME 扩展启用意图
-#[must_use]
-pub fn gnome_extension_intent(cfg: &AppConfig) -> GnomeExtensionIntent {
-    waylan_desktop::gnome_extension_intent(cfg, cfg.desktop.exclusive_input_source)
-}
 
 /// 统一执行 `zenity` 对话框子进程（含超时保护、取消/异常退出区分与结果类型校验）
 fn run_zenity_picker(args: &[String], expect_dir: bool) -> Option<PathBuf> {

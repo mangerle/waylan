@@ -11,8 +11,8 @@ use std::process::Command;
 
 use log::{debug, info, warn};
 
-use super::env_var_non_empty;
 use super::gsettings::parse_gvariant_string_array;
+use waylan_config::env_var_non_empty;
 use waylan_sys::assets::detect_default_assets_path;
 use waylan_sys::process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, safe_gsettings_get, safe_gsettings_set,
@@ -133,8 +133,22 @@ fn install_extension_to_user_dir(target: &Path, assets_subdir: &str) {
     }
 }
 
+/// 校验扩展 UUID 是否为单一安全路径段（防止恶意参数包含 `..` 或路径分隔符触发越权删除）
+#[inline]
+fn is_safe_extension_uuid(extension_uuid: &str) -> bool {
+    !extension_uuid.is_empty()
+        && !extension_uuid.contains('/')
+        && !extension_uuid.contains('\\')
+        && !extension_uuid.contains("..")
+        && extension_uuid != "."
+}
+
 /// 保障指定 UUID 的 GNOME Shell 扩展文件就绪：系统目录可用时让位给它，否则回退安装到用户目录
 pub fn ensure_gnome_extension_files(extension_uuid: &str, assets_subdir: &str) {
+    if !is_safe_extension_uuid(extension_uuid) {
+        warn!("[桌面集成] 拒绝非法 GNOME 扩展 UUID: {:?}", extension_uuid);
+        return;
+    }
     let Some(home) = env_var_non_empty("HOME") else {
         return;
     };
@@ -315,5 +329,18 @@ mod tests {
         );
         retire_stale_user_copy(&unknown_user, &known_system);
         assert!(unknown_user.exists(), "版本不可判读时不得删除用户副本");
+    }
+
+    #[test]
+    fn test_is_safe_extension_uuid_blocks_traversal() {
+        assert!(is_safe_extension_uuid(
+            "waylan-hide-input-source@waylan.org"
+        ));
+        assert!(!is_safe_extension_uuid(""));
+        assert!(!is_safe_extension_uuid("."));
+        assert!(!is_safe_extension_uuid(".."));
+        assert!(!is_safe_extension_uuid("../escape"));
+        assert!(!is_safe_extension_uuid("a/b"));
+        assert!(!is_safe_extension_uuid("a\\b"));
     }
 }

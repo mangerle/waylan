@@ -17,12 +17,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use waylan_config::AppConfig;
 use waylan_core::input::VoiceProvider;
 
-use crate::desktop::{
+use crate::system::ShutdownCoordinator;
+use crate::tray::TraySyncHandle;
+use waylan_desktop::{
     GnomeExtensionIntent, ensure_gnome_input_source_registered, gnome_extension_intent,
     sync_gnome_extension_state_async, sync_gnome_hide_indicator_extension,
 };
-use crate::system::ShutdownCoordinator;
-use crate::tray::TraySyncHandle;
 
 /// 构建双后端共用的统一语音交互适配器
 pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn VoiceProvider>> {

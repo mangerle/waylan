@@ -160,17 +160,7 @@ pub fn determine_tray_should_spawn(cfg: &AppConfig, use_ibus_backend: bool) -> b
     }
 }
 
-/// 解析生效的独占输入源意图：配置项与运维环境变量强制位取或
-///
-/// 环境变量通道供无人值守部署与故障排查使用，必须同时作用于托盘形态与 GNOME 扩展决策，
-/// 否则会出现"环境变量已置位但扩展状态未对齐"的分裂。
-#[must_use]
-pub fn effective_exclusive_source(cfg: &AppConfig) -> bool {
-    cfg.desktop.exclusive_input_source
-        || env::var("WAYLAN_EXCLUSIVE_INPUT_SOURCE")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false)
-}
+pub use waylan_desktop::effective_exclusive_source;
 
 /// 自重启看门狗子进程使用的固定 Shell 脚本模板
 ///
