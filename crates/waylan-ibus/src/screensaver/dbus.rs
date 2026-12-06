@@ -92,11 +92,10 @@ pub(crate) fn query_logind_locked_hint() -> bool {
     false
 }
 
-/// 在会话启动或重连阶段探测初始锁屏状态（优先遵循 FreeDesktop 跨桌面规范，回退至 GNOME 专属规范）
-pub(crate) fn query_initial_screen_saver_active(conn: &Connection) -> bool {
-    // 1. 优先尝试 FreeDesktop 跨桌面统一规范（KDE Plasma、XFCE、Cinnamon 等通用规范）
-    if let Ok(reply) = zbus::block_on(async {
-        conn.call_method(
+/// 异步查询指定连接上的初始锁屏状态（优先遵循 FreeDesktop 跨桌面规范，回退至 GNOME 专属规范）
+pub(crate) async fn query_initial_screen_saver_active_async(conn: &Connection) -> bool {
+    if let Ok(reply) = conn
+        .call_method(
             Some("org.freedesktop.ScreenSaver"),
             "/org/freedesktop/ScreenSaver",
             Some("org.freedesktop.ScreenSaver"),
@@ -104,14 +103,13 @@ pub(crate) fn query_initial_screen_saver_active(conn: &Connection) -> bool {
             &(),
         )
         .await
-    }) && let Ok(active) = reply.body().deserialize::<bool>()
+        && let Ok(active) = reply.body().deserialize::<bool>()
     {
         return active;
     }
 
-    // 2. 回退尝试 GNOME 专属规范（GNOME Mutter / gnome-screensaver）
-    if let Ok(reply) = zbus::block_on(async {
-        conn.call_method(
+    if let Ok(reply) = conn
+        .call_method(
             Some("org.gnome.ScreenSaver"),
             "/org/gnome/ScreenSaver",
             Some("org.gnome.ScreenSaver"),
@@ -119,12 +117,17 @@ pub(crate) fn query_initial_screen_saver_active(conn: &Connection) -> bool {
             &(),
         )
         .await
-    }) && let Ok(active) = reply.body().deserialize::<bool>()
+        && let Ok(active) = reply.body().deserialize::<bool>()
     {
         return active;
     }
 
     false
+}
+
+/// 在会话启动或重连阶段探测初始锁屏状态（优先遵循 FreeDesktop 跨桌面规范，回退至 GNOME 专属规范）
+pub(crate) fn query_initial_screen_saver_active(conn: &Connection) -> bool {
+    zbus::block_on(query_initial_screen_saver_active_async(conn))
 }
 
 /// 快速探测当前系统锁屏状态（优先权威 `systemd-logind` 属性，回退至用户会话连接）
@@ -139,39 +142,37 @@ pub(crate) fn query_current_screen_saver_active() -> bool {
         .unwrap_or(false)
 }
 
-/// 在 Session 总线注册桌面锁屏信号匹配规则（涵盖 GNOME、KDE Plasma、XFCE 等）
-pub(crate) fn register_session_screen_saver_rules(conn: &Connection) {
+/// 异步在 Session 总线注册桌面锁屏信号匹配规则（涵盖 GNOME、KDE Plasma、XFCE 等）
+pub(crate) async fn register_session_screen_saver_rules_async(conn: &Connection) {
     let rule = "type='signal',member='ActiveChanged'";
-    let _ = zbus::block_on(async {
-        conn.call_method(
+    let _ = conn
+        .call_method(
             Some("org.freedesktop.DBus"),
             "/org/freedesktop/DBus",
             Some("org.freedesktop.DBus"),
             "AddMatch",
             &rule,
         )
-        .await
-    });
+        .await;
 }
 
-/// 在 System 总线注册 `systemd-logind` 会话锁屏与属性变更匹配规则
-pub(crate) fn register_system_logind_rules(conn: &Connection) {
+/// 异步在 System 总线注册 `systemd-logind` 会话锁屏与属性变更匹配规则
+pub(crate) async fn register_system_logind_rules_async(conn: &Connection) {
     let rules = [
         "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Session',member='Lock'",
         "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Session',member='Unlock'",
         "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'",
     ];
     for rule in rules {
-        let _ = zbus::block_on(async {
-            conn.call_method(
+        let _ = conn
+            .call_method(
                 Some("org.freedesktop.DBus"),
                 "/org/freedesktop/DBus",
                 Some("org.freedesktop.DBus"),
                 "AddMatch",
                 &rule,
             )
-            .await
-        });
+            .await;
     }
 }
 
