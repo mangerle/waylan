@@ -160,7 +160,7 @@ pub fn format_download_speed(bytes_per_sec: f64) -> String {
 /// # 设计原理
 /// - 优先从阿里云 ModelScope 国内高速源下载 `.tar.bz2` 文件；若失败自动回退至 GitHub Releases 官方源；
 /// - 流式写入临时文件，并通过 `progress_fn` 周期性回调下载进度百分比（0.0 ~ 1.0）与下载速度描述；
-/// - 下载完毕后调用原生 `tar` 命令解压，规整并原子移动至用户标准模型目录。
+/// - 下载完毕后使用纯 Rust `tar` + `bzip2` 安全流式解压，规整并原子移动至用户标准模型目录。
 pub fn download_and_extract_model<F>(
     model_id: &str,
     mut progress_fn: F,

@@ -15,7 +15,7 @@ use std::sync::mpsc::SyncSender;
 
 use log::{debug, info};
 use waylan_config::AppConfig;
-use waylan_core::input::{KEY_LEFT, KEY_RIGHT, MOD_CAPS, ModifierState, update_modifier_masks};
+use waylan_core::input::{KEY_LEFT, KEY_RIGHT};
 use waylan_core::{InputMode, SharedInputFlags, VoiceProvider};
 use waylan_engine::{ImeRuntime, InputMethodFrontend};
 use waylan_sys::LoopWakeup;
@@ -319,45 +319,6 @@ pub fn is_reload_requested(reload_requested: Option<&AtomicBool>) -> bool {
     reload_requested
         .map(|flag| flag.load(Ordering::Acquire))
         .unwrap_or(false)
-}
-
-/// 根据按键事件更新修饰键位掩码
-#[inline]
-pub fn update_session_modifiers(
-    mods_depressed: &mut u32,
-    phys_mods: &mut u8,
-    keycode: u32,
-    is_press: bool,
-) {
-    update_modifier_masks(mods_depressed, phys_mods, keycode, is_press);
-}
-
-/// 判断给定的修饰键状态是否为 Shift 活跃
-#[inline]
-pub fn is_shift_active_state(mods_depressed: u32, phys_mods: u8) -> bool {
-    ModifierState {
-        depressed: mods_depressed,
-        phys_mods,
-        locked: 0,
-    }
-    .is_shift_active()
-}
-
-/// 判断给定的修饰键状态是否包含 Ctrl / Alt / Super
-#[inline]
-pub fn has_ctrl_or_alt_state(mods_depressed: u32, phys_mods: u8) -> bool {
-    ModifierState {
-        depressed: mods_depressed,
-        phys_mods,
-        locked: 0,
-    }
-    .has_ctrl_or_alt()
-}
-
-/// 判断给定的锁定掩码是否处于 CapsLock 大写锁定状态
-#[inline]
-pub fn is_caps_locked_state(mods_locked: u32) -> bool {
-    (mods_locked & MOD_CAPS) != 0
 }
 
 /// 从 Wayland keymap 共享文件描述符读取 XKB 文本并同步到运行时键盘字符布局（V1/V2 通用）

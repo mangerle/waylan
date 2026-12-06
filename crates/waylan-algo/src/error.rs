@@ -32,10 +32,6 @@ pub enum AlgoError {
     #[error("二进制词库反序列化解析失败，路径: {path}，原因: {reason}")]
     DeserializeFailed { path: PathBuf, reason: String },
 
-    /// 算术表达式求值语法错误（V 模式）
-    #[error("表达式求值失败，表达式: {expression}，详情: {reason}")]
-    ExpressionEvalFailed { expression: String, reason: String },
-
     /// 用户词典持久化失败
     #[error("用户词典持久化失败，路径: {path}，原因: {source}")]
     UserDictPersistFailed {
@@ -68,13 +64,6 @@ mod tests {
 
     #[test]
     fn test_error_display() {
-        let err = AlgoError::ExpressionEvalFailed {
-            expression: "1/0".to_string(),
-            reason: "除数不能为零".to_string(),
-        };
-        assert!(err.to_string().contains("除数不能为零"));
-        assert!(err.to_string().contains("1/0"));
-
         let cursor_err = AlgoError::InvalidCursorPosition {
             current_len: 5,
             target_pos: 10,

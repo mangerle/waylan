@@ -184,7 +184,7 @@ impl UserAdaptiveModel {
         entry.count as f64 * (0.5_f64).powf(elapsed_days / 30.0)
     }
 
-    /// 查询用户历史词对搭配对当前转移的加分（封顶 45_000，避免单次误选永久压死常用词）
+    /// 查询用户历史词对搭配对当前转移的加分（封顶 18_000，避免单次误选永久压死常用词）
     pub fn pair_boost_score(&self, prev: &str, curr: &str, current_timestamp: u64) -> i64 {
         let Some(entry) = self.pairs.get(prev).and_then(|next| next.get(curr)) else {
             return 0;
