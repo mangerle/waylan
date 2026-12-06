@@ -130,7 +130,8 @@ fn run_pinyin_import(
     if result.is_ok() {
         AppConfig::touch_config_for_reload();
     }
-    let count = LexiconSummaryService::query_user_adaptive_entry_count();
+    let summary = LexiconSummaryService::new();
+    let count = summary.query_user_adaptive_entry_count();
     let _ = slint::invoke_from_event_loop(move || {
         report_pinyin_import(&win_weak, result, count);
     });

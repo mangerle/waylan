@@ -70,7 +70,8 @@ fn spawn_lexicon_stats_loader(win_weak: slint::Weak<SettingsWindow>, aux_dict: S
             let sym_count = loaded_aux.symbols.len();
             aux_dict.replace(loaded_aux);
 
-            let user_model_count = LexiconSummaryService::query_user_adaptive_entry_count();
+            let summary = LexiconSummaryService::new();
+            let user_model_count = summary.query_user_adaptive_entry_count();
             let base_dict_info = LexiconSummaryService::query_system_dict_info();
 
             let _ = slint::invoke_from_event_loop(move || {

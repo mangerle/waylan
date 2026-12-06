@@ -78,7 +78,8 @@ mod tests {
         let sys_info = LexiconSummaryService::query_system_dict_info();
         assert!(!sys_info.is_empty(), "系统词库信息不应为空");
 
-        let user_count = LexiconSummaryService::query_user_adaptive_entry_count();
+        let summary = LexiconSummaryService::new();
+        let user_count = summary.query_user_adaptive_entry_count();
         let _ = user_count;
 
         let aux = LexiconSummaryService::load_auxiliary_dict();

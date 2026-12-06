@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::{Instant, SystemTime};
 
 use log::{info, warn};
@@ -14,17 +14,22 @@ use waylan_config::AppConfig;
 /// 用户词库条目数缓存签名 `(路径, 文件字节数, 最近修改时间, 条目数)`
 type UserDictCountCache = (PathBuf, u64, Option<SystemTime>, usize);
 
-static USER_DICT_COUNT_CACHE: OnceLock<Mutex<Option<UserDictCountCache>>> = OnceLock::new();
-
 /// 词库概况与统计查询服务门面
 ///
 /// # 设计原理
 /// - **实现初衷**：为偏好设置中心（waylan-settings）与外部诊断工具提供统一的词库状态查询入口，
 ///   消除上层直接触碰底层 `CompactMmapLexicon` 或 `UserAdaptiveModel` 的穿透性依赖坏味道。
-/// - **核心优势**：集中收敛系统词库与自造词模型统计口径，并通过文件签名缓存避免重复 WAL 全量重放。
-pub struct LexiconSummaryService;
+/// - **核心优势**：集中收敛系统词库与自造词模型统计口径，并通过实例级文件签名缓存避免重复 WAL 全量重放与全局静态状态污染。
+#[derive(Debug, Default)]
+pub struct LexiconSummaryService {
+    user_dict_count_cache: Mutex<Option<UserDictCountCache>>,
+}
 
 impl LexiconSummaryService {
+    /// 创建独立的词库统计查询服务实例
+    pub fn new() -> Self {
+        Self::default()
+    }
     /// 查询系统预编译主词库（base.dict.bin）的状态描述信息
     pub fn query_system_dict_info() -> String {
         for path in AppConfig::base_dict_search_paths() {
@@ -40,17 +45,16 @@ impl LexiconSummaryService {
         "系统预编译词库: base.dict.bin (未找到或未就绪)".to_string()
     }
 
-    /// 查询用户自适应个性化历史词模型的记录总数（基于文件签名缓存，未修改时跳过 WAL 全量重放）
-    pub fn query_user_adaptive_entry_count() -> usize {
+    /// 查询用户自适应个性化历史词模型的记录总数（基于实例级文件签名缓存，未修改时跳过 WAL 全量重放）
+    pub fn query_user_adaptive_entry_count(&self) -> usize {
         let user_dict_path = AppConfig::user_dict_path();
         let Ok(meta) = fs::metadata(&user_dict_path) else {
             return 0;
         };
         let len = meta.len();
         let modified = meta.modified().ok();
-        let cache = USER_DICT_COUNT_CACHE.get_or_init(|| Mutex::new(None));
 
-        if let Ok(guard) = cache.lock()
+        if let Ok(guard) = self.user_dict_count_cache.lock()
             && let Some((ref cached_path, cached_len, cached_mod, cached_count)) = *guard
             && cached_path == &user_dict_path
             && cached_len == len
@@ -62,7 +66,7 @@ impl LexiconSummaryService {
         let count = UserAdaptiveModel::load_or_replay_wal(&user_dict_path)
             .map(|m| m.total_entries())
             .unwrap_or(0);
-        if let Ok(mut guard) = cache.lock() {
+        if let Ok(mut guard) = self.user_dict_count_cache.lock() {
             *guard = Some((user_dict_path, len, modified, count));
         }
         count
