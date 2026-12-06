@@ -89,3 +89,47 @@ fn test_parse_sogou_scel_valid_and_corrupted_bounds() {
     // 验证奇数字节长度 UTF-16LE 被严格拒绝
     assert!(scel::parse_sogou_scel(&bad_header).is_err());
 }
+
+#[test]
+fn test_streaming_callbacks_and_rime_header_probe() {
+    // 1. 无 `---` 起点但含 `...` 表头的兼容文件应正确丢弃表头前内容
+    let only_dots_header = "meta\tyaml\n...\n微澜\twei'lan\t100\n";
+    let mut collected = Vec::new();
+    let count = DictImporter::parse_rime_yaml_with(only_dots_header, |e| {
+        collected.push(e.text);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(collected, vec!["微澜"]);
+
+    // 2. 无表头纯 TSV 超过 64 行（触发探测缓冲 flush 并进入直通模式）不应丢失任何条目
+    let mut many_lines = String::new();
+    for i in 0..80 {
+        many_lines.push_str(&format!("词条{i}\tci'tiao\t10\n"));
+    }
+    let mut streamed = 0usize;
+    let total = DictImporter::parse_rime_yaml_with(&many_lines, |_| {
+        streamed += 1;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(total, 80);
+    assert_eq!(streamed, 80);
+
+    // 3. 回调返回错误时必须立即中断解析并向上传播
+    let plain = "一 yi\n二 er\n三 san\n";
+    let mut seen = 0usize;
+    let err = DictImporter::parse_plain_text_with(plain, |_| {
+        seen += 1;
+        if seen == 2 {
+            return Err(crate::error::DictImportError::ParseFailed {
+                reason: "主动中止".to_string(),
+            });
+        }
+        Ok(())
+    })
+    .unwrap_err();
+    assert_eq!(seen, 2);
+    assert!(err.to_string().contains("主动中止"));
+}

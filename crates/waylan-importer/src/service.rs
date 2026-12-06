@@ -52,8 +52,7 @@ impl DictImportService {
         user_dict_path: Q,
     ) -> Result<DictImportReport, DictImportError> {
         let src = source_path.as_ref();
-        let entries = DictImporter::import_file(src)?;
-        let imported_count = entries.len();
+        DictImporter::preflight_source_file(src)?;
 
         let dst = user_dict_path.as_ref();
         let mut user_model = UserAdaptiveModel::load_or_replay_wal(dst).map_err(|e| {
@@ -67,9 +66,10 @@ impl DictImportService {
             .map(|d| d.as_secs())
             .unwrap_or(1_700_000_000);
 
-        for entry in &entries {
+        let imported_count = DictImporter::import_file_with(src, |entry| {
             user_model.record_commit(&entry.text, &entry.pinyin, now);
-        }
+            Ok(())
+        })?;
 
         user_model
             .compact_wal(dst)

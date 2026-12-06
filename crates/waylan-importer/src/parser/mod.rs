@@ -88,11 +88,14 @@ impl DictImporter {
         })
     }
 
-    /// 自动根据文件后缀解析导入词库文件
+    /// 根据文件后缀流式解析词库文件并通过回调逐条派发，返回成功派发的词条总数
     ///
     /// # Errors
     /// 当文件不存在、读取异常、超出大小上限或格式损坏时返回 [`DictImportError`]。
-    pub fn import_file(path: &Path) -> Result<Vec<ImportedDictEntry>, DictImportError> {
+    pub fn import_file_with<F>(path: &Path, mut on_entry: F) -> Result<usize, DictImportError>
+    where
+        F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+    {
         let extension = path
             .extension()
             .and_then(|ext| ext.to_str())
@@ -113,21 +116,62 @@ impl DictImporter {
                         path: path.to_path_buf(),
                         source: e,
                     })?;
-                Self::parse_sogou_scel(&data)
+                Self::parse_sogou_scel_with(&data, &mut on_entry)
             }
             "yaml" | "yml" => {
                 let file = Self::open_checked_file(path)?;
-                rime_yaml::parse_rime_yaml_reader(BufReader::new(file), path)
+                rime_yaml::parse_rime_yaml_reader_with(BufReader::new(file), path, on_entry)
             }
             "txt" => {
                 let file = Self::open_checked_file(path)?;
-                plain_text::parse_plain_text_reader(BufReader::new(file), path)
+                plain_text::parse_plain_text_reader_with(BufReader::new(file), path, on_entry)
             }
             _ => Err(DictImportError::UnsupportedFormat {
                 path: path.to_path_buf(),
                 format: extension,
             }),
         }
+    }
+
+    /// 预检待导入词库文件的可读性与扩展名合法性（不触发实际解析）
+    pub(crate) fn preflight_source_file(path: &Path) -> Result<(), DictImportError> {
+        let extension = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        if !matches!(extension.as_str(), "scel" | "yaml" | "yml" | "txt") {
+            return Err(DictImportError::UnsupportedFormat {
+                path: path.to_path_buf(),
+                format: extension,
+            });
+        }
+        let _ = Self::open_checked_file(path)?;
+        Ok(())
+    }
+
+    /// 自动根据文件后缀解析导入词库文件
+    ///
+    /// # Errors
+    /// 当文件不存在、读取异常、超出大小上限或格式损坏时返回 [`DictImportError`]。
+    pub fn import_file(path: &Path) -> Result<Vec<ImportedDictEntry>, DictImportError> {
+        let mut entries = Vec::new();
+        Self::import_file_with(path, |entry| {
+            entries.push(entry);
+            Ok(())
+        })?;
+        Ok(entries)
+    }
+
+    /// 流式解析 Rime 词典 YAML 格式并通过回调逐条派发
+    ///
+    /// # Errors
+    /// 当内容读取发生底层 I/O 异常或回调返回错误时返回 [`DictImportError`]。
+    pub fn parse_rime_yaml_with<F>(content: &str, on_entry: F) -> Result<usize, DictImportError>
+    where
+        F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+    {
+        rime_yaml::parse_rime_yaml_with(content, on_entry)
     }
 
     /// 解析 Rime 词典 YAML 格式（兼容标准 `...` 表头分隔与无 `...` 标记的纯 TSV 词表）
@@ -138,12 +182,34 @@ impl DictImporter {
         rime_yaml::parse_rime_yaml(content)
     }
 
+    /// 流式解析纯文本格式并通过回调逐条派发
+    ///
+    /// # Errors
+    /// 当内容读取发生底层 I/O 异常或回调返回错误时返回 [`DictImportError`]。
+    pub fn parse_plain_text_with<F>(content: &str, on_entry: F) -> Result<usize, DictImportError>
+    where
+        F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+    {
+        plain_text::parse_plain_text_with(content, on_entry)
+    }
+
     /// 解析纯文本格式（词条 拼音 [权重] 或 词条\t拼音）
     ///
     /// # Errors
     /// 当内容读取发生底层 I/O 异常时返回 [`DictImportError`]。
     pub fn parse_plain_text(content: &str) -> Result<Vec<ImportedDictEntry>, DictImportError> {
         plain_text::parse_plain_text(content)
+    }
+
+    /// 流式解析搜狗细胞词库二进制格式 (.scel) 并通过回调逐条派发
+    ///
+    /// # Errors
+    /// 当文件长度越界、魔数头不匹配、无有效词条或回调返回错误时返回 [`DictImportError`]。
+    pub fn parse_sogou_scel_with<F>(data: &[u8], on_entry: F) -> Result<usize, DictImportError>
+    where
+        F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+    {
+        scel::parse_sogou_scel_with(data, on_entry)
     }
 
     /// 解析搜狗细胞词库二进制格式 (.scel)

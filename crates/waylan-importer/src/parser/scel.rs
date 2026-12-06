@@ -14,16 +14,23 @@ const SCEL_HEADER_MAGIC: [u8; 4] = [0x40, 0x15, 0x00, 0x00];
 const SCEL_PY_MAGIC: [u8; 4] = [0x9D, 0x01, 0x00, 0x00];
 
 /// 搜狗细胞词库同音词组批量解析参数
-struct ScelWordBatchParams<'a> {
+struct ScelWordBatchParams<'a, F> {
     data: &'a [u8],
     cursor: &'a mut usize,
     same_pinyin_count: usize,
     full_pinyin: &'a str,
-    entries: &'a mut Vec<ImportedDictEntry>,
+    on_entry: &'a mut F,
+    emitted_count: &'a mut usize,
 }
 
-/// 解析搜狗细胞词库二进制格式 (.scel)
-pub(super) fn parse_sogou_scel(data: &[u8]) -> Result<Vec<ImportedDictEntry>, DictImportError> {
+/// 流式解析搜狗细胞词库二进制格式 (.scel) 并即时回调派发词条，返回成功派发的词条总数
+pub(super) fn parse_sogou_scel_with<F>(
+    data: &[u8],
+    mut on_entry: F,
+) -> Result<usize, DictImportError>
+where
+    F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+{
     let pinyin_table_offset = 0x1540;
     let words_offset = 0x2628;
 
@@ -31,7 +38,7 @@ pub(super) fn parse_sogou_scel(data: &[u8]) -> Result<Vec<ImportedDictEntry>, Di
 
     let pinyin_table = read_scel_pinyin_table(&data[pinyin_table_offset..words_offset])?;
 
-    let mut entries = Vec::new();
+    let mut emitted_count = 0usize;
     let mut cursor = words_offset;
     let mut truncated = false;
 
@@ -43,26 +50,36 @@ pub(super) fn parse_sogou_scel(data: &[u8]) -> Result<Vec<ImportedDictEntry>, Di
             cursor: &mut cursor,
             same_pinyin_count,
             full_pinyin: &full_pinyin,
-            entries: &mut entries,
-        }) {
+            on_entry: &mut on_entry,
+            emitted_count: &mut emitted_count,
+        })? {
             truncated = true;
             break;
         }
     }
 
     if truncated {
-        if entries.is_empty() {
+        if emitted_count == 0 {
             return Err(DictImportError::ParseFailed {
                 reason: "搜狗细胞词库词条区损坏或截断，未解析出有效词目".to_string(),
             });
         }
         warn!(
             "[微澜词库] 搜狗 .scel 词库在偏移 0x{:X} 处遇到截断或越界，已安全保留此前完整解析的 {} 条词目。",
-            cursor,
-            entries.len()
+            cursor, emitted_count
         );
     }
 
+    Ok(emitted_count)
+}
+
+/// 解析搜狗细胞词库二进制格式 (.scel)
+pub(super) fn parse_sogou_scel(data: &[u8]) -> Result<Vec<ImportedDictEntry>, DictImportError> {
+    let mut entries = Vec::new();
+    parse_sogou_scel_with(data, |entry| {
+        entries.push(entry);
+        Ok(())
+    })?;
     Ok(entries)
 }
 
@@ -153,64 +170,75 @@ fn parse_scel_pinyin_group(
     Some((same_pinyin_count, py_list.join("'")))
 }
 
-/// 解析指定同音词集合并追加到词条结果列表，若数据截断返回 false
-fn parse_scel_words_for_pinyin(params: ScelWordBatchParams<'_>) -> bool {
+/// 解析指定同音词集合并流式回调派发词条，若数据截断返回 `Ok(false)`
+fn parse_scel_words_for_pinyin<F>(
+    params: ScelWordBatchParams<'_, F>,
+) -> Result<bool, DictImportError>
+where
+    F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+{
     let ScelWordBatchParams {
         data,
         cursor,
         same_pinyin_count,
         full_pinyin,
-        entries,
+        on_entry,
+        emitted_count,
     } = params;
     for _ in 0..same_pinyin_count {
-        if !parse_scel_single_word(data, cursor, full_pinyin, entries) {
-            return false;
+        if !parse_scel_single_word(data, cursor, full_pinyin, on_entry, emitted_count)? {
+            return Ok(false);
         }
     }
-    true
+    Ok(true)
 }
 
-/// 解析单个搜狗细胞词库词条（UTF-16 编码词文本 + 定长扩展信息块）
-fn parse_scel_single_word(
+/// 解析单个搜狗细胞词库词条（UTF-16 编码词文本 + 定长扩展信息块）并即时派发
+fn parse_scel_single_word<F>(
     data: &[u8],
     cursor: &mut usize,
     full_pinyin: &str,
-    entries: &mut Vec<ImportedDictEntry>,
-) -> bool {
+    on_entry: &mut F,
+    emitted_count: &mut usize,
+) -> Result<bool, DictImportError>
+where
+    F: FnMut(ImportedDictEntry) -> Result<(), DictImportError>,
+{
     if cursor.saturating_add(2) > data.len() {
-        return false;
+        return Ok(false);
     }
     let word_byte_len = u16::from_le_bytes([data[*cursor], data[*cursor + 1]]) as usize;
     *cursor = cursor.saturating_add(2);
 
     let word_end = cursor.saturating_add(word_byte_len);
     if word_end > data.len() {
-        return false;
+        return Ok(false);
     }
 
     let Some(word_text) = decode_utf16le_checked(&data[*cursor..word_end]) else {
-        return false;
+        return Ok(false);
     };
     *cursor = word_end;
 
     if cursor.saturating_add(2) > data.len() {
-        return false;
+        return Ok(false);
     }
     let ext_len = u16::from_le_bytes([data[*cursor], data[*cursor + 1]]) as usize;
     let next_cursor = cursor.saturating_add(2).saturating_add(ext_len);
     if next_cursor > data.len() {
-        return false;
+        return Ok(false);
     }
     *cursor = next_cursor;
 
     if !word_text.is_empty() && !full_pinyin.is_empty() {
-        entries.push(ImportedDictEntry {
+        on_entry(ImportedDictEntry {
             text: word_text,
             pinyin: full_pinyin.to_string(),
             weight: 200,
-        });
+        })?;
+        *emitted_count += 1;
     }
-    true
+    Ok(true)
 }
 
 /// 严格校验偶数字节长度并将 UTF-16LE 字节流解码为 `String`（拒绝奇数尾部截断）
