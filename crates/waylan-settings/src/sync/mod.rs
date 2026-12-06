@@ -232,6 +232,24 @@ mod tests {
         assert!(window.get_voice_show_floating_bar());
 
         // 模拟用户在流水线界面修改：开启自动增益、开启高通滤波、切换 400ms 停顿、开启标点、切回本地 ASR (索引 0)、关闭语气词过滤、关闭波形条
+        let local_model_dir = tempfile::tempdir().expect("创建临时模型目录");
+        let local_card = crate::AsrModelCardItem {
+            id: slint::SharedString::from(format!("local:{}", local_model_dir.path().display())),
+            name: slint::SharedString::from("测试本地模型"),
+            badge: slint::SharedString::from("本地"),
+            size_desc: slint::SharedString::from("test"),
+            desc: slint::SharedString::from("test"),
+            state: 2,
+            progress: 0.0,
+            progress_text: slint::SharedString::from(""),
+            is_cloud: false,
+            path_or_url: slint::SharedString::from(
+                local_model_dir.path().to_string_lossy().as_ref(),
+            ),
+        };
+        window.set_asr_models(slint::ModelRc::from(std::rc::Rc::new(
+            slint::VecModel::from(vec![local_card]),
+        )));
         window.set_auto_gain_control(true);
         window.set_high_pass_filter(true);
         window.set_vad_silence_delay_index(0); // 400ms
