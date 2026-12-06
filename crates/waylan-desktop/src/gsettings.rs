@@ -12,20 +12,33 @@ use waylan_sys::process::{DEFAULT_COMMAND_TIMEOUT, safe_gsettings_get, safe_gset
 /// GNOME 输入源 GSettings Schema 名称
 const INPUT_SOURCES_SCHEMA: &str = "org.gnome.desktop.input-sources";
 
+/// 提取 GVariant 数组文本中 `[` 与 `]` 之间的内部切片，自动跳过 `@as` / `@a(ss)` 等类型前缀
+fn extract_gvariant_array_inner(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let (Some(start), Some(end)) = (trimmed.find('['), trimmed.rfind(']'))
+        && start < end
+    {
+        return trimmed[start + 1..end].trim();
+    }
+    ""
+}
+
+/// 解析 GVariant 字符串数组文本（如 `@as []`、`['ext-a', 'ext-b']`）
+pub(crate) fn parse_gvariant_string_array(raw: &str) -> Vec<String> {
+    let inner = extract_gvariant_array_inner(raw);
+    if inner.is_empty() {
+        return Vec::new();
+    }
+    inner
+        .split(',')
+        .map(|s| s.trim().trim_matches('\'').trim_matches('"').to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
 /// 从 GVariant 元组数组字符串中解析提取所有的输入源项 `('type', 'id')`
 fn parse_gsettings_source_tuples(raw: &str) -> Vec<String> {
-    let trimmed = raw.trim();
-    let bracket_content = if let (Some(start), Some(end)) = (trimmed.find('['), trimmed.rfind(']'))
-    {
-        if start < end {
-            &trimmed[start + 1..end]
-        } else {
-            ""
-        }
-    } else {
-        ""
-    }
-    .trim();
+    let bracket_content = extract_gvariant_array_inner(raw);
 
     let mut items = Vec::new();
     let mut in_tuple = false;
@@ -181,6 +194,21 @@ mod tests {
         assert_eq!(
             prioritize_source_entry("[('ibus', 'waylan')]", ENTRY, FALLBACK).as_deref(),
             Some("[('ibus', 'waylan'), ('xkb', 'us')]")
+        );
+    }
+
+    #[test]
+    fn test_parse_gvariant_string_array() {
+        assert!(parse_gvariant_string_array("@as []").is_empty());
+        assert!(parse_gvariant_string_array("[]").is_empty());
+        assert!(parse_gvariant_string_array("   ").is_empty());
+        assert_eq!(
+            parse_gvariant_string_array("['ext-a@example.org']"),
+            vec!["ext-a@example.org".to_string()]
+        );
+        assert_eq!(
+            parse_gvariant_string_array("['a', \"b\", '']"),
+            vec!["a".to_string(), "b".to_string()]
         );
     }
 }

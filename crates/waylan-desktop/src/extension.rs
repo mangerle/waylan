@@ -12,6 +12,7 @@ use std::process::Command;
 use log::{debug, info, warn};
 
 use super::env_var_non_empty;
+use super::gsettings::parse_gvariant_string_array;
 use waylan_sys::assets::detect_default_assets_path;
 use waylan_sys::process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, safe_gsettings_get, safe_gsettings_set,
@@ -185,12 +186,7 @@ fn update_gsettings_enabled_extensions(uuid: &str, enable: bool) {
     ) else {
         return;
     };
-    let mut list: Vec<String> = raw
-        .trim_matches(|c| c == '[' || c == ']' || c == ' ')
-        .split(',')
-        .map(|s| s.trim().trim_matches('\'').trim_matches('"').to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
+    let mut list = parse_gvariant_string_array(&raw);
 
     let mut changed = false;
     if enable {
