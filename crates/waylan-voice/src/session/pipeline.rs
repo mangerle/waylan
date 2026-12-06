@@ -8,11 +8,14 @@ use std::time::{Duration, Instant};
 use log::{info, warn};
 
 pub(super) use super::commit::{
-    extract_final_text, handle_stop_and_commit, process_recognition_feed, push_pre_speech_silence,
+    extract_final_text, handle_stop_and_commit, handle_warmup_stop_and_commit,
+    process_recognition_feed, push_bounded_samples, push_pre_speech_silence,
 };
+use super::model_cache::ModelPrepareState;
 use super::types::{
     ActiveRecordingContext, PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext,
-    VoiceEvent, WorkerCommand, clear_session_if_matches, send_critical_event,
+    VoiceEvent, WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext, WorkerCommand,
+    clear_session_if_matches, send_critical_event,
 };
 use crate::capture::AudioCapture;
 use crate::ring_buffer::SpscRecvResult;
@@ -21,30 +24,64 @@ use crate::vad::calculate_rms;
 /// 单次从无锁环形缓冲区批量拉取的最大 PCM 采样点数（16kHz 下约 256ms）
 const PCM_READ_BATCH_SAMPLES: usize = 4096;
 
+/// 录音流水线当前运行阶段
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PipelinePhase {
+    /// 模型仍在后台异步加载中：实时执行 AFE 与波形刷新，并将音频无损暂存于预热队列
+    WarmingUp,
+    /// 模型已就绪：实时驱动 VAD 端点检测与 ASR 流式/整句识别
+    Ready,
+}
+
 /// 活跃录音主循环内部运行时状态缓存
 struct ActiveRecordingState {
-    /// 上次刷新波形可视化条的时间戳
+    /// 当前流水线阶段
+    phase: PipelinePhase,
+    /// 上次刷新波形可视化条的时间戳（墙钟时间，控制 UI 刷新频率）
     last_visual_time: Instant,
     /// 上次流式识别的部分文本缓存
     last_partial_text: String,
-    /// 当前录音会话启动时间戳
+    /// 当前录音会话启动时间戳（音频时间轴基准）
     session_start_time: Instant,
+    /// 已送入 VAD/识别器的累计 16kHz 采样点数（用于推进精确音频时间轴）
+    processed_samples: u64,
     /// 起音前静音样本环形预缓冲区
     pre_speech_buffer: VecDeque<f32>,
+    /// 模型冷启动预热期间的无损音频缓冲队列
+    warmup_buffer: VecDeque<f32>,
     /// 消费端复用的 PCM 临时读取缓冲，消除循环内堆分配
     pcm_buf: Vec<f32>,
 }
 
 impl ActiveRecordingState {
     /// 创建并初始化录音流水线状态
-    fn new() -> Self {
+    fn new(initial_ready: bool) -> Self {
         Self {
+            phase: if initial_ready {
+                PipelinePhase::Ready
+            } else {
+                PipelinePhase::WarmingUp
+            },
             last_visual_time: Instant::now(),
             last_partial_text: String::new(),
             session_start_time: Instant::now(),
+            processed_samples: 0,
             pre_speech_buffer: VecDeque::with_capacity(PRE_SPEECH_BUFFER_CAPACITY),
+            warmup_buffer: VecDeque::with_capacity(if initial_ready {
+                0
+            } else {
+                PCM_READ_BATCH_SAMPLES * 16
+            }),
             pcm_buf: Vec::with_capacity(PCM_READ_BATCH_SAMPLES),
         }
+    }
+
+    /// 根据已处理的 16kHz 采样总数推进虚拟音频时间轴，避免批量回放积压音频时墙钟失真
+    #[inline]
+    fn advance_audio_clock(&mut self, sample_count: usize) -> Instant {
+        self.processed_samples = self.processed_samples.saturating_add(sample_count as u64);
+        let nanos = self.processed_samples.saturating_mul(1_000_000_000) / 16_000;
+        self.session_start_time + Duration::from_nanos(nanos)
     }
 }
 
@@ -91,8 +128,11 @@ fn poll_pcm_chunk(ctx: &mut ActiveRecordingContext<'_>, state: &mut ActiveRecord
 }
 
 /// 活跃录音与实时推理循环
-pub(super) fn active_recording_loop(mut ctx: ActiveRecordingContext<'_>) -> bool {
-    let mut state = ActiveRecordingState::new();
+pub(super) fn active_recording_loop(
+    mut ctx: ActiveRecordingContext<'_>,
+    initial_ready: bool,
+) -> bool {
+    let mut state = ActiveRecordingState::new(initial_ready);
     let mut is_shutdown = false;
 
     loop {
@@ -113,7 +153,12 @@ pub(super) fn active_recording_loop(mut ctx: ActiveRecordingContext<'_>) -> bool
             }
         }
 
-        // 2. 接收重采样后的 16kHz PCM 音频切片（超时 50ms 防止阻塞）
+        // 2. 若仍处于预热阶段，非阻塞检查后台模型是否已就绪
+        if state.phase == PipelinePhase::WarmingUp && !try_promote_to_ready(&mut state, &mut ctx) {
+            break;
+        }
+
+        // 3. 接收重采样后的 16kHz PCM 音频切片（超时 50ms 防止阻塞）
         if !poll_pcm_chunk(&mut ctx, &mut state) {
             break;
         }
@@ -124,14 +169,17 @@ pub(super) fn active_recording_loop(mut ctx: ActiveRecordingContext<'_>) -> bool
     is_shutdown
 }
 
-/// 释放音频采集句柄，并清空前置静音缓冲与识别器内部状态
+/// 释放音频采集句柄，并清空前置静音缓冲、预热缓冲与识别器内部状态
 fn release_recording_resources(
     state: &mut ActiveRecordingState,
     ctx: &mut ActiveRecordingContext<'_>,
 ) {
     drop(ctx.capture.take());
     state.pre_speech_buffer.clear();
-    ctx.recognizer.reset();
+    state.warmup_buffer.clear();
+    if let Some((recognizer, _vad, _afe)) = ctx.cache.active_parts_mut() {
+        recognizer.reset();
+    }
 }
 
 /// 处理来自控制通道的外部指令，返回控制流决策
@@ -142,19 +190,7 @@ fn handle_recording_command(
 ) -> RecordingCommandOutcome {
     match cmd {
         WorkerCommand::StopAndCommit { session_id } if session_id == ctx.session_id => {
-            let commit_ctx = StopCommitContext {
-                session_id: ctx.session_id,
-                capture: ctx.capture.take(),
-                pcm_rx: &mut ctx.pcm_rx,
-                recognizer: ctx.recognizer,
-                afe: ctx.afe,
-                pre_speech_buffer: &mut state.pre_speech_buffer,
-                last_partial_text: &mut state.last_partial_text,
-                voice_config: ctx.voice_config,
-                event_tx: ctx.event_tx,
-                active_session_id: ctx.active_session_id,
-            };
-            handle_stop_and_commit(commit_ctx);
+            dispatch_stop_and_commit(state, ctx);
             RecordingCommandOutcome::StopRecording
         }
         WorkerCommand::Cancel { session_id } if session_id == ctx.session_id => {
@@ -183,10 +219,48 @@ fn handle_recording_command(
             clear_session_if_matches(ctx.active_session_id, ctx.session_id);
             RecordingCommandOutcome::StopRecording
         }
-        WorkerCommand::Start { .. } => {
-            // 录音进行期间忽略重复 Start
+        WorkerCommand::Start { .. } | WorkerCommand::Prewarm { .. } => {
+            // 录音进行期间忽略重复 Start 或 Prewarm
             RecordingCommandOutcome::Continue
         }
+    }
+}
+
+/// 根据当前流水线阶段分发 StopAndCommit 收尾逻辑
+fn dispatch_stop_and_commit(
+    state: &mut ActiveRecordingState,
+    ctx: &mut ActiveRecordingContext<'_>,
+) {
+    if state.phase == PipelinePhase::WarmingUp {
+        let warmup_ctx = WarmupStopCommitContext {
+            session_id: ctx.session_id,
+            capture: ctx.capture.take(),
+            pcm_rx: &mut ctx.pcm_rx,
+            cache: ctx.cache,
+            warmup_buffer: &mut state.warmup_buffer,
+            voice_config: ctx.voice_config,
+            event_tx: ctx.event_tx,
+            active_session_id: ctx.active_session_id,
+            shutdown_requested: ctx.shutdown_requested,
+        };
+        handle_warmup_stop_and_commit(warmup_ctx);
+        return;
+    }
+
+    if let Some((recognizer, _vad, afe)) = ctx.cache.active_parts_mut() {
+        let commit_ctx = StopCommitContext {
+            session_id: ctx.session_id,
+            capture: ctx.capture.take(),
+            pcm_rx: &mut ctx.pcm_rx,
+            recognizer,
+            afe,
+            pre_speech_buffer: &mut state.pre_speech_buffer,
+            last_partial_text: &mut state.last_partial_text,
+            voice_config: ctx.voice_config,
+            event_tx: ctx.event_tx,
+            active_session_id: ctx.active_session_id,
+        };
+        handle_stop_and_commit(commit_ctx);
     }
 }
 
@@ -217,23 +291,70 @@ fn refresh_waveform_visual(
     true
 }
 
-/// 喂给 VAD 进行端点与人声活跃度判定，并按判定结果驱动识别推理或静音抑制
-fn feed_vad_and_recognition(
-    samples: &[f32],
-    now: Instant,
+/// 尝试将预热阶段晋升为模型就绪阶段，并回放预热期累积的无损音频；模型失败时返回 false 退出循环
+fn try_promote_to_ready(
     state: &mut ActiveRecordingState,
     ctx: &mut ActiveRecordingContext<'_>,
 ) -> bool {
-    // 喂给 VAD 进行端点与人声活跃度判定
-    let should_finish = ctx.vad.feed_chunk(samples, now);
+    match ctx.cache.begin_or_poll_models(ctx.voice_config) {
+        ModelPrepareState::Loading => true,
+        ModelPrepareState::Failed => {
+            drop(ctx.capture.take());
+            let message =
+                "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
+            warn!("[语音会话] {}", message);
+            let _ = send_critical_event(ctx.event_tx, VoiceEvent::Error(message.to_string()));
+            clear_session_if_matches(ctx.active_session_id, ctx.session_id);
+            false
+        }
+        ModelPrepareState::Ready => {
+            state.phase = PipelinePhase::Ready;
+            info!("[语音会话] 异步加载模型已就绪，无缝接管并回放预热缓冲音频");
+            flush_warmup_to_pipeline(state, ctx)
+        }
+    }
+}
 
-    if ctx.vad.is_speech_started() {
+/// 将模型加载期间积压在预热缓冲中的音频按固定帧长推进 VAD 与识别器（遵循音频采样时间轴）
+fn flush_warmup_to_pipeline(
+    state: &mut ActiveRecordingState,
+    ctx: &mut ActiveRecordingContext<'_>,
+) -> bool {
+    if state.warmup_buffer.is_empty() {
+        return true;
+    }
+    let buffered: Vec<f32> = state.warmup_buffer.drain(..).collect();
+    for chunk in buffered.chunks(PCM_READ_BATCH_SAMPLES) {
+        let audio_now = state.advance_audio_clock(chunk.len());
+        if !feed_vad_and_recognition(chunk, audio_now, state, ctx) {
+            return false;
+        }
+    }
+    true
+}
+
+/// 喂给 VAD 进行端点与人声活跃度判定，并按判定结果驱动识别推理或静音抑制
+fn feed_vad_and_recognition(
+    samples: &[f32],
+    audio_now: Instant,
+    state: &mut ActiveRecordingState,
+    ctx: &mut ActiveRecordingContext<'_>,
+) -> bool {
+    let real_time_preview = ctx.voice_config.interaction.real_time_preview;
+    let Some((recognizer, vad, _afe)) = ctx.cache.active_parts_mut() else {
+        return false;
+    };
+
+    // 喂给 VAD 进行端点与人声活跃度判定（使用音频采样推进时间轴）
+    let should_finish = vad.feed_chunk(samples, audio_now);
+
+    if vad.is_speech_started() {
         let feed_ctx = RecognitionFeedContext {
-            recognizer: ctx.recognizer,
+            recognizer,
             pre_speech_buffer: &mut state.pre_speech_buffer,
             last_partial_text: &mut state.last_partial_text,
             event_tx: ctx.event_tx,
-            real_time_preview: ctx.voice_config.interaction.real_time_preview,
+            real_time_preview,
         };
         if !process_recognition_feed(feed_ctx, samples) {
             return false;
@@ -245,7 +366,7 @@ fn feed_vad_and_recognition(
 
     // 录音开启前 500ms 内不触发 VAD 自动截断，防止环境初始微弱底噪导致瞬间误切
     !(should_finish
-        && now.duration_since(state.session_start_time) >= Duration::from_millis(500)
+        && audio_now.duration_since(state.session_start_time) >= Duration::from_millis(500)
         && !handle_vad_segment(state, ctx))
 }
 
@@ -254,21 +375,32 @@ fn process_pcm_chunk(
     state: &mut ActiveRecordingState,
     ctx: &mut ActiveRecordingContext<'_>,
 ) -> bool {
-    // 执行前端音频增强流水线（80Hz高通滤波 + 人声智能降噪 + 动态数字AGC）
-    ctx.afe.process(&mut state.pcm_buf);
-
-    let now = Instant::now();
-    let rms = calculate_rms(&state.pcm_buf);
-
-    // 刷新动态波形条（约 80ms 间隔，仅在开启浮动条时上报）
-    let mut keep_running = refresh_waveform_visual(rms, now, state, ctx);
-    if keep_running {
-        // 借用切片并在本函数返回后保留 state.pcm_buf 容量复用
-        let samples = std::mem::take(&mut state.pcm_buf);
-        keep_running = feed_vad_and_recognition(&samples, now, state, ctx);
-        state.pcm_buf = samples;
+    // 执行前端音频增强流水线（80Hz高通滤波 + 动态处理）
+    if let Some(afe) = ctx.cache.afe_mut() {
+        afe.process(&mut state.pcm_buf);
     }
 
+    let rms = calculate_rms(&state.pcm_buf);
+
+    // 刷新动态波形条（约 80ms 间隔，无论模型是否仍在加载中均实时上报）
+    if !refresh_waveform_visual(rms, Instant::now(), state, ctx) {
+        return false;
+    }
+
+    if state.phase == PipelinePhase::WarmingUp {
+        push_bounded_samples(
+            &mut state.warmup_buffer,
+            &state.pcm_buf,
+            WARMUP_BUFFER_CAPACITY,
+        );
+        return try_promote_to_ready(state, ctx);
+    }
+
+    // 借用切片并在本函数返回后保留 state.pcm_buf 容量复用
+    let samples = std::mem::take(&mut state.pcm_buf);
+    let audio_now = state.advance_audio_clock(samples.len());
+    let keep_running = feed_vad_and_recognition(&samples, audio_now, state, ctx);
+    state.pcm_buf = samples;
     keep_running
 }
 
@@ -278,11 +410,13 @@ fn handle_vad_segment(
     ctx: &mut ActiveRecordingContext<'_>,
 ) -> bool {
     info!("[语音会话] VAD 检测到人声停顿并超时，分句自动断句上屏提交（保持持续听写）");
-    match extract_final_text(
-        ctx.recognizer,
-        ctx.voice_config.auto_punctuation,
-        &ctx.voice_config.itn,
-    ) {
+    let auto_punctuation = ctx.voice_config.auto_punctuation;
+    let itn_cfg = &ctx.voice_config.itn;
+    let Some((recognizer, vad, afe)) = ctx.cache.active_parts_mut() else {
+        return false;
+    };
+
+    match extract_final_text(recognizer, auto_punctuation, itn_cfg) {
         Ok(seg_text) if !seg_text.is_empty() => {
             info!("[语音会话] 自动断句分句上屏结果: \"{}\"", seg_text);
             if !send_critical_event(ctx.event_tx, VoiceEvent::SegmentCommit(seg_text)) {
@@ -299,9 +433,9 @@ fn handle_vad_segment(
             }
         }
     }
-    ctx.recognizer.reset();
-    ctx.vad.reset();
-    ctx.afe.reset();
+    recognizer.reset();
+    vad.reset();
+    afe.reset();
     state.pre_speech_buffer.clear();
     state.last_partial_text.clear();
     true

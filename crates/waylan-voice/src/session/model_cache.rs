@@ -5,6 +5,10 @@
 //! - **核心优势**：在多次录音间复用内存模型消除 1 秒冷启动延迟；5 分钟持续空闲自动卸载释放 200MB+ 内存。
 //! - **代价与局限**：需由单一常驻线程独占调用。
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, sync_channel};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
@@ -74,6 +78,45 @@ pub fn compute_afe_fingerprint(cfg: &AudioFrontEndConfig) -> AudioFrontEndConfig
     cfg.clone()
 }
 
+/// 异步模型加载结果状态
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelPrepareState {
+    /// ASR 与 VAD 模型均已就绪，可立即进入实时推理
+    Ready,
+    /// 模型仍在后台线程异步加载中
+    Loading,
+    /// 模型未就绪（缺失权重或未配置 API Key）
+    Failed,
+}
+
+/// 后台加载线程回传的模型实例化结果
+enum LoadedModelsOutcome {
+    Ready {
+        recognizer: Box<dyn VoiceRecognizer>,
+        vad: Box<dyn VadProcessor>,
+    },
+    NotReady,
+}
+
+/// 后台线程句柄 RAII 守卫，确保加载任务在任何退出路径下都被 join 回收
+struct LoaderThreadGuard(Option<JoinHandle<()>>);
+
+impl Drop for LoaderThreadGuard {
+    fn drop(&mut self) {
+        if let Some(handle) = self.0.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// 在途异步模型加载任务（支持 RAII 线程回收，杜绝孤儿线程）
+struct PendingModelLoad {
+    asr_fp: AsrFingerprint,
+    vad_fp: VadFingerprint,
+    result_rx: Receiver<LoadedModelsOutcome>,
+    _guard: LoaderThreadGuard,
+}
+
 /// 语音会话工作线程常驻模型与指纹缓存容器
 #[derive(Default)]
 pub struct WorkerModelCache {
@@ -83,11 +126,13 @@ pub struct WorkerModelCache {
     last_asr_fingerprint: Option<AsrFingerprint>,
     last_vad_fingerprint: Option<VadFingerprint>,
     last_afe_fingerprint: Option<AudioFrontEndConfig>,
+    pending_load: Option<PendingModelLoad>,
 }
 
 impl WorkerModelCache {
-    /// 清空所有模型权重缓存以释放常驻内存
+    /// 清空所有模型权重缓存以释放常驻内存（同时安全回收在途异步加载线程）
     pub fn unload(&mut self) {
+        self.pending_load = None;
         self.recognizer = None;
         self.vad = None;
         self.afe = None;
@@ -102,7 +147,121 @@ impl WorkerModelCache {
         self.recognizer.is_some() || self.vad.is_some() || self.afe.is_some()
     }
 
-    /// 校验或按需初始化识别器、VAD 与前端降噪管线实例
+    /// 查询当前是否存在正在后台异步加载的任务
+    #[inline]
+    pub fn has_pending_load(&self) -> bool {
+        self.pending_load.is_some()
+    }
+
+    /// 就地准备并重置前端音频增强管线（纯内存 DSP 构造，微秒级无阻塞）
+    pub fn prepare_afe(&mut self, voice_config: &VoiceConfig) -> &mut AudioFrontEndPipeline {
+        let current_afe_fp = compute_afe_fingerprint(&voice_config.afe);
+        if self.last_afe_fingerprint.as_ref() != Some(&current_afe_fp) {
+            self.afe = None;
+            self.last_afe_fingerprint = Some(current_afe_fp);
+        }
+        let afe = self
+            .afe
+            .get_or_insert_with(|| AudioFrontEndPipeline::new(&voice_config.afe));
+        afe.reset();
+        afe
+    }
+
+    /// 获取已初始化的前端音频增强管线可变引用
+    #[inline]
+    pub fn afe_mut(&mut self) -> Option<&mut AudioFrontEndPipeline> {
+        self.afe.as_mut()
+    }
+
+    /// 获取已就绪的识别器、VAD 与前端管线可变引用（需在 `Ready` 状态下调用）
+    pub fn active_parts_mut(
+        &mut self,
+    ) -> Option<(
+        &mut (dyn VoiceRecognizer + 'static),
+        &mut (dyn VadProcessor + 'static),
+        &mut AudioFrontEndPipeline,
+    )> {
+        let recognizer = self.recognizer.as_mut()?;
+        let vad = self.vad.as_mut()?;
+        let afe = self.afe.as_mut()?;
+        Some((recognizer.as_mut(), vad.as_mut(), afe))
+    }
+
+    /// 非阻塞触发或轮询 ASR 与 VAD 模型异步加载状态
+    pub fn begin_or_poll_models(&mut self, voice_config: &VoiceConfig) -> ModelPrepareState {
+        let asr_fp = compute_asr_fingerprint(voice_config);
+        let vad_fp = compute_vad_fingerprint(&voice_config.vad);
+
+        let asr_valid = self.last_asr_fingerprint.as_ref() == Some(&asr_fp)
+            && self.recognizer.as_ref().is_some_and(|r| r.is_ready());
+        let vad_valid = self.last_vad_fingerprint.as_ref() == Some(&vad_fp) && self.vad.is_some();
+
+        if asr_valid && vad_valid {
+            self.pending_load = None;
+            if let Some(r) = self.recognizer.as_mut() {
+                r.reset();
+            }
+            if let Some(v) = self.vad.as_mut() {
+                v.reset();
+            }
+            return ModelPrepareState::Ready;
+        }
+
+        if let Some(pending) = &self.pending_load
+            && pending.asr_fp == asr_fp
+            && pending.vad_fp == vad_fp
+        {
+            return self.poll_pending_load();
+        }
+
+        // 配置已失效或尚无在途加载任务：清理旧模型并派生异步加载线程
+        self.pending_load = None;
+        if !asr_valid {
+            self.recognizer = None;
+            self.last_asr_fingerprint = None;
+        }
+        if !vad_valid {
+            self.vad = None;
+            self.last_vad_fingerprint = None;
+        }
+
+        self.spawn_async_loader(voice_config.clone(), asr_fp, vad_fp);
+        self.poll_pending_load()
+    }
+
+    /// 阻塞等待在途异步模型加载完成（仅用于用户提前松开按键时的最终结算收尾）
+    pub fn wait_for_pending_models(
+        &mut self,
+        shutdown_requested: &Arc<AtomicBool>,
+    ) -> ModelPrepareState {
+        if self.recognizer.as_ref().is_some_and(|r| r.is_ready()) && self.vad.is_some() {
+            return ModelPrepareState::Ready;
+        }
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline {
+            if shutdown_requested.load(Ordering::Acquire) {
+                self.pending_load = None;
+                return ModelPrepareState::Failed;
+            }
+            let Some(pending) = self.pending_load.as_ref() else {
+                return ModelPrepareState::Failed;
+            };
+            match pending.result_rx.recv_timeout(Duration::from_millis(50)) {
+                Ok(outcome) => return self.apply_loaded_outcome(outcome),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => {
+                    self.pending_load = None;
+                    return ModelPrepareState::Failed;
+                }
+            }
+        }
+        warn!("[语音会话] 等待模型异步加载超时（超过 15 秒），放弃本次加载");
+        self.pending_load = None;
+        ModelPrepareState::Failed
+    }
+
+    /// 同步准备并校验识别器、VAD 与前端降噪管线实例（仅供单元测试验证指纹热更新）
+    #[cfg(test)]
     pub fn prepare_models(
         &mut self,
         voice_config: &VoiceConfig,
@@ -111,50 +270,94 @@ impl WorkerModelCache {
         &mut (dyn VadProcessor + 'static),
         &mut AudioFrontEndPipeline,
     )> {
-        let current_fingerprint = compute_asr_fingerprint(voice_config);
-        if self.last_asr_fingerprint.as_ref() != Some(&current_fingerprint) {
-            self.recognizer = None;
-            self.last_asr_fingerprint = Some(current_fingerprint);
+        self.prepare_afe(voice_config);
+        let dummy_shutdown = Arc::new(AtomicBool::new(false));
+        match self.begin_or_poll_models(voice_config) {
+            ModelPrepareState::Ready => self.active_parts_mut(),
+            ModelPrepareState::Loading => {
+                if self.wait_for_pending_models(&dummy_shutdown) == ModelPrepareState::Ready {
+                    self.active_parts_mut()
+                } else {
+                    None
+                }
+            }
+            ModelPrepareState::Failed => None,
         }
+    }
 
-        if self.recognizer.is_none() {
-            self.recognizer = Some(create_recognizer(voice_config));
+    /// 非阻塞轮询在途异步加载任务通道
+    fn poll_pending_load(&mut self) -> ModelPrepareState {
+        let Some(pending) = self.pending_load.as_ref() else {
+            return ModelPrepareState::Failed;
+        };
+        match pending.result_rx.try_recv() {
+            Ok(outcome) => self.apply_loaded_outcome(outcome),
+            Err(TryRecvError::Empty) => ModelPrepareState::Loading,
+            Err(TryRecvError::Disconnected) => {
+                self.pending_load = None;
+                ModelPrepareState::Failed
+            }
         }
-        if !self
-            .recognizer
-            .as_ref()
-            .is_some_and(|recognizer| recognizer.is_ready())
-        {
-            warn!("[语音会话] 识别器未就绪（本地模型缺失或云端 API Key 未配置），拒绝启动录音");
-            return None;
-        }
+    }
 
-        let current_vad_fp = compute_vad_fingerprint(&voice_config.vad);
-        if self.last_vad_fingerprint.as_ref() != Some(&current_vad_fp) {
-            self.vad = None;
-            self.last_vad_fingerprint = Some(current_vad_fp);
+    /// 应用后台加载线程返回的模型实例化结果并回收线程句柄
+    fn apply_loaded_outcome(&mut self, outcome: LoadedModelsOutcome) -> ModelPrepareState {
+        let Some(pending) = self.pending_load.take() else {
+            return ModelPrepareState::Failed;
+        };
+        match outcome {
+            LoadedModelsOutcome::Ready {
+                mut recognizer,
+                mut vad,
+            } => {
+                recognizer.reset();
+                vad.reset();
+                self.recognizer = Some(recognizer);
+                self.vad = Some(vad);
+                self.last_asr_fingerprint = Some(pending.asr_fp);
+                self.last_vad_fingerprint = Some(pending.vad_fp);
+                ModelPrepareState::Ready
+            }
+            LoadedModelsOutcome::NotReady => ModelPrepareState::Failed,
         }
-        if self.vad.is_none() {
-            self.vad = Some(create_vad(&voice_config.vad));
-        }
+    }
 
-        let current_afe_fp = compute_afe_fingerprint(&voice_config.afe);
-        if self.last_afe_fingerprint.as_ref() != Some(&current_afe_fp) {
-            self.afe = None;
-            self.last_afe_fingerprint = Some(current_afe_fp);
-        }
-        if self.afe.is_none() {
-            self.afe = Some(AudioFrontEndPipeline::new(&voice_config.afe));
-        }
+    /// 启动受控后台线程异步实例化 ASR 与 VAD 模型
+    fn spawn_async_loader(
+        &mut self,
+        voice_config: VoiceConfig,
+        asr_fp: AsrFingerprint,
+        vad_fp: VadFingerprint,
+    ) {
+        let (tx, rx) = sync_channel::<LoadedModelsOutcome>(1);
+        let spawn_res = thread::Builder::new()
+            .name("waylan-voice-loader".to_string())
+            .spawn(move || {
+                let recognizer = create_recognizer(&voice_config);
+                if !recognizer.is_ready() {
+                    warn!(
+                        "[语音会话] 识别器未就绪（本地模型缺失或云端 API Key 未配置），拒绝启动录音"
+                    );
+                    let _ = tx.send(LoadedModelsOutcome::NotReady);
+                    return;
+                }
+                let vad = create_vad(&voice_config.vad);
+                let _ = tx.send(LoadedModelsOutcome::Ready { recognizer, vad });
+            });
 
-        let recognizer = self.recognizer.as_mut()?;
-        let vad = self.vad.as_mut()?;
-        let afe = self.afe.as_mut()?;
-        recognizer.reset();
-        vad.reset();
-        afe.reset();
-
-        Some((recognizer.as_mut(), vad.as_mut(), afe))
+        match spawn_res {
+            Ok(handle) => {
+                self.pending_load = Some(PendingModelLoad {
+                    asr_fp,
+                    vad_fp,
+                    result_rx: rx,
+                    _guard: LoaderThreadGuard(Some(handle)),
+                });
+            }
+            Err(e) => {
+                warn!("[语音会话] 派生异步模型加载线程失败: {}", e);
+            }
+        }
     }
 }
 
@@ -219,5 +422,37 @@ mod tests {
         assert!(cache.last_vad_fingerprint.is_none());
         assert!(cache.last_afe_fingerprint.is_none());
         assert!(!cache.has_cached_models());
+    }
+
+    #[test]
+    fn test_async_model_loading_lifecycle_and_prewarm() {
+        let mut cfg = VoiceConfig {
+            engine_type: VoiceEngineType::Mock,
+            ..Default::default()
+        };
+        cfg.vad.vad_type = VadModelType::Energy;
+
+        let mut cache = WorkerModelCache::default();
+        cache.prepare_afe(&cfg);
+        assert!(cache.afe_mut().is_some());
+
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let state = cache.begin_or_poll_models(&cfg);
+        if state == ModelPrepareState::Loading {
+            assert_eq!(
+                cache.wait_for_pending_models(&shutdown),
+                ModelPrepareState::Ready
+            );
+        } else {
+            assert_eq!(state, ModelPrepareState::Ready);
+        }
+
+        // 再次调用应直接命中缓存并立即返回 Ready
+        assert_eq!(cache.begin_or_poll_models(&cfg), ModelPrepareState::Ready);
+        assert!(cache.active_parts_mut().is_some());
+
+        cache.unload();
+        assert!(!cache.has_cached_models());
+        assert!(!cache.has_pending_load());
     }
 }

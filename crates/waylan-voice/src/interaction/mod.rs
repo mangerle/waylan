@@ -58,8 +58,14 @@ impl VoiceInteractionManager {
     pub fn new(config: VoiceConfig) -> Self {
         let ptt_shortcut = ParsedShortcut::parse(&config.push_to_talk_shortcut);
         let toggle_shortcut = ParsedShortcut::parse(&config.toggle_shortcut);
+        let controller = VoiceSessionController::new();
+        if config.enabled && !matches!(config.engine_type, VoiceEngineType::Mock) {
+            controller.prewarm(VoiceSessionOptions {
+                voice_config: config.clone(),
+            });
+        }
         Self {
-            controller: VoiceSessionController::new(),
+            controller,
             config,
             state: VoiceSessionState::Idle,
             last_toggle_time: Instant::now() - Duration::from_secs(10),
@@ -134,13 +140,17 @@ impl VoiceInteractionManager {
         self.controller.unload_models();
     }
 
-    /// 更新语音配置，若禁用语音则自动卸载常驻模型
+    /// 更新语音配置，若禁用语音则自动卸载常驻模型，否则在空闲时静默预热新模型
     pub fn update_config(&mut self, config: VoiceConfig) {
         self.config = config;
         self.ptt_shortcut = ParsedShortcut::parse(&self.config.push_to_talk_shortcut);
         self.toggle_shortcut = ParsedShortcut::parse(&self.config.toggle_shortcut);
         if !self.config.enabled {
             self.unload_models();
+        } else if !matches!(self.config.engine_type, VoiceEngineType::Mock) {
+            self.controller.prewarm(VoiceSessionOptions {
+                voice_config: self.config.clone(),
+            });
         }
     }
 
