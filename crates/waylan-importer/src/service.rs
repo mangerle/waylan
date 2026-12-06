@@ -18,8 +18,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::user_adaptive::UserAdaptiveModel;
 
-use super::parser::DictImporter;
 use crate::error::DictImportError;
+use crate::parser::DictImporter;
 
 /// 拼音词典导入结果报告
 #[derive(Debug, Clone, PartialEq, Eq)]

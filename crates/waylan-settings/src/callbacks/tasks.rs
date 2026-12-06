@@ -10,8 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use parking_lot::Mutex;
 use slint::SharedString;
+use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_config::AppConfig;
-use waylan_engine::{AuxiliaryDict, LexiconSummaryService};
+use waylan_importer::LexiconSummaryService;
 
 use crate::SettingsWindow;
 use crate::importer::{

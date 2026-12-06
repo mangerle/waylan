@@ -8,7 +8,6 @@
 
 mod builder;
 mod loader;
-mod summary;
 
 use std::sync::Arc;
 
@@ -22,11 +21,9 @@ pub use builder::{
     apply_default_runtime_reload, apply_prepared_resources, create_engine_with_table,
     create_standard_engine, prepare_engine_resources, reload_engine_resources,
 };
-pub use loader::{
-    ensure_user_dictionaries_linked, load_auxiliary_dict, load_lexicon_table, load_opencc_dict,
-};
-pub use summary::LexiconSummaryService;
+pub use loader::{ensure_user_dictionaries_linked, load_lexicon_table, load_opencc_dict};
 pub use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
+pub use waylan_importer::{LexiconSummaryService, load_auxiliary_dict};
 
 /// 按照多级搜索策略加载并构建辅助与混输词库管理器
 pub fn load_auxiliary_managers() -> (Arc<EnglishSuggestionManager>, Arc<SymbolSuggestionManager>) {

@@ -3,20 +3,20 @@
 //! # 设计原理
 //! - **实现初衷**：为设置界面提供用户外部拼音词库、英文词库及特殊符号表的增量导入入口。
 //! - **核心优势**：
-//!   1. 彻底将词库校验、解析与合入逻辑下沉委托至 `waylan_engine::importer::DictImportService`；
-//!   2. 直接对接并复用 `waylan-engine` 导出的内聚领域强类型错误 `DictImportError`，消除跨层冗余错误定义与手工映射代码；
+//!   1. 彻底将词库校验、解析与合入逻辑下沉委托至 `waylan_importer::DictImportService`；
+//!   2. 直接对接并复用 `waylan-importer` 导出的内聚领域强类型错误 `DictImportError`，消除跨层冗余错误定义与手工映射代码；
 //!   3. 零技术债与逻辑复制，确保 CLI 与 GUI 导入行为 100% 严格一致；
 //!   4. 前端调用点已通过 `tasks.rs` 在独立后台工作线程（如 `pinyin-importer`）中异步执行，
 //!      配合 `TaskRunningGuard` 杜绝重入，彻底避免百 MB 大词库解析阻塞 Slint GUI 事件循环。
 //! - **代价与局限**：
-//!   模块依赖 `waylan-engine` 提供的错误模型契约。
+//!   模块依赖 `waylan-importer` 提供的错误模型契约。
 
 use std::path::Path;
+use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_config::AppConfig;
 pub use waylan_config::MAX_IMPORT_FILE_BYTES;
-use waylan_engine::AuxiliaryDict;
-pub use waylan_engine::importer::DictImportError as ImportError;
-use waylan_engine::importer::DictImportService;
+pub use waylan_importer::DictImportError as ImportError;
+use waylan_importer::DictImportService;
 
 /// 解析并合入外部拼音词库
 ///

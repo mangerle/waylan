@@ -6173,7 +6173,7 @@ dependencies = [
  "log",
  "thiserror 2.0.21",
  "waylan-algo",
- "waylan-engine",
+ "waylan-importer",
 ]
 
 [[package]]
@@ -6187,6 +6187,7 @@ dependencies = [
  "waylan-algo",
  "waylan-config",
  "waylan-core",
+ "waylan-importer",
  "waylan-sys",
 ]
 
@@ -6210,6 +6211,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "waylan-importer"
+version = "1.5.2"
+dependencies = [
+ "log",
+ "tempfile",
+ "thiserror 2.0.21",
+ "waylan-algo",
+ "waylan-config",
+]
+
+[[package]]
 name = "waylan-settings"
 version = "1.5.2"
 dependencies = [
@@ -6226,10 +6238,11 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "ureq 3.5.2",
+ "waylan-algo",
  "waylan-config",
  "waylan-core",
  "waylan-desktop",
- "waylan-engine",
+ "waylan-importer",
  "waylan-sys",
  "waylan-voice",
 ]

@@ -12,6 +12,7 @@ members = [
     "crates/waylan-voice",
     "crates/waylan-ibus",
     "crates/waylan-engine",
+    "crates/waylan-importer",
     "crates/waylan-sys",
     "tools/waylan-bigram-builder",
     "tools/waylan-dict",

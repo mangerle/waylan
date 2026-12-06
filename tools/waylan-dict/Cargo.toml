@@ -13,6 +13,6 @@ path = "src/main.rs"
 
 [dependencies]
 waylan-algo = { path = "../../crates/waylan-algo", features = ["dict-builder"] }
-waylan-engine = { path = "../../crates/waylan-engine" }
+waylan-importer = { path = "../../crates/waylan-importer" }
 thiserror.workspace = true
 log.workspace = true

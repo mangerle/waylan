@@ -1,0 +1,15 @@
+[package]
+name = "waylan-importer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "微澜 (WayLan) 外部词库解析、增量合入与词库概况统计服务"
+
+[dependencies]
+waylan-algo = { path = "../waylan-algo" }
+waylan-config = { path = "../waylan-config" }
+log.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

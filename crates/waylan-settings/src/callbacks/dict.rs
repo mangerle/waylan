@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::Mutex;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use waylan_engine::{AuxiliaryDict, CustomPhraseManager, LexiconSummaryService};
+use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
+use waylan_importer::LexiconSummaryService;
 
 use super::desktop::pick_file_dialog_async;
 use super::tasks::{

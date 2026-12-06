@@ -3,14 +3,13 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
+use log::{info, warn};
 use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::table::CompactMmapLexicon;
 use waylan_algo::user_adaptive::UserAdaptiveModel;
 use waylan_config::AppConfig;
-
-use super::loader::load_auxiliary_dict;
 
 /// 用户词库条目数缓存签名 `(路径, 文件字节数, 最近修改时间, 条目数)`
 type UserDictCountCache = (PathBuf, u64, Option<SystemTime>, usize);
@@ -73,4 +72,50 @@ impl LexiconSummaryService {
     pub fn load_auxiliary_dict() -> AuxiliaryDict {
         load_auxiliary_dict()
     }
+}
+
+/// 按照多级搜索策略加载辅助与混输词库（英文与符号表情）
+pub fn load_auxiliary_dict() -> AuxiliaryDict {
+    info!("[辅助词库] 正在定位并加载混输与符号词库索引...");
+    let search_paths = AppConfig::aux_dict_search_paths();
+
+    for path in &search_paths {
+        if path.exists() {
+            let load_start = Instant::now();
+            match AuxiliaryDict::load_from_file(path) {
+                Ok(dict) => {
+                    // 防止用户目录残留的极小测试/空壳 aux.dict.bin 遮蔽系统全量英文与符号词库
+                    if dict.english_words.len() < 100
+                        && path.starts_with(
+                            waylan_config::user_data_dir_opt()
+                                .as_deref()
+                                .unwrap_or_else(|| std::path::Path::new("")),
+                        )
+                    {
+                        warn!(
+                            "  - 用户目录辅助词库 {:?} 词条过少（英文={}），跳过并继续查找系统全量词库",
+                            path,
+                            dict.english_words.len()
+                        );
+                        continue;
+                    }
+                    let elapsed = load_start.elapsed();
+                    info!(
+                        "  - 成功加载辅助混输词库: {:?} (耗时: {:.2} ms, 英文词数: {}, 符号表情: {} 组)",
+                        path,
+                        elapsed.as_secs_f64() * 1000.0,
+                        dict.english_words.len(),
+                        dict.symbols.len()
+                    );
+                    return dict;
+                }
+                Err(e) => {
+                    warn!("  - 读取辅助词库文件 {:?} 失败: {}", path, e);
+                }
+            }
+        }
+    }
+
+    info!("  - 未检测到外部辅助词库文件，使用系统内置保底英文与符号表情库。");
+    AuxiliaryDict::with_default_data()
 }
