@@ -29,7 +29,8 @@ mod matcher_rank;
 pub mod weights;
 
 pub use beam::{
-    BeamDecodeOptions, DecodeResult, DecodedSentence, PositionalBeamDecoder, SentenceHeadSegment,
+    BeamDecodeInput, BeamDecodeOptions, DecodeResult, DecodedSentence, PositionalBeamDecoder,
+    SentenceHeadSegment,
 };
 pub use beam_cache::{IncrementalBeamCache, compute_decode_config_sig};
 pub use beam_scoring::{

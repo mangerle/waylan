@@ -139,10 +139,12 @@ impl AlgoEngine {
         let prev_lattice = self.beam_cache.take_lattice(config_sig);
         let lattice = SyllableLattice::build_incremental_reuse(prev_lattice, raw, &lattice_opts);
         let decode = PositionalBeamDecoder::decode_with_cache(
-            &lattice,
-            &self.resources.table,
-            Some(&self.adaptive.model),
-            &beam_opts,
+            crate::decoder::BeamDecodeInput {
+                lattice: &lattice,
+                table: &self.resources.table,
+                adaptive: Some(&self.adaptive.model),
+                options: &beam_opts,
+            },
             &mut self.beam_cache,
             config_sig,
         );

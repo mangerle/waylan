@@ -122,40 +122,28 @@ impl UserAdaptiveModel {
 
     /// 记录指定频次的用户选词上屏动作（用于 WAL 快照重放与频次还原）
     pub fn record_commit_count(&mut self, params: &CommitCountParams<'_>) {
-        let CommitCountParams {
-            text,
-            pinyin,
-            current_timestamp,
-            count,
-        } = *params;
-
-        self.max_timestamp = self.max_timestamp.max(current_timestamp);
-        if let Some(list) = self.entries.get_mut(pinyin) {
-            Self::upsert_entry(list, text, pinyin, current_timestamp, count);
+        self.max_timestamp = self.max_timestamp.max(params.current_timestamp);
+        if let Some(list) = self.entries.get_mut(params.pinyin) {
+            Self::upsert_entry(list, params);
             return;
         }
         let mut list = Vec::with_capacity(1);
-        Self::upsert_entry(&mut list, text, pinyin, current_timestamp, count);
-        self.entries.insert(pinyin.to_string(), list);
+        Self::upsert_entry(&mut list, params);
+        self.entries.insert(params.pinyin.to_string(), list);
     }
 
     /// 在给定拼音桶内原地更新已有词条或追加新词条
-    fn upsert_entry(
-        list: &mut Vec<UserEntry>,
-        text: &str,
-        pinyin: &str,
-        current_timestamp: u64,
-        count: u32,
-    ) {
-        if let Some(existing) = list.iter_mut().find(|e| e.text == text) {
-            existing.commit_count = existing.commit_count.saturating_add(count);
-            existing.last_used_timestamp = existing.last_used_timestamp.max(current_timestamp);
+    fn upsert_entry(list: &mut Vec<UserEntry>, params: &CommitCountParams<'_>) {
+        if let Some(existing) = list.iter_mut().find(|e| e.text == params.text) {
+            existing.commit_count = existing.commit_count.saturating_add(params.count);
+            existing.last_used_timestamp =
+                existing.last_used_timestamp.max(params.current_timestamp);
         } else {
             list.push(UserEntry {
-                text: text.to_string(),
-                pinyin: pinyin.to_string(),
-                commit_count: count.max(1),
-                last_used_timestamp: current_timestamp,
+                text: params.text.to_string(),
+                pinyin: params.pinyin.to_string(),
+                commit_count: params.count.max(1),
+                last_used_timestamp: params.current_timestamp,
             });
         }
     }

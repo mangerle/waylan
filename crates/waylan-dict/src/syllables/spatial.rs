@@ -231,112 +231,119 @@ pub fn for_each_typo_correction_with_rules(
         return;
     }
 
-    let mut stack = [0u8; 16];
+    let mut scratch = SyllableEditScratch {
+        stack: [0u8; 16],
+        on_match: &mut on_match,
+    };
 
     // 1. 韵母易混颠倒
     if slice.contains("ie") {
-        emit_replaced(slice, "ie", "ei", &mut stack, &mut on_match);
+        emit_replaced(slice, "ie", "ei", &mut scratch);
     } else if slice.contains("ei") {
-        emit_replaced(slice, "ei", "ie", &mut stack, &mut on_match);
+        emit_replaced(slice, "ei", "ie", &mut scratch);
     }
     if slice.contains("ui") {
-        emit_replaced(slice, "ui", "iu", &mut stack, &mut on_match);
+        emit_replaced(slice, "ui", "iu", &mut scratch);
     } else if slice.contains("iu") {
-        emit_replaced(slice, "iu", "ui", &mut stack, &mut on_match);
+        emit_replaced(slice, "iu", "ui", &mut scratch);
     }
 
     // 2. 鼻音与辅音快速键入倒置
     if rules.gn_ng {
         if let Some(prefix) = slice.strip_suffix("gn") {
-            emit_suffixed(slice, prefix, "ng", &mut stack, &mut on_match);
+            emit_suffixed(slice, prefix, "ng", &mut scratch);
         }
         if let Some(prefix) = slice.strip_suffix("neg") {
-            emit_suffixed(slice, prefix, "eng", &mut stack, &mut on_match);
+            emit_suffixed(slice, prefix, "eng", &mut scratch);
         }
     }
     if rules.mg_ng
         && let Some(prefix) = slice.strip_suffix("mg")
     {
-        emit_suffixed(slice, prefix, "ng", &mut stack, &mut on_match);
+        emit_suffixed(slice, prefix, "ng", &mut scratch);
     }
 
     // 3. 韵母缩写与 ü 系列输入习惯变换
     if rules.iou_iu && slice.contains("iou") {
-        emit_replaced(slice, "iou", "iu", &mut stack, &mut on_match);
+        emit_replaced(slice, "iou", "iu", &mut scratch);
     }
     if rules.uei_ui && slice.contains("uei") {
-        emit_replaced(slice, "uei", "ui", &mut stack, &mut on_match);
+        emit_replaced(slice, "uei", "ui", &mut scratch);
     }
     if rules.uen_un && slice.contains("uen") {
-        emit_replaced(slice, "uen", "un", &mut stack, &mut on_match);
+        emit_replaced(slice, "uen", "un", &mut scratch);
     }
     if rules.ue_ve && slice.contains("ue") {
-        emit_replaced(slice, "ue", "ve", &mut stack, &mut on_match);
+        emit_replaced(slice, "ue", "ve", &mut scratch);
     }
     if rules.v_u {
         if slice.contains('v') {
-            emit_replaced(slice, "v", "u", &mut stack, &mut on_match);
+            emit_replaced(slice, "v", "u", &mut scratch);
         }
         if slice.contains("ve") {
-            emit_replaced(slice, "ve", "ue", &mut stack, &mut on_match);
+            emit_replaced(slice, "ve", "ue", &mut scratch);
         }
         if slice.contains("van") {
-            emit_replaced(slice, "van", "uan", &mut stack, &mut on_match);
+            emit_replaced(slice, "van", "uan", &mut scratch);
         }
     }
     if rules.on_ong
         && let Some(prefix) = slice.strip_suffix("on")
     {
-        emit_suffixed(slice, prefix, "ong", &mut stack, &mut on_match);
+        emit_suffixed(slice, prefix, "ong", &mut scratch);
     }
 }
 
+/// 音节纠错栈缓冲与回调汇聚参数对象
+struct SyllableEditScratch<'a, F: FnMut(&str)> {
+    stack: [u8; 16],
+    on_match: &'a mut F,
+}
+
 /// 在栈缓冲中执行首次子串替换并校验标准音节合法性
-fn emit_replaced(
+fn emit_replaced<F: FnMut(&str)>(
     slice: &str,
     from: &str,
     to: &str,
-    stack: &mut [u8; 16],
-    on_match: &mut impl FnMut(&str),
+    scratch: &mut SyllableEditScratch<'_, F>,
 ) {
     let Some(pos) = slice.find(from) else {
         return;
     };
     let tail = &slice[pos + from.len()..];
     let total = pos + to.len() + tail.len();
-    if total > stack.len() {
+    if total > scratch.stack.len() {
         return;
     }
-    stack[..pos].copy_from_slice(&slice.as_bytes()[..pos]);
-    stack[pos..pos + to.len()].copy_from_slice(to.as_bytes());
-    stack[pos + to.len()..total].copy_from_slice(tail.as_bytes());
-    if let Ok(cand) = std::str::from_utf8(&stack[..total])
+    scratch.stack[..pos].copy_from_slice(&slice.as_bytes()[..pos]);
+    scratch.stack[pos..pos + to.len()].copy_from_slice(to.as_bytes());
+    scratch.stack[pos + to.len()..total].copy_from_slice(tail.as_bytes());
+    if let Ok(cand) = std::str::from_utf8(&scratch.stack[..total])
         && cand != slice
         && is_valid_syllable(cand)
     {
-        on_match(cand);
+        (scratch.on_match)(cand);
     }
 }
 
 /// 在栈缓冲中拼接前缀与替换后缀并校验标准音节合法性
-fn emit_suffixed(
+fn emit_suffixed<F: FnMut(&str)>(
     slice: &str,
     prefix: &str,
     suffix: &str,
-    stack: &mut [u8; 16],
-    on_match: &mut impl FnMut(&str),
+    scratch: &mut SyllableEditScratch<'_, F>,
 ) {
     let total = prefix.len() + suffix.len();
-    if total > stack.len() {
+    if total > scratch.stack.len() {
         return;
     }
-    stack[..prefix.len()].copy_from_slice(prefix.as_bytes());
-    stack[prefix.len()..total].copy_from_slice(suffix.as_bytes());
-    if let Ok(cand) = std::str::from_utf8(&stack[..total])
+    scratch.stack[..prefix.len()].copy_from_slice(prefix.as_bytes());
+    scratch.stack[prefix.len()..total].copy_from_slice(suffix.as_bytes());
+    if let Ok(cand) = std::str::from_utf8(&scratch.stack[..total])
         && cand != slice
         && is_valid_syllable(cand)
     {
-        on_match(cand);
+        (scratch.on_match)(cand);
     }
 }
 

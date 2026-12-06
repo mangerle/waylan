@@ -11,6 +11,7 @@ use waylan_algo::DictError;
 use waylan_algo::user_adaptive::UserAdaptiveModel;
 use waylan_algo::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
+    WalPrefixedFrameParams,
 };
 
 /// 当前后台线程已打开的 WAL 物理文件标识（用于无阻塞判定 `is_same_wal_file`）
@@ -185,9 +186,14 @@ impl WalWorkerState {
                 text,
                 timestamp,
             } => {
-                let res = self
-                    .wal
-                    .append_prefixed_frame_only(&path, prefix, &key, &text, timestamp);
+                let params = WalPrefixedFrameParams {
+                    path: &path,
+                    prefix,
+                    key: &key,
+                    text: &text,
+                    timestamp,
+                };
+                let res = self.wal.append_prefixed_frame_only(&params);
                 self.handle_append_result("扩展学习记录", res);
             }
             WalAsyncCommand::MaybeCompact { path, snapshot } => {

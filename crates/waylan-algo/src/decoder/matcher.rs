@@ -12,7 +12,7 @@ use std::sync::Arc;
 use super::lattice::{EdgeKind, SyllableEdge, SyllableLattice};
 pub use super::matcher_rank::{MatcherOptions, PhraseMatch};
 use super::matcher_rank::{
-    RawPhraseMatch, filter_and_truncate_raw_matches, materialize_raw_matches,
+    RawMatchFilterOptions, RawPhraseMatch, filter_and_truncate_raw_matches, materialize_raw_matches,
 };
 use crate::dat::{DatCursor, DatReader, InlineBranchSyllable};
 use crate::pipeline::is_rare_ext_char_with_freq;
@@ -86,10 +86,12 @@ impl DatPhraseMatcher {
         let target_len = lattice.len;
         filter_and_truncate_raw_matches(
             &mut raw,
-            start_pos,
-            target_len,
-            weights,
-            keep_start_extras,
+            RawMatchFilterOptions {
+                start_pos,
+                target_len,
+                weights,
+                keep_start_extras,
+            },
         );
 
         let results = materialize_raw_matches(mmap, start_pos, raw);

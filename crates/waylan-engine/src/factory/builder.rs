@@ -57,6 +57,7 @@ pub fn algo_config_from_app(cfg: &AppConfig) -> AlgoConfig {
         enable_acronym: cfg.pinyin.enable_acronym,
         enable_emoji_suggest: true,
         scoring_weights: waylan_algo::ScoringWeights::default(),
+        ranking_weights: waylan_algo::RankingWeightsProfile::default(),
         fuzzy: if cfg.pinyin.fuzzy_pinyin {
             cfg.pinyin.fuzzy_rules
         } else {

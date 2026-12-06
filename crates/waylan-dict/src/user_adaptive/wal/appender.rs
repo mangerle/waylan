@@ -113,13 +113,14 @@ impl WalAppender for SyncWalAppender {
     }
 
     fn send_append_app_affinity(&self, path: &Path, app_id: &str, text: &str, timestamp: u64) {
-        if let Err(e) = self.wal.lock().append_prefixed_frame_only(
+        let params = super::WalPrefixedFrameParams {
             path,
-            WAL_APP_PREFIX,
-            app_id,
+            prefix: WAL_APP_PREFIX,
+            key: app_id,
             text,
             timestamp,
-        ) {
+        };
+        if let Err(e) = self.wal.lock().append_prefixed_frame_only(&params) {
             warn!("[用户词库 WAL] 同步追加应用亲和度记录失败: {}", e);
         }
     }
@@ -131,13 +132,14 @@ impl WalAppender for SyncWalAppender {
         rejected: &str,
         timestamp: u64,
     ) {
-        if let Err(e) = self.wal.lock().append_prefixed_frame_only(
+        let params = super::WalPrefixedFrameParams {
             path,
-            WAL_NEG_PREFIX,
-            reading,
-            rejected,
+            prefix: WAL_NEG_PREFIX,
+            key: reading,
+            text: rejected,
             timestamp,
-        ) {
+        };
+        if let Err(e) = self.wal.lock().append_prefixed_frame_only(&params) {
             warn!("[用户词库 WAL] 同步追加退格负反馈记录失败: {}", e);
         }
     }

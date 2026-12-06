@@ -6,8 +6,8 @@ use std::time::Instant;
 use waylan_algo::AlgoEngine;
 use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::decoder::{
-    BeamDecodeOptions, IncrementalBeamCache, LatticeOptions, PositionalBeamDecoder,
-    SyllableLattice, compute_decode_config_sig,
+    BeamDecodeInput, BeamDecodeOptions, IncrementalBeamCache, LatticeOptions,
+    PositionalBeamDecoder, SyllableLattice, compute_decode_config_sig,
 };
 use waylan_algo::table::LexiconTable;
 use waylan_algo::types::AlgoConfig;
@@ -235,7 +235,14 @@ fn eval_incremental_cache_equivalence(rows: &[EvalRow]) -> (usize, usize) {
             let lattice = SyllableLattice::build(prefix, &lattice_opts);
             let cold = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
             let hot = PositionalBeamDecoder::decode_with_cache(
-                &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                BeamDecodeInput {
+                    lattice: &lattice,
+                    table: &table,
+                    adaptive: None,
+                    options: &beam_opts,
+                },
+                &mut cache,
+                config_sig,
             );
             total_steps += 1;
             let cold_top = cold
@@ -258,7 +265,14 @@ fn eval_incremental_cache_equivalence(rows: &[EvalRow]) -> (usize, usize) {
             let lattice = SyllableLattice::build(prefix, &lattice_opts);
             let cold = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
             let hot = PositionalBeamDecoder::decode_with_cache(
-                &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                BeamDecodeInput {
+                    lattice: &lattice,
+                    table: &table,
+                    adaptive: None,
+                    options: &beam_opts,
+                },
+                &mut cache,
+                config_sig,
             );
             total_steps += 1;
             let cold_top = cold

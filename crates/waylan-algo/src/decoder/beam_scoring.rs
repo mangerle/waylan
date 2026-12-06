@@ -39,15 +39,24 @@ pub(super) fn rank_and_truncate_matches(matches: &mut Vec<PhraseMatch>, weights:
     matches.truncate(48);
 }
 
+/// 束槽剪枝上下文参数对象
+pub(super) struct BeamPruneContext<'a> {
+    pub(super) beam_width: usize,
+    pub(super) spans_by_pos: &'a [Vec<PhraseMatch>],
+    pub(super) seed_word: &'a str,
+    pub(super) scratch: &'a mut super::beam_types::BeamPruneScratch,
+}
+
 /// 按 `(末词哈希与长度, 容错次数)` 去重并结合 `head2_hash`/`prev2_hash` 多尺度配额剪枝，
 /// 使用 `BeamPruneScratch` 在位置间复用缓冲区以实现逐位置单次 `O(K)` 零分配去重。
 pub(super) fn prune_beam_slot_with_scratch(
     slot: &mut Vec<BeamState>,
-    beam_width: usize,
-    spans_by_pos: &[Vec<PhraseMatch>],
-    seed_word: &str,
-    scratch: &mut super::beam_types::BeamPruneScratch,
+    ctx: &mut BeamPruneContext<'_>,
 ) {
+    let beam_width = ctx.beam_width;
+    let spans_by_pos = ctx.spans_by_pos;
+    let seed_word = ctx.seed_word;
+    let scratch = &mut *ctx.scratch;
     if slot.len() <= 1 {
         return;
     }
@@ -127,31 +136,34 @@ pub(super) struct RawScoreParams {
     pub has_partial_tail: bool,
 }
 
-/// 根据边代价与路径标记统一计算惩罚分（消除原始打分与束边打分重复）
-#[inline]
-fn compute_penalty_from_parts(
+/// 边惩罚计算输入参数
+struct EdgePenaltyInput {
     edge_cost: u32,
     typo_count: u8,
     has_initial: bool,
     has_partial_tail: bool,
-    weights: &DecoderWeights,
-) -> i64 {
-    let mut penalty = (edge_cost as i64).saturating_mul(weights.typo_cost_penalty as i64);
-    if typo_count > 0 {
-        penalty = penalty.saturating_add((typo_count as i64) * weights.typo_base_penalty);
+}
+
+/// 根据边代价与路径标记统一计算惩罚分（消除原始打分与束边打分重复）
+#[inline]
+fn compute_penalty_from_parts(input: EdgePenaltyInput, weights: &DecoderWeights) -> i64 {
+    let mut penalty = (input.edge_cost as i64).saturating_mul(weights.typo_cost_penalty as i64);
+    if input.typo_count > 0 {
+        penalty = penalty.saturating_add((input.typo_count as i64) * weights.typo_base_penalty);
     }
-    if typo_count >= 2 {
-        penalty = penalty.saturating_add((typo_count as i64 - 1) * weights.multi_typo_penalty);
+    if input.typo_count >= 2 {
+        penalty =
+            penalty.saturating_add((input.typo_count as i64 - 1) * weights.multi_typo_penalty);
     }
-    if has_initial {
+    if input.has_initial {
         penalty = penalty.saturating_add(weights.initial_mix_penalty);
     }
-    if has_partial_tail {
+    if input.has_partial_tail {
         penalty = penalty.saturating_add(
             (weights.partial_extension_penalty as i64) * 100 + weights.partial_tail_base_penalty,
         );
     }
-    if typo_count > 0 && has_initial {
+    if input.typo_count > 0 && input.has_initial {
         penalty = penalty.saturating_add(weights.typo_initial_compound_penalty);
     }
     penalty
@@ -162,10 +174,12 @@ fn compute_penalty_from_parts(
 pub(super) fn compute_raw_match_score(params: RawScoreParams, weights: &DecoderWeights) -> i64 {
     let length_bonus = (params.char_len as i64 - 1).saturating_mul(weights.length_bonus_per_char);
     let penalty = compute_penalty_from_parts(
-        params.edge_cost,
-        params.typo_count,
-        params.has_initial,
-        params.has_partial_tail,
+        EdgePenaltyInput {
+            edge_cost: params.edge_cost,
+            typo_count: params.typo_count,
+            has_initial: params.has_initial,
+            has_partial_tail: params.has_partial_tail,
+        },
         weights,
     );
     unigram_log_score_with_scale(params.freq, weights.unigram_log_scale) + length_bonus - penalty
@@ -175,10 +189,12 @@ pub(super) fn compute_raw_match_score(params: RawScoreParams, weights: &DecoderW
 #[inline]
 pub(super) fn compute_edge_penalty(pm: &PhraseMatch, weights: &DecoderWeights) -> i64 {
     compute_penalty_from_parts(
-        pm.edge_cost,
-        pm.typo_count,
-        pm.has_initial,
-        pm.has_partial_tail,
+        EdgePenaltyInput {
+            edge_cost: pm.edge_cost,
+            typo_count: pm.typo_count,
+            has_initial: pm.has_initial,
+            has_partial_tail: pm.has_partial_tail,
+        },
         weights,
     )
 }

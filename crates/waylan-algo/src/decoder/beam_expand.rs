@@ -5,9 +5,9 @@
 //!   以及增量缓存跨边界恢复逻辑（`init_beam_from_cache`）从 `beam.rs` 剥离，控制单文件体量。
 //! - **核心优势**：保持 `beam.rs` 聚焦顶层束搜索调度与断链回退策略，扩展评分与转移细节独立内聚。
 
-use super::beam::{BeamWorkspace, InitContext, collect_start_matches};
+use super::beam::{BeamWorkspace, InitContext, StartMatchOutputs, collect_start_matches};
 use super::beam_cache::{IncrementalBeamCache, MAX_PHRASE_SPAN_BYTES, merge_crossing_matches};
-use super::beam_english::{AlphaRunPinyinCache, append_english_lexicon_edges};
+use super::beam_english::{AlphaRunPinyinCache, EnglishEdgeContext, append_english_lexicon_edges};
 use super::beam_scoring::{
     compute_edge_penalty, fnv1a_word_hash, mix_hash, rank_and_truncate_matches,
     unigram_log_score_with_scale,
@@ -89,17 +89,15 @@ fn replay_bridge_position(
     env: &BridgeReplayEnv<'_>,
     pos: usize,
     ws: &mut BeamWorkspace,
-    start_matches: (&mut Vec<PhraseMatch>, &mut Vec<PhraseMatch>),
+    start_matches: &mut StartMatchOutputs<'_>,
 ) {
     let len = env.ctx.lattice.len;
-    let (whole_words, prefix_word_matches) = start_matches;
     if ws.beam[pos].is_empty() {
         if pos == env.ctx.start_pos {
             collect_start_matches(
                 &ws.spans_by_pos[env.ctx.start_pos],
                 len,
-                whole_words,
-                prefix_word_matches,
+                start_matches,
                 true,
             );
         }
@@ -119,15 +117,15 @@ fn replay_bridge_position(
                 keep_start_extras: pos == env.ctx.start_pos,
             });
         ws.pos_max_reach[pos] = reach;
-        append_english_lexicon_edges(
-            env.ctx.lattice,
+        let eng_ctx = EnglishEdgeContext {
+            lattice: env.ctx.lattice,
             pos,
-            env.english_suggester,
-            env.run_cache,
-            &mut fresh,
-        );
+            eng: env.english_suggester,
+            run_cache: env.run_cache,
+        };
+        append_english_lexicon_edges(&eng_ctx, &mut fresh);
         if pos == env.ctx.start_pos {
-            collect_start_matches(&fresh, len, whole_words, prefix_word_matches, true);
+            collect_start_matches(&fresh, len, start_matches, true);
             rank_and_truncate_matches(&mut fresh, &env.ctx.options.decoder_weights);
         }
         merge_crossing_matches(&mut ws.spans_by_pos[pos], fresh, env.freeze_pos);
@@ -135,8 +133,7 @@ fn replay_bridge_position(
         collect_start_matches(
             &ws.spans_by_pos[env.ctx.start_pos],
             len,
-            whole_words,
-            prefix_word_matches,
+            start_matches,
             true,
         );
     }
@@ -172,8 +169,7 @@ pub(super) fn init_beam_from_cache(
     ctx: &InitContext<'_>,
     c: &mut IncrementalBeamCache,
     freeze_pos: usize,
-    whole_words: &mut Vec<PhraseMatch>,
-    prefix_word_matches: &mut Vec<PhraseMatch>,
+    out: &mut StartMatchOutputs<'_>,
 ) -> BeamWorkspace {
     let mut ws = restore_cached_workspace(ctx, c, freeze_pos);
     let default_en;
@@ -194,17 +190,11 @@ pub(super) fn init_beam_from_cache(
 
     let bridge_start = freeze_pos.saturating_sub(MAX_PHRASE_SPAN_BYTES);
     for pos in bridge_start..freeze_pos {
-        replay_bridge_position(&env, pos, &mut ws, (whole_words, prefix_word_matches));
+        replay_bridge_position(&env, pos, &mut ws, out);
     }
 
     if ctx.start_pos < bridge_start {
-        collect_start_matches(
-            &ws.spans_by_pos[ctx.start_pos],
-            ctx.lattice.len,
-            whole_words,
-            prefix_word_matches,
-            false,
-        );
+        collect_start_matches(&ws.spans_by_pos[ctx.start_pos], ctx.lattice.len, out, false);
     }
     ws
 }

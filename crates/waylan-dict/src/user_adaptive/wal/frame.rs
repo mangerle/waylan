@@ -78,16 +78,22 @@ pub struct UserDictNegativeFeedbackParams<'a> {
     pub timestamp: u64,
 }
 
+/// 单条用户上屏 WAL 帧编码参数
+pub(crate) struct WalFrameRecord<'a> {
+    /// 词条文本
+    pub text: &'a str,
+    /// 拼音或带前缀控制键
+    pub pinyin: &'a str,
+    /// 记录时间戳（秒级 UNIX 时间）
+    pub timestamp: u64,
+    /// 累计频次计数
+    pub count: u32,
+}
+
 /// 原地编码单条用户上屏 WAL 帧二进制数据包写入复用的缓冲区（供追加与压缩模块共用）
-pub(super) fn serialize_wal_frame_into(
-    buf: &mut Vec<u8>,
-    text: &str,
-    pinyin: &str,
-    timestamp: u64,
-    count: u32,
-) -> bool {
-    let py_bytes = pinyin.as_bytes();
-    let text_bytes = text.as_bytes();
+pub(super) fn serialize_wal_frame_into(buf: &mut Vec<u8>, record: &WalFrameRecord<'_>) -> bool {
+    let py_bytes = record.pinyin.as_bytes();
+    let text_bytes = record.text.as_bytes();
     if py_bytes.len() > u16::MAX as usize || text_bytes.len() > u16::MAX as usize {
         warn!(
             "待写入的用户词条长度超过 65535 字节上限，跳过写入: py_len={}, text_len={}",
@@ -102,8 +108,8 @@ pub(super) fn serialize_wal_frame_into(
 
     buf.clear();
     buf.reserve(20 + py_bytes.len() + text_bytes.len());
-    buf.extend_from_slice(&timestamp.to_le_bytes());
-    buf.extend_from_slice(&count.to_le_bytes());
+    buf.extend_from_slice(&record.timestamp.to_le_bytes());
+    buf.extend_from_slice(&record.count.to_le_bytes());
     buf.extend_from_slice(&py_len.to_le_bytes());
     buf.extend_from_slice(&text_len.to_le_bytes());
     buf.extend_from_slice(py_bytes);
@@ -124,5 +130,11 @@ pub(super) fn serialize_wal_frame(
     count: u32,
 ) -> Option<Vec<u8>> {
     let mut buf = Vec::with_capacity(20 + pinyin.len() + text.len());
-    serialize_wal_frame_into(&mut buf, text, pinyin, timestamp, count).then_some(buf)
+    let record = WalFrameRecord {
+        text,
+        pinyin,
+        timestamp,
+        count,
+    };
+    serialize_wal_frame_into(&mut buf, &record).then_some(buf)
 }

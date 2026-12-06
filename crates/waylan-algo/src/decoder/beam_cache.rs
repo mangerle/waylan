@@ -269,7 +269,7 @@ pub(super) fn merge_crossing_matches(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::decoder::{LatticeOptions, PositionalBeamDecoder};
+    use crate::decoder::{BeamDecodeInput, LatticeOptions, PositionalBeamDecoder};
     use crate::table::LexiconTable;
 
     #[test]
@@ -291,7 +291,14 @@ mod tests {
             let lattice = SyllableLattice::build(prefix, &lattice_opts);
             let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
             let actual = PositionalBeamDecoder::decode_with_cache(
-                &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                BeamDecodeInput {
+                    lattice: &lattice,
+                    table: &table,
+                    adaptive: None,
+                    options: &beam_opts,
+                },
+                &mut cache,
+                config_sig,
             );
             assert_eq!(
                 actual.sentences.first().map(|s| &s.text),
@@ -313,7 +320,14 @@ mod tests {
             let lattice = SyllableLattice::build(prefix, &lattice_opts);
             let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
             let actual = PositionalBeamDecoder::decode_with_cache(
-                &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                BeamDecodeInput {
+                    lattice: &lattice,
+                    table: &table,
+                    adaptive: None,
+                    options: &beam_opts,
+                },
+                &mut cache,
+                config_sig,
             );
             assert_eq!(
                 actual.sentences.first().map(|s| &s.text),
@@ -343,7 +357,14 @@ mod tests {
                 let lattice = SyllableLattice::build(prefix, &lattice_opts);
                 let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
                 let actual = PositionalBeamDecoder::decode_with_cache(
-                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                    BeamDecodeInput {
+                        lattice: &lattice,
+                        table: &table,
+                        adaptive: None,
+                        options: &beam_opts,
+                    },
+                    &mut cache,
+                    config_sig,
                 );
                 assert_eq!(
                     actual.sentences.first().map(|s| (&s.text, s.score)),
@@ -357,7 +378,14 @@ mod tests {
                 let lattice = SyllableLattice::build(prefix, &lattice_opts);
                 let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
                 let actual = PositionalBeamDecoder::decode_with_cache(
-                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                    BeamDecodeInput {
+                        lattice: &lattice,
+                        table: &table,
+                        adaptive: None,
+                        options: &beam_opts,
+                    },
+                    &mut cache,
+                    config_sig,
                 );
                 assert_eq!(
                     actual.sentences.first().map(|s| (&s.text, s.score)),
@@ -391,7 +419,14 @@ mod tests {
                 let lattice = SyllableLattice::build(prefix, &lattice_opts);
                 let expected = PositionalBeamDecoder::decode(&lattice, &table, None, &beam_opts);
                 let actual = PositionalBeamDecoder::decode_with_cache(
-                    &lattice, &table, None, &beam_opts, &mut cache, config_sig,
+                    BeamDecodeInput {
+                        lattice: &lattice,
+                        table: &table,
+                        adaptive: None,
+                        options: &beam_opts,
+                    },
+                    &mut cache,
+                    config_sig,
                 );
                 assert_eq!(
                     actual.sentences.first().map(|s| &s.text),

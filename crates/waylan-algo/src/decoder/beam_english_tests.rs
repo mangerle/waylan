@@ -1,6 +1,6 @@
 use super::{
-    AlphaRunPinyinCache, EnglishSuggestionManager, SyllableLattice, append_english_lexicon_edges,
-    is_chinese_pinyin_hijack, is_tech_word_inside_pinyin_run,
+    AlphaRunPinyinCache, EnglishEdgeContext, EnglishSuggestionManager, SyllableLattice,
+    append_english_lexicon_edges, is_chinese_pinyin_hijack, is_tech_word_inside_pinyin_run,
 };
 
 #[test]
@@ -65,7 +65,15 @@ fn 英文1_edit自动纠错与原词保留边同时注入() {
     let eng = EnglishSuggestionManager::from_words(vec![("review".into(), 80_000)]);
     let cache = AlphaRunPinyinCache::new(&lattice.raw);
     let mut matches = Vec::new();
-    append_english_lexicon_edges(&lattice, 6, &eng, &cache, &mut matches);
+    append_english_lexicon_edges(
+        &EnglishEdgeContext {
+            lattice: &lattice,
+            pos: 6,
+            eng: &eng,
+            run_cache: &cache,
+        },
+        &mut matches,
+    );
     assert!(
         matches
             .iter()
@@ -92,13 +100,29 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
     let lat_chip = SyllableLattice::build("meitianjianchip", &Default::default());
     let cache_chip = AlphaRunPinyinCache::new(&lat_chip.raw);
     let mut m_chip = Vec::new();
-    append_english_lexicon_edges(&lat_chip, 11, &eng, &cache_chip, &mut m_chip);
+    append_english_lexicon_edges(
+        &EnglishEdgeContext {
+            lattice: &lat_chip,
+            pos: 11,
+            eng: &eng,
+            run_cache: &cache_chip,
+        },
+        &mut m_chip,
+    );
     assert!(
         !m_chip.iter().any(|m| m.word.eq_ignore_ascii_case("chip")),
         "meitianjianchip 中不应注入 chip: {m_chip:?}"
     );
     let mut m_ian = Vec::new();
-    append_english_lexicon_edges(&lat_chip, 8, &eng, &cache_chip, &mut m_ian);
+    append_english_lexicon_edges(
+        &EnglishEdgeContext {
+            lattice: &lat_chip,
+            pos: 8,
+            eng: &eng,
+            run_cache: &cache_chip,
+        },
+        &mut m_ian,
+    );
     assert!(
         !m_ian.iter().any(|m| m.word.eq_ignore_ascii_case("ian")),
         "meitianjianchip 中不应注入 Ian: {m_ian:?}"
@@ -108,7 +132,15 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
         let lat = SyllableLattice::build(input, &Default::default());
         let cache = AlphaRunPinyinCache::new(&lat.raw);
         let mut m = Vec::new();
-        append_english_lexicon_edges(&lat, pos, &eng, &cache, &mut m);
+        append_english_lexicon_edges(
+            &EnglishEdgeContext {
+                lattice: &lat,
+                pos,
+                eng: &eng,
+                run_cache: &cache,
+            },
+            &mut m,
+        );
         assert!(
             !m.iter().any(|x| x.word.eq_ignore_ascii_case(forbidden)),
             "{input} 中不应注入 {forbidden}"
@@ -118,7 +150,15 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
     let lat_rust = SyllableLattice::build("woxihuanrust", &Default::default());
     let cache_rust = AlphaRunPinyinCache::new(&lat_rust.raw);
     let mut m_rust = Vec::new();
-    append_english_lexicon_edges(&lat_rust, 8, &eng, &cache_rust, &mut m_rust);
+    append_english_lexicon_edges(
+        &EnglishEdgeContext {
+            lattice: &lat_rust,
+            pos: 8,
+            eng: &eng,
+            run_cache: &cache_rust,
+        },
+        &mut m_rust,
+    );
     assert!(
         m_rust.iter().any(|m| m.word.eq_ignore_ascii_case("rust")),
         "woxihuanrust 中应保留技术词 rust"

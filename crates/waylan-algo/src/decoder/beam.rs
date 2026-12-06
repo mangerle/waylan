@@ -10,11 +10,13 @@
 
 use super::beam_cache::{CacheSnapshot, IncrementalBeamCache};
 use super::beam_english::{
-    AlphaRunPinyinCache, append_english_lexicon_edges, append_fallback_edges,
+    AlphaRunPinyinCache, EnglishEdgeContext, append_english_lexicon_edges, append_fallback_edges,
 };
 use super::beam_expand::{ExpandContext, expand_position_states, init_beam_from_cache};
 use super::beam_finalize::{FinalizeContext, StartEdgeMatches, finalize_decode_result};
-use super::beam_scoring::{prune_beam_slot_with_scratch, rank_and_truncate_matches};
+use super::beam_scoring::{
+    BeamPruneContext, prune_beam_slot_with_scratch, rank_and_truncate_matches,
+};
 use super::beam_types::BeamPruneScratch;
 use super::lattice::SyllableLattice;
 use super::matcher::{DatPhraseMatcher, PhraseMatch, RankedMatchParams};
@@ -47,29 +49,35 @@ pub(super) struct InitContext<'a> {
     pub(super) seed_word: &'a str,
 }
 
+/// 首位置整词与句首词段输出集合
+pub(super) struct StartMatchOutputs<'a> {
+    pub(super) whole_words: &'a mut Vec<PhraseMatch>,
+    pub(super) prefix_word_matches: &'a mut Vec<PhraseMatch>,
+}
+
 /// 统一从首位置匹配集合中收集整词与句首词段候选
 pub(super) fn collect_start_matches(
     matches: &[PhraseMatch],
     total_len: usize,
-    whole_words: &mut Vec<PhraseMatch>,
-    prefix_word_matches: &mut Vec<PhraseMatch>,
+    out: &mut StartMatchOutputs<'_>,
     include_whole: bool,
 ) {
     for m in matches {
         if include_whole && m.end == total_len {
-            whole_words.push(m.clone());
+            out.whole_words.push(m.clone());
         } else if m.end < total_len && m.syllable_count >= 2 && m.typo_count == 0 && !m.has_initial
         {
-            prefix_word_matches.push(m.clone());
+            out.prefix_word_matches.push(m.clone());
         }
     }
 }
 
-struct BeamDecodeInput<'a> {
-    lattice: &'a SyllableLattice,
-    table: &'a LexiconTable,
-    adaptive: Option<&'a UserAdaptiveModel>,
-    options: &'a BeamDecodeOptions<'a>,
+/// 束搜索解码输入上下文
+pub struct BeamDecodeInput<'a> {
+    pub lattice: &'a SyllableLattice,
+    pub table: &'a LexiconTable,
+    pub adaptive: Option<&'a UserAdaptiveModel>,
+    pub options: &'a BeamDecodeOptions<'a>,
 }
 
 /// 按字节位置同步的统一束搜索解码器
@@ -97,23 +105,11 @@ impl PositionalBeamDecoder {
 
     /// 在统一音节格上执行支持前缀增量缓存的端到端束搜索解码
     pub fn decode_with_cache(
-        lattice: &SyllableLattice,
-        table: &LexiconTable,
-        adaptive: Option<&UserAdaptiveModel>,
-        options: &BeamDecodeOptions<'_>,
+        input: BeamDecodeInput<'_>,
         cache: &mut IncrementalBeamCache,
         config_sig: u64,
     ) -> DecodeResult {
-        Self::decode_core(
-            BeamDecodeInput {
-                lattice,
-                table,
-                adaptive,
-                options,
-            },
-            Some(cache),
-            config_sig,
-        )
+        Self::decode_core(input, Some(cache), config_sig)
     }
 
     fn decode_core(
@@ -152,18 +148,16 @@ impl PositionalBeamDecoder {
             seed_word,
         };
 
+        let mut start_out = StartMatchOutputs {
+            whole_words: &mut whole_words,
+            prefix_word_matches: &mut prefix_word_matches,
+        };
         let mut ws = if let Some(c) = cache.as_deref_mut() {
             if let Some(freeze_pos) = c
                 .compute_safe_freeze(lattice, options, config_sig)
                 .filter(|&f| f > start_pos)
             {
-                init_beam_from_cache(
-                    &init_ctx,
-                    c,
-                    freeze_pos,
-                    &mut whole_words,
-                    &mut prefix_word_matches,
-                )
+                init_beam_from_cache(&init_ctx, c, freeze_pos, &mut start_out)
             } else {
                 init_beam_reusing_cache(len, start_pos, seed_word_id, c)
             }
@@ -173,10 +167,11 @@ impl PositionalBeamDecoder {
 
         advance_beam(
             &init_ctx,
-            &mut ws,
-            &mut whole_words,
-            &mut prefix_word_matches,
-            false,
+            BeamAdvanceOptions {
+                ws: &mut ws,
+                out: start_out,
+                fallback_mode: false,
+            },
         );
 
         let result = if ws.beam[len].is_empty() && len >= 3 {
@@ -337,7 +332,17 @@ fn decode_connected_fallback(
     let mut fb_ws = init_beam_cold(len, ctx.start_pos, seed_word_id);
     let mut unused_whole = Vec::new();
     let mut unused_prefix = Vec::new();
-    advance_beam(ctx, &mut fb_ws, &mut unused_whole, &mut unused_prefix, true);
+    advance_beam(
+        ctx,
+        BeamAdvanceOptions {
+            ws: &mut fb_ws,
+            out: StartMatchOutputs {
+                whole_words: &mut unused_whole,
+                prefix_word_matches: &mut unused_prefix,
+            },
+            fallback_mode: true,
+        },
+    );
     finalize_decode_result(
         &FinalizeContext {
             lattice: ctx.lattice,
@@ -353,14 +358,19 @@ fn decode_connected_fallback(
     )
 }
 
-/// 从 `loop_start` 到输入末尾逐位置推进束搜索扩展
-fn advance_beam(
-    ctx: &InitContext<'_>,
-    ws: &mut BeamWorkspace,
-    whole_words: &mut Vec<PhraseMatch>,
-    prefix_word_matches: &mut Vec<PhraseMatch>,
+struct BeamAdvanceOptions<'a> {
+    ws: &'a mut BeamWorkspace,
+    out: StartMatchOutputs<'a>,
     fallback_mode: bool,
-) {
+}
+
+/// 从 `loop_start` 到输入末尾逐位置推进束搜索扩展
+fn advance_beam(ctx: &InitContext<'_>, opts: BeamAdvanceOptions<'_>) {
+    let BeamAdvanceOptions {
+        ws,
+        mut out,
+        fallback_mode,
+    } = opts;
     let len = ctx.lattice.len;
     let beam_width = if fallback_mode {
         ctx.options.beam_width.min(16)
@@ -384,13 +394,13 @@ fn advance_beam(
             if !ws.beam[pos].is_empty() {
                 let carried = std::mem::take(&mut ws.beam[pos]);
                 ws.beam[next_non_sep].extend(carried);
-                prune_beam_slot_with_scratch(
-                    &mut ws.beam[next_non_sep],
+                let mut prune_ctx = BeamPruneContext {
                     beam_width,
-                    &ws.spans_by_pos,
-                    ctx.seed_word,
-                    &mut prune_scratch,
-                );
+                    spans_by_pos: &ws.spans_by_pos,
+                    seed_word: ctx.seed_word,
+                    scratch: &mut prune_scratch,
+                };
+                prune_beam_slot_with_scratch(&mut ws.beam[next_non_sep], &mut prune_ctx);
             }
             continue;
         }
@@ -398,13 +408,13 @@ fn advance_beam(
             continue;
         }
 
-        prune_beam_slot_with_scratch(
-            &mut ws.beam[pos],
+        let mut prune_ctx = BeamPruneContext {
             beam_width,
-            &ws.spans_by_pos,
-            ctx.seed_word,
-            &mut prune_scratch,
-        );
+            spans_by_pos: &ws.spans_by_pos,
+            seed_word: ctx.seed_word,
+            scratch: &mut prune_scratch,
+        };
+        prune_beam_slot_with_scratch(&mut ws.beam[pos], &mut prune_ctx);
         let (mut matches, reach) =
             DatPhraseMatcher::match_ranked_from_with_reach(RankedMatchParams {
                 lattice: ctx.lattice,
@@ -415,13 +425,13 @@ fn advance_beam(
                 keep_start_extras: pos == ctx.start_pos,
             });
         ws.pos_max_reach[pos] = reach;
-        append_english_lexicon_edges(
-            ctx.lattice,
+        let eng_ctx = EnglishEdgeContext {
+            lattice: ctx.lattice,
             pos,
-            english_suggester,
-            &run_cache,
-            &mut matches,
-        );
+            eng: english_suggester,
+            run_cache: &run_cache,
+        };
+        append_english_lexicon_edges(&eng_ctx, &mut matches);
         if fallback_mode {
             append_fallback_edges(ctx.lattice, pos, &mut matches);
         }
@@ -430,7 +440,7 @@ fn advance_beam(
         }
 
         if pos == ctx.start_pos && !fallback_mode {
-            collect_start_matches(&matches, len, whole_words, prefix_word_matches, true);
+            collect_start_matches(&matches, len, &mut out, true);
             rank_and_truncate_matches(&mut matches, &ctx.options.decoder_weights);
         }
 

@@ -41,6 +41,20 @@ pub use frame::{
 };
 pub use replay::load_or_replay;
 
+/// 带前缀控制帧追加参数对象
+pub struct WalPrefixedFrameParams<'a> {
+    /// WAL 文件路径
+    pub path: &'a Path,
+    /// 控制帧前缀（如 `WAL_APP_PREFIX`、`WAL_NEG_PREFIX`）
+    pub prefix: &'a str,
+    /// 关联主键（应用 ID 或读音串）
+    pub key: &'a str,
+    /// 目标词条文本
+    pub text: &'a str,
+    /// 记录时间戳（秒级 UNIX 时间）
+    pub timestamp: u64,
+}
+
 /// 用户词库预写日志（WAL）与磁盘文件持久化管理器
 #[derive(Debug)]
 pub struct UserAdaptiveWal {
@@ -119,12 +133,9 @@ impl UserAdaptiveWal {
     /// 原地编码单条用户上屏 WAL 帧二进制数据包写入复用的缓冲区（供追加与压缩模块共用）
     pub(super) fn serialize_wal_frame_into(
         buf: &mut Vec<u8>,
-        text: &str,
-        pinyin: &str,
-        timestamp: u64,
-        count: u32,
+        record: &frame::WalFrameRecord<'_>,
     ) -> bool {
-        frame::serialize_wal_frame_into(buf, text, pinyin, timestamp, count)
+        frame::serialize_wal_frame_into(buf, record)
     }
 
     /// 将已序列化的 WAL 帧在跨进程排他锁保护下追加写入磁盘
@@ -209,20 +220,19 @@ impl UserAdaptiveWal {
     /// 仅向磁盘追加单条带前缀的控制帧（供异步后台写入器调用）
     pub fn append_prefixed_frame_only(
         &mut self,
-        path: &Path,
-        prefix: &str,
-        key: &str,
-        text: &str,
-        timestamp: u64,
+        params: &WalPrefixedFrameParams<'_>,
     ) -> Result<(), DictError> {
-        let Some(norm_key) = (!key.is_empty() && !text.is_empty()).then_some(key) else {
+        let Some(norm_key) =
+            (!params.key.is_empty() && !params.text.is_empty()).then_some(params.key)
+        else {
             return Ok(());
         };
-        let encoded = format!("{prefix}{norm_key}");
-        let Some(frame_buf) = serialize_wal_frame(text, &encoded, timestamp, 1) else {
+        let encoded = format!("{}{norm_key}", params.prefix);
+        let Some(frame_buf) = serialize_wal_frame(params.text, &encoded, params.timestamp, 1)
+        else {
             return Ok(());
         };
-        self.write_frame_locked(None, path, &frame_buf)
+        self.write_frame_locked(None, params.path, &frame_buf)
     }
 
     /// 追加单条用户上屏记录到 WAL 中，并同步更新传入的内存领域模型

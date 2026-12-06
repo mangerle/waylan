@@ -250,18 +250,29 @@ fn build_synthetic_match(params: SyntheticMatchParams<'_>) -> PhraseMatch {
     }
 }
 
+/// 英文词典边注入上下文
+pub(super) struct EnglishEdgeContext<'a> {
+    pub(super) lattice: &'a SyllableLattice,
+    pub(super) pos: usize,
+    pub(super) eng: &'a EnglishSuggestionManager,
+    pub(super) run_cache: &'a AlphaRunPinyinCache,
+}
+
 /// 在词图当前位置注入高频英文词库边，实现免切中英混输（如 woxiangqugoogle -> 我想去google）
 ///
 /// # 防截胡与提权策略
 /// 1. 若同跨度已命中高频精确中文词（如 `pinyin` -> “拼音”），或区间切裂了规范拼音音节边界，禁止英文边截胡中文；
 /// 2. 对非合法拼音的高频技术短词（如 `bug`、`api`、`git`）给予零边惩罚与高频提权，避免被中文碎词吞没。
 pub(super) fn append_english_lexicon_edges(
-    lattice: &SyllableLattice,
-    pos: usize,
-    eng: &EnglishSuggestionManager,
-    run_cache: &AlphaRunPinyinCache,
+    ctx: &EnglishEdgeContext<'_>,
     matches: &mut Vec<PhraseMatch>,
 ) {
+    let EnglishEdgeContext {
+        lattice,
+        pos,
+        eng,
+        run_cache,
+    } = *ctx;
     if eng.is_empty() {
         return;
     }
@@ -325,17 +336,17 @@ pub(super) fn append_english_lexicon_edges(
         },
     );
 
-    append_english_typo_edges(lattice, pos, eng, run_cache, matches);
+    append_english_typo_edges(ctx, matches);
 }
 
 /// 探测并注入英文 1-edit 自动纠错边与原词保留边（如 `reivew -> review`）
-fn append_english_typo_edges(
-    lattice: &SyllableLattice,
-    pos: usize,
-    eng: &EnglishSuggestionManager,
-    run_cache: &AlphaRunPinyinCache,
-    matches: &mut Vec<PhraseMatch>,
-) {
+fn append_english_typo_edges(ctx: &EnglishEdgeContext<'_>, matches: &mut Vec<PhraseMatch>) {
+    let EnglishEdgeContext {
+        lattice,
+        pos,
+        eng,
+        run_cache,
+    } = *ctx;
     let Some(run) = run_cache
         .runs
         .iter()

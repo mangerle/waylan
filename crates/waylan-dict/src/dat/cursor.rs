@@ -161,40 +161,40 @@ impl DatCursor {
         };
         let mut buf = [0u8; 8];
         buf[..prefix_bytes.len()].copy_from_slice(prefix_bytes);
-        after_prefix.dfs_syllable_branches(reader, &mut buf, prefix_bytes.len(), max_branches, out);
+        let mut ctx = SyllableBranchDfsCtx {
+            reader,
+            buf: &mut buf,
+            buf_len: prefix_bytes.len(),
+            max_branches,
+            out,
+        };
+        after_prefix.dfs_syllable_branches(&mut ctx);
     }
 
     /// 在游标当前位置深度优先提取完整音节分支（深度上限 7 字节，防无效长链）
-    fn dfs_syllable_branches(
-        &self,
-        reader: &DatReader<'_>,
-        buf: &mut [u8; 8],
-        buf_len: usize,
-        max_branches: usize,
-        out: &mut Vec<(InlineBranchSyllable, DatCursor)>,
-    ) {
-        if out.len() >= max_branches {
+    fn dfs_syllable_branches(&self, ctx: &mut SyllableBranchDfsCtx<'_>) {
+        if ctx.out.len() >= ctx.max_branches {
             return;
         }
         match *self {
             Self::Tail { offset, pos } => {
-                let Some(slice) = reader.tail.get(offset + pos..) else {
+                let Some(slice) = ctx.reader.tail.get(offset + pos..) else {
                     return;
                 };
                 let mut end_rel = 0;
                 while end_rel < slice.len() && slice[end_rel] != b'\'' && slice[end_rel] != 0 {
-                    if !slice[end_rel].is_ascii_lowercase() || buf_len + end_rel >= 8 {
+                    if !slice[end_rel].is_ascii_lowercase() || ctx.buf_len + end_rel >= 8 {
                         return;
                     }
                     end_rel += 1;
                 }
-                if buf_len == 0 && end_rel == 0 {
+                if ctx.buf_len == 0 && end_rel == 0 {
                     return;
                 }
-                let next_len = buf_len + end_rel;
-                buf[buf_len..next_len].copy_from_slice(&slice[..end_rel]);
-                if let Some(syl) = InlineBranchSyllable::from_bytes(&buf[..next_len]) {
-                    out.push((
+                let next_len = ctx.buf_len + end_rel;
+                ctx.buf[ctx.buf_len..next_len].copy_from_slice(&slice[..end_rel]);
+                if let Some(syl) = InlineBranchSyllable::from_bytes(&ctx.buf[..next_len]) {
+                    ctx.out.push((
                         syl,
                         Self::Tail {
                             offset,
@@ -204,28 +204,24 @@ impl DatCursor {
                 }
             }
             Self::Trie { .. } => {
-                if buf_len > 0 && self.is_syllable_boundary(reader) {
-                    if let Some(syl) = InlineBranchSyllable::from_bytes(&buf[..buf_len]) {
-                        out.push((syl, *self));
+                if ctx.buf_len > 0 && self.is_syllable_boundary(ctx.reader) {
+                    if let Some(syl) = InlineBranchSyllable::from_bytes(&ctx.buf[..ctx.buf_len]) {
+                        ctx.out.push((syl, *self));
                     }
-                    if out.len() >= max_branches {
+                    if ctx.out.len() >= ctx.max_branches {
                         return;
                     }
                 }
-                if buf_len >= 7 {
+                if ctx.buf_len >= 7 {
                     return;
                 }
                 for b in b'a'..=b'z' {
-                    if let Some(next_cursor) = self.step_byte(reader, b) {
-                        buf[buf_len] = b;
-                        next_cursor.dfs_syllable_branches(
-                            reader,
-                            buf,
-                            buf_len + 1,
-                            max_branches,
-                            out,
-                        );
-                        if out.len() >= max_branches {
+                    if let Some(next_cursor) = self.step_byte(ctx.reader, b) {
+                        ctx.buf[ctx.buf_len] = b;
+                        ctx.buf_len += 1;
+                        next_cursor.dfs_syllable_branches(ctx);
+                        ctx.buf_len -= 1;
+                        if ctx.out.len() >= ctx.max_branches {
                             break;
                         }
                     }
@@ -233,4 +229,13 @@ impl DatCursor {
             }
         }
     }
+}
+
+/// 音节分支 DFS 递归遍历上下文
+struct SyllableBranchDfsCtx<'a> {
+    reader: &'a DatReader<'a>,
+    buf: &'a mut [u8; 8],
+    buf_len: usize,
+    max_branches: usize,
+    out: &'a mut Vec<(InlineBranchSyllable, DatCursor)>,
 }

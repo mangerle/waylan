@@ -96,14 +96,25 @@ pub(super) fn score_raw_match(m: &RawPhraseMatch, weights: &DecoderWeights) -> i
     )
 }
 
+/// 轻量原始匹配过滤与截断参数对象
+pub(super) struct RawMatchFilterOptions<'a> {
+    pub(super) start_pos: usize,
+    pub(super) target_len: usize,
+    pub(super) weights: &'a DecoderWeights,
+    pub(super) keep_start_extras: bool,
+}
+
 /// 对轻量原始匹配结果执行生僻字过滤、排序打分与 Top-48 截断
 pub(super) fn filter_and_truncate_raw_matches(
     raw: &mut Vec<RawPhraseMatch>,
-    start_pos: usize,
-    target_len: usize,
-    weights: &DecoderWeights,
-    keep_start_extras: bool,
+    opts: RawMatchFilterOptions<'_>,
 ) {
+    let RawMatchFilterOptions {
+        start_pos,
+        target_len,
+        weights,
+        keep_start_extras,
+    } = opts;
     // 常规输入（<= 63 字节）使用栈上 u64 位图完成 O(1) 零堆分配判定；超长输入回退布尔表
     let mut common_mask: u64 = 0;
     let mut phrase_common_mask: u64 = 0;

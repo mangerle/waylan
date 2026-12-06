@@ -68,13 +68,13 @@ fn write_compact_model_to_temp(
 
     for list in model.entries.values() {
         for entry in list {
-            if !super::UserAdaptiveWal::serialize_wal_frame_into(
-                &mut frame_buf,
-                &entry.text,
-                &entry.pinyin,
-                entry.last_used_timestamp,
-                entry.commit_count,
-            ) {
+            let record = super::frame::WalFrameRecord {
+                text: &entry.text,
+                pinyin: &entry.pinyin,
+                timestamp: entry.last_used_timestamp,
+                count: entry.commit_count,
+            };
+            if !super::UserAdaptiveWal::serialize_wal_frame_into(&mut frame_buf, &record) {
                 continue;
             }
             file.write_all(&frame_buf)
@@ -87,43 +87,40 @@ fn write_compact_model_to_temp(
 
     for (prev, next_map) in &model.pairs {
         for (curr, pair_entry) in next_map {
-            write_prefixed_wal_frame(
-                &mut file,
-                &mut frame_buf,
-                temp_path,
-                &format!("{WAL_PAIR_PREFIX}{prev}"),
-                curr,
-                pair_entry.last_used_timestamp,
-                pair_entry.count,
-            )?;
+            let synthetic = format!("{WAL_PAIR_PREFIX}{prev}");
+            let record = super::frame::WalFrameRecord {
+                text: curr,
+                pinyin: &synthetic,
+                timestamp: pair_entry.last_used_timestamp,
+                count: pair_entry.count,
+            };
+            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
         }
     }
 
     for (app_id, word_map) in &model.app_affinity {
         for (word, entry) in word_map {
-            write_prefixed_wal_frame(
-                &mut file,
-                &mut frame_buf,
-                temp_path,
-                &format!("{WAL_APP_PREFIX}{app_id}"),
-                word,
-                entry.last_used_timestamp,
-                entry.count,
-            )?;
+            let synthetic = format!("{WAL_APP_PREFIX}{app_id}");
+            let record = super::frame::WalFrameRecord {
+                text: word,
+                pinyin: &synthetic,
+                timestamp: entry.last_used_timestamp,
+                count: entry.count,
+            };
+            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
         }
     }
 
     for (reading, word_map) in &model.negative_feedback {
         for (rejected, entry) in word_map {
-            write_prefixed_wal_frame(
-                &mut file,
-                &mut frame_buf,
-                temp_path,
-                &format!("{WAL_NEG_PREFIX}{reading}"),
-                rejected,
-                entry.last_used_timestamp,
-                entry.count,
-            )?;
+            let synthetic = format!("{WAL_NEG_PREFIX}{reading}");
+            let record = super::frame::WalFrameRecord {
+                text: rejected,
+                pinyin: &synthetic,
+                timestamp: entry.last_used_timestamp,
+                count: entry.count,
+            };
+            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
         }
     }
 
@@ -139,18 +136,9 @@ fn write_prefixed_wal_frame(
     file: &mut File,
     frame_buf: &mut Vec<u8>,
     temp_path: &Path,
-    synthetic_pinyin: &str,
-    text: &str,
-    timestamp: u64,
-    count: u32,
+    record: &super::frame::WalFrameRecord<'_>,
 ) -> Result<(), DictError> {
-    if !super::UserAdaptiveWal::serialize_wal_frame_into(
-        frame_buf,
-        text,
-        synthetic_pinyin,
-        timestamp,
-        count,
-    ) {
+    if !super::UserAdaptiveWal::serialize_wal_frame_into(frame_buf, record) {
         return Ok(());
     }
     file.write_all(frame_buf)
