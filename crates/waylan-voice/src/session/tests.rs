@@ -6,7 +6,7 @@ use super::*;
 use crate::afe::AudioFrontEndPipeline;
 use crate::recognizer::{MockVoiceRecognizer, VoiceRecognizer};
 use std::collections::VecDeque;
-use waylan_core::VoiceConfig;
+use waylan_config::VoiceConfig;
 
 #[test]
 fn test_voice_session_controller_degraded_mode() {
@@ -77,7 +77,7 @@ fn test_process_recognition_feed_drains_buffer() {
 
 #[test]
 fn test_extract_final_text_punctuation() {
-    let itn_cfg = waylan_core::VoiceItnConfig::default();
+    let itn_cfg = waylan_config::VoiceItnConfig::default();
     let mut recognizer = MockVoiceRecognizer::new();
     let text = extract_final_text(&mut recognizer, true, &itn_cfg).expect("应返回正常识别文本");
     assert_eq!(text, "微澜语音输入");

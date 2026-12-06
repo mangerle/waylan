@@ -18,7 +18,7 @@ pub use agc::DigitalAgc;
 pub use hpf::HighPassFilter;
 pub use ns::{NoiseSuppressor, create_noise_suppressor};
 
-use waylan_core::AudioFrontEndConfig;
+use waylan_config::AudioFrontEndConfig;
 
 /// 音频前端预处理全流水线控制器
 pub struct AudioFrontEndPipeline {

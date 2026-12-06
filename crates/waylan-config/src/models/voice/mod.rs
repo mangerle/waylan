@@ -14,11 +14,11 @@ pub use asr::{
     CloudAsrConfig, CloudProfile, CloudProviderType, OfflineAsrConfig, OfflineModelType,
     VoiceEngineType,
 };
-pub use interaction::{VoiceInteractionConfig, VoiceVisualEffect};
+pub use interaction::VoiceInteractionConfig;
 pub use pipeline::{AudioFrontEndConfig, NsEngineType, VadConfig, VadModelType, VoiceItnConfig};
 
-use super::shortcuts::ParsedShortcut;
 use serde::{Deserialize, Serialize};
+use waylan_core::ParsedShortcut;
 
 /// 语音输入配置
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -136,7 +136,7 @@ impl VoiceConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::KeyModifiers;
+    use waylan_core::KeyModifiers;
 
     #[test]
     fn test_voice_config_effective_dual_shortcuts() {

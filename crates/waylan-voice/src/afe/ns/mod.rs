@@ -17,7 +17,7 @@ pub use rnnoise::RnnoiseSuppressor;
 use std::collections::VecDeque;
 
 use log::info;
-use waylan_core::{AudioFrontEndConfig, NsEngineType};
+use waylan_config::{AudioFrontEndConfig, NsEngineType};
 
 /// 从降噪输出环形队列按顺序取出样本回写到就地切片中；冷启动不足部分以静音补齐，避免与旧采样拼接产生时域爆音
 pub(super) fn drain_output_queue(queue: &mut VecDeque<f32>, samples: &mut [f32]) {

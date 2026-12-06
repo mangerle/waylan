@@ -7,8 +7,9 @@
 //!   2. 职责高度单一：本模块专门负责向打字引擎上下文（`ImeRuntime` 等）提供统一状态视图与按键代理；
 //!   3. 零额外运行时开销：所有特型方法均为 `#[inline]` 转发。
 
-use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams, VoiceProvider};
-use waylan_core::{VoiceBoxState, VoiceConfig};
+use waylan_config::{VoiceConfig, VoiceProvider};
+use waylan_core::VoiceBoxState;
+use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams};
 
 use super::VoiceInteractionManager;
 

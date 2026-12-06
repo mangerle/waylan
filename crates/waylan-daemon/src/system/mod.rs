@@ -149,9 +149,9 @@ pub fn collect_watched_paths() -> (Vec<PathBuf>, Option<waylan_sys::FileSignatur
 pub fn determine_tray_should_spawn(cfg: &AppConfig, use_ibus_backend: bool) -> bool {
     let is_gnome = waylan_desktop::is_gnome_desktop();
     match cfg.desktop.enable_tray {
-        waylan_core::TrayDisplayMode::Always => true,
-        waylan_core::TrayDisplayMode::Never => false,
-        waylan_core::TrayDisplayMode::Auto => {
+        waylan_config::TrayDisplayMode::Always => true,
+        waylan_config::TrayDisplayMode::Never => false,
+        waylan_config::TrayDisplayMode::Auto => {
             let env_force = env::var("WAYLAN_ENABLE_TRAY")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false);

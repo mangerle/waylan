@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::time::Duration;
 
 use log::warn;
-use waylan_core::VoiceConfig;
+use waylan_config::VoiceConfig;
 
 use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;

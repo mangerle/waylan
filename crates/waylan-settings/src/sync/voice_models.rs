@@ -2,8 +2,7 @@
 
 use super::UiIndexEnum;
 use slint::Model;
-use waylan_config::AppConfig;
-use waylan_core::{NsEngineType, VadModelType, VoiceEngineType};
+use waylan_config::{AppConfig, NsEngineType, VadModelType, VoiceEngineType};
 
 use crate::voice::model_manager::{
     DEFAULT_PRESET_ASR_MODEL_ID, ModelItem, PRESET_ASR_MODELS, get_preset_model_dest_dir,

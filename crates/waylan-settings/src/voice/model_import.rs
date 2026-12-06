@@ -13,8 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::model_manager::ModelSubdirectory;
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
-use waylan_config::AppConfig;
-use waylan_core::{VadModelType, VoiceEngineType};
+use waylan_config::{AppConfig, VadModelType, VoiceEngineType};
 use waylan_voice::infer_offline_model_type;
 
 use crate::SettingsWindow;

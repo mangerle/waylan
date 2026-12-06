@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
-use waylan_core::OfflineModelType;
+use waylan_config::OfflineModelType;
 
 use super::archive::extract_tar_bz2_safely;
 use super::importer::{builtin_models_dir, copy_dir_all, user_models_dir};

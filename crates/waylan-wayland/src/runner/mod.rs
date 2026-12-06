@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 
 use log::{info, warn};
-use waylan_config::AppConfig;
-use waylan_core::{SharedInputFlags, VoiceProvider};
+use waylan_config::{AppConfig, VoiceProvider};
+use waylan_core::SharedInputFlags;
 use waylan_engine::AlgoEngine;
 use waylan_sys::{FileSignature, LoopWakeup};
 use waylan_ui::CandidateBoxRenderer;

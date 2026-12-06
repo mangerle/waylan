@@ -12,11 +12,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::SyncSender;
 
 use waylan_algo::AlgoEngine;
-use waylan_config::AppConfig;
-use waylan_config::DesktopConfig;
-use waylan_core::input::VoiceProvider;
+use waylan_config::{AppConfig, CandidateOrientation, DesktopConfig, VoiceProvider};
 use waylan_core::state::SharedInputFlags;
-use waylan_core::{CandidateIndexStyle, CandidateOrientation, InputMode, ParsedShortcut};
+use waylan_core::{CandidateIndexStyle, InputMode, ParsedShortcut};
 
 pub mod candidate_builder;
 pub mod domain_router;

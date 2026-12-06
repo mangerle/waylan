@@ -12,7 +12,7 @@ pub use filler::filter_filler_words;
 pub use numbers::convert_chinese_numbers;
 pub use waylan_core::apply_pangu_spacing;
 
-use waylan_core::VoiceItnConfig;
+use waylan_config::VoiceItnConfig;
 
 /// 综合执行文本规整流水线（语气词消除 -> 数字转阿拉伯 -> 盘古空格）
 pub fn normalize_voice_text(raw: &str, config: &VoiceItnConfig) -> String {

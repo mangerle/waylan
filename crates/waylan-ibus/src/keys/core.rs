@@ -7,7 +7,7 @@
 
 use super::super::engine::{UiSnapshot, extract_expanded_card_candidates};
 use std::sync::mpsc::SyncSender;
-use waylan_core::input::VoiceProvider;
+use waylan_config::VoiceProvider;
 use waylan_core::state::SharedInputFlags;
 use waylan_core::{Candidate, InputMode};
 use waylan_engine::{AlgoEngine, ImeCoreSession, ImeRuntime};

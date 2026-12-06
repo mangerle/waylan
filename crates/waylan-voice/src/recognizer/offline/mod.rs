@@ -14,7 +14,7 @@ use log::{info, warn};
 #[cfg(feature = "full-runtime")]
 use sherpa_onnx::OfflineRecognizer;
 #[cfg(feature = "full-runtime")]
-use waylan_core::{OfflineAsrConfig, OfflineModelType};
+use waylan_config::{OfflineAsrConfig, OfflineModelType};
 
 #[cfg(feature = "full-runtime")]
 use super::traits::VoiceRecognizer;

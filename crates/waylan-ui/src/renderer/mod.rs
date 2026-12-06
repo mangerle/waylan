@@ -25,8 +25,8 @@ use std::collections::HashSet;
 use std::path::Path;
 use style::RendererStyle;
 use tiny_skia::Pixmap;
-use waylan_core::UiConfig;
-use waylan_core::{Candidate, CandidateBoxState, CandidateBoxView, ThemeMode, VoiceBoxState};
+use waylan_config::{ThemeMode, UiConfig};
+use waylan_core::{Candidate, CandidateBoxState, CandidateBoxView, VoiceBoxState};
 
 /// SwashCache 字形位图集合的安全容量上限（超过后轮转重置，防止生僻字与彩色 Emoji 长期驻留导致 OOM）
 const MAX_SWASH_CACHE_KEYS: usize = 2048;

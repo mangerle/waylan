@@ -177,14 +177,14 @@ mod tests {
                 auto_dedup: true,
             },
             desktop: DesktopConfig {
-                enable_tray: waylan_core::TrayDisplayMode::Always,
+                enable_tray: waylan_config::TrayDisplayMode::Always,
                 exclusive_input_source: true,
                 tray_icon_theme_path: Some("/custom/icons".into()),
                 tray_icon_zh: Some("custom-zh".into()),
                 tray_icon_en: Some("custom-en".into()),
                 ..Default::default()
             },
-            voice: waylan_core::VoiceConfig::default(),
+            voice: waylan_config::VoiceConfig::default(),
         };
         cfg.sanitize();
 
@@ -213,7 +213,7 @@ mod tests {
         assert!(cfg.pinyin.auto_pangu_spacing);
         assert_eq!(
             cfg.desktop.enable_tray,
-            waylan_core::TrayDisplayMode::Always
+            waylan_config::TrayDisplayMode::Always
         );
         assert!(cfg.desktop.exclusive_input_source);
         assert!(cfg.pinyin.enable_u_mode);

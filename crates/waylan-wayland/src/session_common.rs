@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 
 use log::{debug, info};
-use waylan_config::AppConfig;
+use waylan_config::{AppConfig, VoiceProvider};
 use waylan_core::input::{KEY_LEFT, KEY_RIGHT};
-use waylan_core::{InputMode, SharedInputFlags, VoiceProvider};
+use waylan_core::{InputMode, SharedInputFlags};
 use waylan_engine::{ImeRuntime, InputMethodFrontend};
 use waylan_sys::LoopWakeup;
 use waylan_ui::CandidateBoxRenderer;

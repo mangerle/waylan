@@ -13,10 +13,21 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::models::VoiceVisualEffect;
-
 use super::entity::Candidate;
 use super::view::{CandidateBoxView, CandidateViewMode};
+
+/// 语音输入浮层视觉动效风格
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum VoiceVisualEffect {
+    /// 现代多频律动声浪胶囊（彩色声柱平滑起伏，默认推荐）
+    #[default]
+    DynamicWaveform,
+    /// 流光呼吸光环微卡片（微澜青绿呼吸式脉冲微光）
+    BreathingPulse,
+    /// 经典文本提示（平滑回退至传统的“正在聆听中... ▏▎▍”文字形态）
+    ClassicText,
+}
 
 /// 语音听写与动态波形渲染状态
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

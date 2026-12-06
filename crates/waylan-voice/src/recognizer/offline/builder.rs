@@ -2,7 +2,7 @@
 
 use log::info;
 use sherpa_onnx::{OfflineRecognizer, OfflineRecognizerConfig};
-use waylan_core::OfflineAsrConfig;
+use waylan_config::OfflineAsrConfig;
 
 use super::detector::DetectedOfflineModel;
 

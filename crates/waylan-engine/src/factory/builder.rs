@@ -14,7 +14,7 @@ use waylan_algo::table::LexiconTable;
 use waylan_algo::user_adaptive::{WalLockProvider, register_wal_lock_provider};
 use waylan_algo::{AlgoConfig, AlgoEngine};
 use waylan_config::{AppConfig, user_phrases_path};
-use waylan_core::models::FuzzyPinyinRules;
+use waylan_core::FuzzyPinyinRules;
 
 use super::loader::load_lexicon_table;
 use super::wal_writer::AsyncWalWriter;

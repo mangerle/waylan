@@ -5,9 +5,8 @@
 //! - **核心优势**：锁保护范围被极限压缩为纯内存快照提取，耗时的 D-Bus 序列化与信号发送均在锁外完成。
 //! - **代价与局限**：每次 UI 刷新需要浅克隆当前的候选列表与预编辑字符串。
 
-use waylan_core::{
-    Candidate, CandidateBoxState, CandidateExpansion, CandidateIndexStyle, CandidateOrientation,
-};
+use waylan_config::CandidateOrientation;
+use waylan_core::{Candidate, CandidateBoxState, CandidateExpansion, CandidateIndexStyle};
 use waylan_engine::{CandidateBoxBuildOptions, build_common_candidate_box_state};
 
 use super::super::keys::IbusSessionCore;
@@ -178,8 +177,9 @@ impl UiSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams, VoiceProvider};
-    use waylan_core::{VoiceBoxState, VoiceConfig};
+    use waylan_config::{VoiceConfig, VoiceProvider};
+    use waylan_core::VoiceBoxState;
+    use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams};
     use waylan_engine::{AlgoConfig, AlgoEngine};
 
     /// 轻量模拟语音提供者（仅用于验证候选框快照隔离，避免引入完整语音引擎依赖）

@@ -3,7 +3,7 @@
 use std::io::Read;
 
 use log::info;
-use waylan_core::{CloudAsrConfig, CloudProviderType};
+use waylan_config::{CloudAsrConfig, CloudProviderType};
 
 use super::traits::VoiceRecognizer;
 use crate::error::VoiceError;

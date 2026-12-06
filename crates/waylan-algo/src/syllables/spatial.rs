@@ -8,7 +8,7 @@ pub use super::spatial_data::{
     QWERTY_SPATIAL_COST_MATRIX, QWERTY_SPATIAL_NEIGHBORS, ascii_letter_idx, get_qwerty_coord,
 };
 use super::standard::{STANDARD_SYLLABLES, is_valid_syllable};
-use waylan_core::models::TypoCorrectionRules;
+use waylan_core::TypoCorrectionRules;
 
 /// 获取按键在物理键盘上的紧邻误触按键列表及对应惩罚代价
 #[inline]

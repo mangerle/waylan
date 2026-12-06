@@ -14,8 +14,7 @@ pub use wayland_dispatcher::{WaylandDispatchOptions, dispatch_wayland_session};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use waylan_config::AppConfig;
-use waylan_core::input::VoiceProvider;
+use waylan_config::{AppConfig, VoiceProvider};
 
 use crate::system::ShutdownCoordinator;
 use crate::tray::TraySyncHandle;
@@ -171,8 +170,7 @@ where
 #[cfg(test)]
 mod tests {
     use waylan_algo::{AlgoConfig, AlgoEngine};
-    use waylan_config::AppConfig;
-    use waylan_core::VoiceConfig;
+    use waylan_config::{AppConfig, VoiceConfig};
     use waylan_engine::{
         ImeRuntime, algo_config_from_app, load_auxiliary_managers, load_lexicon_table,
         load_opencc_dict,

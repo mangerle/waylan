@@ -6,10 +6,11 @@
 //! - **代价与局限**：调用时需通过子模块命名空间访问（如 `cfg.ui.font_size`）。
 
 use serde::{Deserialize, Serialize};
+use waylan_core::{CandidateIndexStyle, DigitCjkSpacing, FuzzyPinyinRules, TypoCorrectionRules};
 
 use super::general::{
-    CandidateDensity, CandidateIndexStyle, CandidateOrientation, CandidateThemePreset,
-    CandidateWindowMode, FuzzyPinyinRules, PageKeys, SwitchKey, ThemeMode, TypoCorrectionRules,
+    CandidateDensity, CandidateOrientation, CandidateThemePreset, CandidateWindowMode, PageKeys,
+    SwitchKey, ThemeMode,
 };
 
 fn default_candidate_item_spacing() -> f32 {
@@ -271,7 +272,7 @@ pub struct PinyinConfig {
     pub auto_pangu_spacing: bool,
     /// 数字与中文交界处的盘古之白策略（标准留白 vs 仅中英文留白）
     #[serde(default)]
-    pub pangu_digit_spacing: crate::text::DigitCjkSpacing,
+    pub pangu_digit_spacing: DigitCjkSpacing,
     /// 是否过滤超出常用规范汉字范围的生僻字符
     pub filter_uncommon_charset: bool,
     /// 是否开启多路候选词自动去重
@@ -298,7 +299,7 @@ impl Default for PinyinConfig {
             typo_rules: TypoCorrectionRules::default(),
             traditional_chinese: false,
             auto_pangu_spacing: false,
-            pangu_digit_spacing: crate::text::DigitCjkSpacing::default(),
+            pangu_digit_spacing: DigitCjkSpacing::default(),
             filter_uncommon_charset: false,
             auto_dedup: true,
         }

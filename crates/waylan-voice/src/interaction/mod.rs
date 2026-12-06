@@ -15,7 +15,8 @@ use std::sync::mpsc::sync_channel;
 use std::time::{Duration, Instant};
 
 use log::{debug, error, info, warn};
-use waylan_core::{ParsedShortcut, VoiceConfig, VoiceEngineType};
+use waylan_config::{VoiceConfig, VoiceEngineType};
+use waylan_core::ParsedShortcut;
 
 use crate::session::{VoiceEvent, VoiceSessionController, VoiceSessionOptions};
 

@@ -18,6 +18,7 @@ serde_json.workspace = true
 sherpa-onnx = { workspace = true, optional = true }
 ureq.workspace = true
 waylan-core = { path = "../waylan-core" }
+waylan-config = { path = "../waylan-config" }
 nnnoiseless = { version = "0.5.2", optional = true }
 hush-vani = { version = "0.1.1", default-features = false, optional = true }
 

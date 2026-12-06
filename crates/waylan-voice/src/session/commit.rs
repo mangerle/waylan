@@ -160,7 +160,7 @@ pub(super) fn process_recognition_feed(ctx: RecognitionFeedContext<'_>, samples:
 pub(super) fn extract_final_text(
     recognizer: &mut dyn VoiceRecognizer,
     auto_punctuation: bool,
-    itn_config: &waylan_core::VoiceItnConfig,
+    itn_config: &waylan_config::VoiceItnConfig,
 ) -> Result<String, crate::VoiceError> {
     let raw_text = recognizer.finish()?;
     if raw_text.is_empty() {

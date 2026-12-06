@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
-use waylan_core::{
+use waylan_config::{
     AudioFrontEndConfig, CloudAsrConfig, OfflineAsrConfig, VadConfig, VadModelType, VoiceConfig,
     VoiceEngineType,
 };
@@ -180,7 +180,7 @@ pub fn check_idle_timeout_and_calculate_deadline(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::OfflineModelType;
+    use waylan_config::OfflineModelType;
 
     #[test]
     fn test_asr_and_vad_fingerprints_detect_all_relevant_changes() {

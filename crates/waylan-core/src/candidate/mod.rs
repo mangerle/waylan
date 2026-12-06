@@ -17,6 +17,8 @@ mod tests;
 
 pub use action::{InputMode, TextAction};
 pub use entity::{Candidate, CandidateTier, CommentKind};
-pub use format::{CIRCLED_NUMBERS, format_candidate_display, format_candidate_index};
-pub use state::{CandidateBoxState, CandidateExpansion, VoiceBoxState};
+pub use format::{
+    CIRCLED_NUMBERS, CandidateIndexStyle, format_candidate_display, format_candidate_index,
+};
+pub use state::{CandidateBoxState, CandidateExpansion, VoiceBoxState, VoiceVisualEffect};
 pub use view::{CandidateBoxView, CandidateViewMode};

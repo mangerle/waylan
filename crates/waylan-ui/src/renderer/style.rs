@@ -3,7 +3,8 @@
 //! 将用户配置中的密度、间距、内边距、圆角、主题与序号风格收敛为不可变渲染参数，
 //! 避免绘制代码散落魔法数字，并保证 Wayland 自绘候选框与 GNOME 扩展的视觉配置语义一致。
 
-use waylan_core::{CandidateDensity, CandidateIndexStyle, CandidateThemePreset, UiConfig};
+use waylan_config::{CandidateDensity, CandidateThemePreset, UiConfig};
+use waylan_core::CandidateIndexStyle;
 
 /// 候选框渲染样式参数
 #[derive(Debug, Clone, Copy, PartialEq)]

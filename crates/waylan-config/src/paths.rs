@@ -226,8 +226,8 @@ pub fn opencc_dict_search_paths() -> Vec<PathBuf> {
 /// 为语音配置解析并填充本地 ASR、VAD 与降噪模型的实际磁盘路径
 ///
 /// 由上层配置系统集中解析 XDG / 系统共享目录，避免 `waylan-voice` 反向依赖配置与环境探测。
-pub fn resolve_voice_models(voice: &mut waylan_core::VoiceConfig) {
-    use waylan_core::{NsEngineType, OfflineModelType, VadModelType, VoiceEngineType};
+pub fn resolve_voice_models(voice: &mut crate::VoiceConfig) {
+    use crate::{NsEngineType, OfflineModelType, VadModelType, VoiceEngineType};
 
     if voice.engine_type == VoiceEngineType::Offline {
         let subnames: &[&str] = match voice.offline.model_type {

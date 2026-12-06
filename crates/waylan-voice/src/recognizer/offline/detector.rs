@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use waylan_core::OfflineModelType;
+use waylan_config::OfflineModelType;
 
 /// 解析指定的本地 ASR 模型目录路径（优先使用上层注入路径，其次探测本地 `models/` 目录）
 pub fn resolve_asr_model_dir(

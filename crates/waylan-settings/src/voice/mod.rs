@@ -17,8 +17,7 @@ use model_manager::{
     find_preset_model_by_id, get_preset_model_dest_dir, is_preset_model_installed,
 };
 use parking_lot::Mutex;
-use waylan_config::AppConfig;
-use waylan_core::{CloudAsrConfig, VoiceEngineType};
+use waylan_config::{AppConfig, CloudAsrConfig, VoiceEngineType};
 use waylan_voice::infer_offline_model_type;
 
 use crate::SettingsWindow;

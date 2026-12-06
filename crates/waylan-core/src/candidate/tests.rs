@@ -4,7 +4,6 @@ use super::entity::*;
 use super::format::*;
 use super::state::*;
 use super::view::*;
-use crate::models::CandidateIndexStyle;
 
 #[test]
 fn test_candidate_creation() {

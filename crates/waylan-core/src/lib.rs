@@ -2,20 +2,21 @@
 
 pub mod candidate;
 pub mod input;
-pub mod models;
 pub mod state;
 pub mod text;
 
 pub use candidate::{
     CIRCLED_NUMBERS, Candidate, CandidateBoxState, CandidateBoxView, CandidateExpansion,
-    CandidateTier, CandidateViewMode, InputMode, TextAction, VoiceBoxState,
-    format_candidate_display, format_candidate_index,
+    CandidateIndexStyle, CandidateTier, CandidateViewMode, InputMode, TextAction, VoiceBoxState,
+    VoiceVisualEffect, format_candidate_display, format_candidate_index,
 };
 pub use input::*;
-pub use models::*;
 pub use state::{InputStateSnapshot, SharedInputFlags};
 pub use text::pangu::{
     DigitCjkSpacing, PanguSpacing, apply_pangu_spacing, apply_pangu_spacing_with_policy,
     should_insert_pangu_space, should_insert_pangu_space_with_policy,
 };
-pub use text::{is_cjk_character, to_full_width_char, to_full_width_string};
+pub use text::{
+    FuzzyPinyinRules, TypoCorrectionRules, is_cjk_character, to_full_width_char,
+    to_full_width_string,
+};

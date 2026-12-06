@@ -1,7 +1,6 @@
 //! 候选框主题颜色与圆角内边距定义
 
-use waylan_core::CandidateThemePreset;
-use waylan_core::ThemeMode;
+use waylan_config::{CandidateThemePreset, ThemeMode};
 
 /// 颜色定义 (RGBA，每个分量为 0.0 ~ 1.0)
 #[derive(Debug, Clone, Copy, PartialEq)]

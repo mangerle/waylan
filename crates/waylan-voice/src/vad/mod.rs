@@ -16,7 +16,7 @@ pub use visualizer::{WaveformVisualizer, calculate_rms};
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use waylan_core::{VadConfig, VadModelType};
+use waylan_config::{VadConfig, VadModelType};
 
 /// 统一端点检测器抽象特型 (VAD Trait)
 pub trait VadProcessor: Send + Sync {

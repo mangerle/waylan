@@ -46,8 +46,9 @@ pub use vad::{
     EnergyVad, ModelVad, VadDetector, VadProcessor, WaveformVisualizer, calculate_rms, create_vad,
 };
 
-pub use waylan_core::{
+pub use waylan_config::{
     AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, NsEngineType,
     OfflineAsrConfig, OfflineModelType, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
-    VoiceInteractionConfig, VoiceItnConfig, VoiceVisualEffect,
+    VoiceInteractionConfig, VoiceItnConfig,
 };
+pub use waylan_core::VoiceVisualEffect;

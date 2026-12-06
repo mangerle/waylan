@@ -7,8 +7,9 @@
 //!   密码框保护、CapsLock 截断提交、中英模式切换、语音听写与全局快捷键全部由核心运行时单一真实源驱动。
 //! - **代价与局限**：需将 X11 修饰键状态位映射至统一修饰键位掩码。
 
+use waylan_config::CandidateOrientation;
 use waylan_core::input::*;
-use waylan_core::{CandidateBoxState, CandidateIndexStyle, CandidateOrientation, InputMode};
+use waylan_core::{CandidateBoxState, CandidateIndexStyle, InputMode};
 use waylan_engine::InputMethodFrontend;
 
 use super::super::engine::UiSnapshot;

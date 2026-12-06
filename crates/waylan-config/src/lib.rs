@@ -4,13 +4,16 @@
 
 pub mod constants;
 mod error;
+pub mod models;
 mod paths;
 mod storage;
+pub mod voice_provider;
 
 use std::path::PathBuf;
 
 pub use constants::*;
 pub use error::ConfigError;
+pub use models::*;
 pub use paths::{
     aux_dict_search_paths, base_dict_search_paths, config_path, env_var_non_empty,
     fallback_runtime_dir, filter_non_empty_str, opencc_dict_search_paths, resolve_model_path,
@@ -18,8 +21,12 @@ pub use paths::{
     user_dict_path, user_models_dir, user_phrases_path, user_state_dir,
 };
 use serde::{Deserialize, Serialize};
+pub use voice_provider::VoiceProvider;
 
-pub use waylan_core::models::*;
+pub use waylan_core::{
+    CandidateIndexStyle, FuzzyPinyinRules, KeyModifiers, ParsedShortcut, TypoCorrectionRules,
+    VoiceVisualEffect, format_key_combination,
+};
 
 /// 微澜输入法全局分层配置
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]

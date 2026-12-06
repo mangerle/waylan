@@ -201,7 +201,7 @@ mod tests {
         let mut voice_pipeline_cfg = updated_cfg.clone();
         voice_pipeline_cfg.voice.afe.enabled = true;
         voice_pipeline_cfg.voice.afe.high_pass_filter = false;
-        use waylan_core::{CloudProfile, CloudProviderType, VoiceEngineType};
+        use waylan_config::{CloudProfile, CloudProviderType, VoiceEngineType};
         voice_pipeline_cfg.voice.afe.noise_suppression = true;
         voice_pipeline_cfg.voice.afe.auto_gain_control = false;
         voice_pipeline_cfg.voice.vad.silence_timeout_ms = 800;

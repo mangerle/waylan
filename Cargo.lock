@@ -6112,6 +6112,7 @@ dependencies = [
  "log",
  "parking_lot 0.13.0",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
@@ -6261,6 +6262,7 @@ dependencies = [
  "cosmic-text",
  "log",
  "tiny-skia 0.12.0",
+ "waylan-config",
  "waylan-core",
 ]
 
@@ -6278,6 +6280,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "ureq 3.5.2",
+ "waylan-config",
  "waylan-core",
 ]
 

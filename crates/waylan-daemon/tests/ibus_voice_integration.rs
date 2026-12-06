@@ -1,8 +1,8 @@
 use std::thread;
 use std::time::Duration;
 use waylan_algo::{AlgoConfig, AlgoEngine};
+use waylan_config::{VoiceConfig, VoiceEngineType};
 use waylan_core::input::*;
-use waylan_core::{VoiceConfig, VoiceEngineType};
 use waylan_ibus::keys::IbusSessionCore;
 use waylan_ibus::keys::keyval::{IBUS_CONTROL_MASK, IBUS_MOD1_MASK, IBUS_RELEASE_MASK};
 use waylan_voice::VoiceInteractionManager;
