@@ -1,10 +1,11 @@
 //! 常规输入模式、快捷键、候选排版与主题状态双向同步模块
 
+use super::UiIndexEnum;
 use crate::SettingsWindow;
 use waylan_config::{
     AppConfig, CandidateDensity, CandidateIndexStyle, CandidateOrientation, CandidateThemePreset,
     CandidateWindowMode, DesktopConfig, FuzzyPinyinRules, PageKeys, PinyinConfig, ShortcutConfig,
-    SwitchKey, TrayDisplayMode, UiConfig, UiIndexEnum, normalize_shortcut_text,
+    SwitchKey, TrayDisplayMode, UiConfig, normalize_shortcut_text,
 };
 
 /// 同步常规输入、按键习惯与外观排版属性至 Slint 界面属性

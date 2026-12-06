@@ -1,7 +1,8 @@
 //! 语音模型列表（ASR / VAD / NS 降噪）与 Slint 界面的双向同步映射
 
+use super::UiIndexEnum;
 use slint::Model;
-use waylan_config::{AppConfig, UiIndexEnum};
+use waylan_config::AppConfig;
 use waylan_voice::{NsEngineType, VadModelType, VoiceEngineType};
 
 use crate::voice::model_manager::{

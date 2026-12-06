@@ -1,8 +1,9 @@
 //! 语音通用开关、快捷键与流式交互配置同步
 
+use super::UiIndexEnum;
 use super::voice_models::{sync_voice_models_to_window, update_voice_models_from_window};
 use crate::{CloudProfileItem, SettingsWindow};
-use waylan_config::{AppConfig, UiIndexEnum};
+use waylan_config::AppConfig;
 use waylan_voice::VoiceVisualEffect;
 
 /// VAD 静音超时档位选项表（索引对应下拉选项，值为毫秒）

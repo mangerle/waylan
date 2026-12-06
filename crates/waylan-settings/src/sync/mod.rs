@@ -8,8 +8,11 @@
 //!   3. 支持无缝双向转换，便于单元测试与自动化验证。
 
 mod general;
+mod ui_index;
 mod voice;
 mod voice_models;
+
+pub(crate) use ui_index::UiIndexEnum;
 
 use general::{sync_general_to_window, update_general_from_window};
 use voice::{sync_voice_to_window, update_voice_from_window};
