@@ -72,6 +72,7 @@ pub struct ImeRuntime {
     ui_visible: bool,
 }
 
+#[cfg(test)]
 impl Default for ImeRuntime {
     fn default() -> Self {
         Self::new(ImeCoreSession::default())

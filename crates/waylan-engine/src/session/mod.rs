@@ -71,6 +71,7 @@ pub struct ImeCoreSession {
     pub(crate) candidate_lock_frozen: bool,
 }
 
+#[cfg(test)]
 impl Default for ImeCoreSession {
     fn default() -> Self {
         Self::new(AlgoEngine::with_sample_data(

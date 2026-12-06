@@ -139,14 +139,11 @@ struct ScreensaverProbeParams<'a> {
     screen_locked_flag: &'a AtomicBool,
     /// 上一轮观测到的锁屏状态（跨轮次延续的可变槽位）
     last_screen_locked: &'a mut bool,
-    /// 上次锁屏状态探活时刻（跨轮次延续的可变槽位）
-    last_lock_probe_instant: &'a mut Instant,
 }
 
 /// 处于锁屏保护期时的状态迁移处理，返回 (current_locked, just_unlocked)
 fn probe_and_handle_screensaver(params: &mut ScreensaverProbeParams<'_>) -> (bool, bool) {
     let current_locked = params.screen_locked_flag.load(Ordering::Acquire);
-    let _ = &params.last_lock_probe_instant;
     let just_unlocked = handle_screen_saver_transition(
         params.shared_core,
         current_locked,
@@ -232,8 +229,6 @@ struct MonitorLoopState {
     last_voice_active: bool,
     /// 上一次向 IBus 发射的语音界面快照
     last_voice_snapshot: Option<super::engine::UiSnapshot>,
-    /// 上次锁屏状态探活时刻
-    last_lock_probe_instant: Instant,
     /// 上次配置热重载触发时刻（用于防抖窗口判定）
     last_reload_instant: Instant,
     /// 系统锁屏状态共享标记
@@ -258,7 +253,6 @@ impl MonitorLoopState {
             last_screen_locked: initial_screen_locked,
             last_voice_active: false,
             last_voice_snapshot: None,
-            last_lock_probe_instant: Instant::now(),
             last_reload_instant: Instant::now()
                 .checked_sub(Duration::from_secs(10))
                 .unwrap_or_else(Instant::now),
@@ -343,7 +337,6 @@ fn monitor_poll_phase(
             shared_core: ctx.shared_core,
             screen_locked_flag: &state.screen_locked_flag,
             last_screen_locked: &mut state.last_screen_locked,
-            last_lock_probe_instant: &mut state.last_lock_probe_instant,
         });
 
     if just_unlocked {
