@@ -15,7 +15,11 @@ use super::types::{
     VoiceEvent, WorkerCommand, clear_session_if_matches, send_critical_event,
 };
 use crate::capture::AudioCapture;
+use crate::ring_buffer::SpscRecvResult;
 use crate::vad::calculate_rms;
+
+/// 单次从无锁环形缓冲区批量拉取的最大 PCM 采样点数（16kHz 下约 256ms）
+const PCM_READ_BATCH_SAMPLES: usize = 4096;
 
 /// 活跃录音主循环内部运行时状态缓存
 struct ActiveRecordingState {
@@ -27,6 +31,8 @@ struct ActiveRecordingState {
     session_start_time: Instant,
     /// 起音前静音样本环形预缓冲区
     pre_speech_buffer: VecDeque<f32>,
+    /// 消费端复用的 PCM 临时读取缓冲，消除循环内堆分配
+    pcm_buf: Vec<f32>,
 }
 
 impl ActiveRecordingState {
@@ -37,6 +43,7 @@ impl ActiveRecordingState {
             last_partial_text: String::new(),
             session_start_time: Instant::now(),
             pre_speech_buffer: VecDeque::with_capacity(PRE_SPEECH_BUFFER_CAPACITY),
+            pcm_buf: Vec::with_capacity(PCM_READ_BATCH_SAMPLES),
         }
     }
 }
@@ -69,12 +76,14 @@ fn poll_recording_command(
 
 /// 接收并处理一块重采样后的 PCM 音频切片，返回是否继续维持录音循环
 fn poll_pcm_chunk(ctx: &mut ActiveRecordingContext<'_>, state: &mut ActiveRecordingState) -> bool {
-    match ctx.pcm_rx.recv_timeout(Duration::from_millis(50)) {
-        Ok(samples) => process_pcm_chunk(samples, state, ctx),
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            !check_stream_dead(&ctx.capture, ctx.event_tx)
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+    match ctx.pcm_rx.recv_timeout_into(
+        &mut state.pcm_buf,
+        PCM_READ_BATCH_SAMPLES,
+        Duration::from_millis(50),
+    ) {
+        SpscRecvResult::Data(_) => process_pcm_chunk(state, ctx),
+        SpscRecvResult::Timeout => !check_stream_dead(&ctx.capture, ctx.event_tx),
+        SpscRecvResult::Disconnected => {
             info!("[语音会话] 麦克风音频流已断开");
             false
         }
@@ -136,7 +145,7 @@ fn handle_recording_command(
             let commit_ctx = StopCommitContext {
                 session_id: ctx.session_id,
                 capture: ctx.capture.take(),
-                pcm_rx: &ctx.pcm_rx,
+                pcm_rx: &mut ctx.pcm_rx,
                 recognizer: ctx.recognizer,
                 afe: ctx.afe,
                 pre_speech_buffer: &mut state.pre_speech_buffer,
@@ -242,25 +251,24 @@ fn feed_vad_and_recognition(
 
 /// 处理接收到的单块 16kHz PCM 音频切片，返回是否继续录音
 fn process_pcm_chunk(
-    mut samples: Vec<f32>,
     state: &mut ActiveRecordingState,
     ctx: &mut ActiveRecordingContext<'_>,
 ) -> bool {
     // 执行前端音频增强流水线（80Hz高通滤波 + 人声智能降噪 + 动态数字AGC）
-    ctx.afe.process(&mut samples);
+    ctx.afe.process(&mut state.pcm_buf);
 
     let now = Instant::now();
-    let rms = calculate_rms(&samples);
+    let rms = calculate_rms(&state.pcm_buf);
 
     // 刷新动态波形条（约 80ms 间隔，仅在开启浮动条时上报）
     let mut keep_running = refresh_waveform_visual(rms, now, state, ctx);
     if keep_running {
+        // 借用切片并在本函数返回后保留 state.pcm_buf 容量复用
+        let samples = std::mem::take(&mut state.pcm_buf);
         keep_running = feed_vad_and_recognition(&samples, now, state, ctx);
+        state.pcm_buf = samples;
     }
 
-    // 处理完毕后清空并归还缓冲区至音频采集线程复用池，避免实时音频回调持续分配内存
-    samples.clear();
-    let _ = ctx.recycle_tx.try_send(samples);
     keep_running
 }
 

@@ -12,6 +12,7 @@ use waylan_config::VoiceConfig;
 use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
 use crate::recognizer::VoiceRecognizer;
+use crate::ring_buffer::SpscConsumer;
 use crate::vad::{VadProcessor, WaveformVisualizer};
 
 /// 起音前置环形预缓冲区容量（以 16kHz 单声道采样点计）：300ms = 4800 采样点
@@ -102,7 +103,7 @@ pub(super) fn send_critical_event(
 pub(super) struct StopCommitContext<'a> {
     pub session_id: u64,
     pub capture: Option<AudioCapture>,
-    pub pcm_rx: &'a Receiver<Vec<f32>>,
+    pub pcm_rx: &'a mut SpscConsumer,
     pub recognizer: &'a mut dyn VoiceRecognizer,
     pub afe: &'a mut AudioFrontEndPipeline,
     pub pre_speech_buffer: &'a mut VecDeque<f32>,
@@ -116,8 +117,7 @@ pub(super) struct StopCommitContext<'a> {
 pub(super) struct ActiveRecordingContext<'a> {
     pub session_id: u64,
     pub capture: Option<AudioCapture>,
-    pub pcm_rx: Receiver<Vec<f32>>,
-    pub recycle_tx: SyncSender<Vec<f32>>,
+    pub pcm_rx: SpscConsumer,
     pub cmd_rx: &'a Receiver<WorkerCommand>,
     pub event_tx: &'a SyncSender<VoiceEvent>,
     pub visualizer: &'a mut WaveformVisualizer,

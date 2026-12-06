@@ -3,18 +3,18 @@
 //! # 设计原理
 //! - **实现初衷**：以极低依赖捕获系统底层麦克风音频流，在底层音频线程中执行无锁零堆分配的通道合并与
 //!   快速线性重采样，统一输出标准的 16kHz 单声道 32 位浮点 PCM 采样序列。
-//! - **核心优势**：在音频中断回调中采用非阻塞有界同步通道（`try_send`），彻底杜绝音频线程卡顿与爆内存。
+//! - **核心优势**：在音频中断回调中采用无锁 SPSC 环形缓冲区（`push_slice`），彻底杜绝实时音频线程锁竞争、堆分配与爆内存。
 //! - **代价与局限**：线性重采样相比高阶带通 sinc 插值开销更低，但高频部分有轻微滤波失真，完全满足语音识别需求。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, Stream, StreamConfig};
 use log::{info, warn};
 
 use crate::error::VoiceError;
+use crate::ring_buffer::SpscProducer;
 
 /// 目标 ASR 统一的标准采样率 (16kHz)
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
@@ -132,27 +132,18 @@ impl AudioCapture {
         self.dropped_chunks.load(Ordering::Acquire)
     }
 
-    /// 启动默认麦克风音频捕获，将重采样后的 16kHz PCM 音频数据块发送至 `pcm_sender`
-    pub fn start(pcm_sender: SyncSender<Vec<f32>>) -> Result<Self, VoiceError> {
-        Self::start_with_device(pcm_sender, None)
+    /// 启动默认麦克风音频捕获，将重采样后的 16kHz PCM 音频数据写入无锁环形缓冲区 `pcm_producer`
+    pub fn start(pcm_producer: SpscProducer) -> Result<Self, VoiceError> {
+        Self::start_with_device(pcm_producer, None)
     }
 
     /// 启动指定名称或默认麦克风的音频捕获（支持热插拔自动回退）
     ///
     /// # 参数
-    /// - `pcm_sender`: 发送 16kHz PCM 浮点音频帧的通道；
+    /// - `pcm_producer`: 写入 16kHz PCM 浮点音频采样的无锁环形缓冲区写端；
     /// - `target_device`: 期望匹配的麦克风设备名称（模糊包含匹配），若未指定或未找到则自动回退至系统默认设备。
     pub fn start_with_device(
-        pcm_sender: SyncSender<Vec<f32>>,
-        target_device: Option<&str>,
-    ) -> Result<Self, VoiceError> {
-        Self::start_with_device_and_recycle(pcm_sender, None, target_device)
-    }
-
-    /// 启动指定名称或默认麦克风的音频捕获，并挂载 PCM 缓冲回收通道以消除实时音频回调中的堆分配
-    pub fn start_with_device_and_recycle(
-        pcm_sender: SyncSender<Vec<f32>>,
-        recycle_receiver: Option<Receiver<Vec<f32>>>,
+        pcm_producer: SpscProducer,
         target_device: Option<&str>,
     ) -> Result<Self, VoiceError> {
         let (device, device_name) = Self::select_input_device(target_device)?;
@@ -169,8 +160,7 @@ impl AudioCapture {
             sample_format,
             is_stream_dead: is_stream_dead.clone(),
             dropped_chunks: dropped_chunks.clone(),
-            pcm_sender,
-            recycle_receiver,
+            pcm_producer,
         })?;
 
         stream.play().map_err(|e| VoiceError::StreamStartFailed {
@@ -255,8 +245,7 @@ impl AudioCapture {
         let native_sample_rate = params.config.sample_rate;
         let mut pipeline = build_capture_pipeline(
             native_sample_rate,
-            params.pcm_sender,
-            params.recycle_receiver,
+            params.pcm_producer,
             params.dropped_chunks,
         );
         let err_fn = build_stream_error_callback(params.is_stream_dead);
@@ -328,25 +317,21 @@ struct InputStreamParams<'a> {
     is_stream_dead: Arc<AtomicBool>,
     /// 因通道拥塞被丢弃的音频切片计数器
     dropped_chunks: Arc<AtomicU64>,
-    /// 重采样后 PCM 帧投递通道
-    pcm_sender: SyncSender<Vec<f32>>,
-    /// 下游处理完毕归还的空闲 PCM 缓冲区回收通道
-    recycle_receiver: Option<Receiver<Vec<f32>>>,
+    /// 重采样后 PCM 采样无锁写入端
+    pcm_producer: SpscProducer,
 }
 
 /// 构造音频回调复用的重采样管道工作区
 fn build_capture_pipeline(
     native_sample_rate: u32,
-    pcm_sender: SyncSender<Vec<f32>>,
-    recycle_receiver: Option<Receiver<Vec<f32>>>,
+    pcm_producer: SpscProducer,
     dropped_chunks: Arc<AtomicU64>,
 ) -> CapturePipeline {
     CapturePipeline {
         resampler: LinearResampler::new(native_sample_rate, TARGET_SAMPLE_RATE),
         mono_buf: Vec::with_capacity(4096),
         resampled_buf: Vec::with_capacity(4096),
-        pcm_sender,
-        recycle_receiver,
+        pcm_producer,
         dropped_chunks,
     }
 }
@@ -365,13 +350,12 @@ struct CapturePipeline {
     resampler: LinearResampler,
     mono_buf: Vec<f32>,
     resampled_buf: Vec<f32>,
-    pcm_sender: SyncSender<Vec<f32>>,
-    recycle_receiver: Option<Receiver<Vec<f32>>>,
+    pcm_producer: SpscProducer,
     dropped_chunks: Arc<AtomicU64>,
 }
 
 impl CapturePipeline {
-    /// 转换单个硬件音频回调切片并投递至下游有界通道
+    /// 转换单个硬件音频回调切片并无锁写入 SPSC 环形缓冲区
     fn convert<T: Copy, F: Fn(T) -> f32>(&mut self, data: &[T], channels: u16, converter: F) {
         self.mono_buf.clear();
         self.resampled_buf.clear();
@@ -402,30 +386,9 @@ impl CapturePipeline {
             .process(&self.mono_buf, &mut self.resampled_buf);
 
         if !self.resampled_buf.is_empty() {
-            // 移动所有权而非整段复制；通道拥塞时数据明确计入丢弃计数，避免静默丢音。
-            let chunk = std::mem::take(&mut self.resampled_buf);
-            match self.pcm_sender.try_send(chunk) {
-                Ok(()) => {
-                    // 优先从回收池领取下游已处理完毕的空闲 Vec，避免实时音频线程频繁堆分配
-                    if let Some(mut recycled) = self
-                        .recycle_receiver
-                        .as_ref()
-                        .and_then(|rx| rx.try_recv().ok())
-                    {
-                        recycled.clear();
-                        self.resampled_buf = recycled;
-                    } else if self.resampled_buf.capacity() < 4096 {
-                        self.resampled_buf.reserve(4096);
-                    }
-                }
-                Err(std::sync::mpsc::TrySendError::Full(chunk)) => {
-                    self.resampled_buf = chunk;
-                    self.dropped_chunks.fetch_add(1, Ordering::Relaxed);
-                }
-                Err(std::sync::mpsc::TrySendError::Disconnected(chunk)) => {
-                    self.resampled_buf = chunk;
-                    self.dropped_chunks.fetch_add(1, Ordering::Relaxed);
-                }
+            let written = self.pcm_producer.push_slice(&self.resampled_buf);
+            if written < self.resampled_buf.len() {
+                self.dropped_chunks.fetch_add(1, Ordering::Relaxed);
             }
         }
     }

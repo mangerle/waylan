@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
@@ -152,16 +152,11 @@ fn handle_start_command(
     };
     state.visualizer.reset();
 
-    let (pcm_tx, pcm_rx) = sync_channel::<Vec<f32>>(64);
-    let (recycle_tx, recycle_rx) = sync_channel::<Vec<f32>>(64);
-    // 预填充 16 块空闲缓冲区至回收池，覆盖常规音频周期，使录音首帧与稳态均零堆分配
-    for _ in 0..16 {
-        let _ = recycle_tx.try_send(Vec::with_capacity(4096));
-    }
+    let (pcm_tx, pcm_rx) =
+        crate::ring_buffer::pcm_ring_buffer(crate::ring_buffer::DEFAULT_RING_CAPACITY);
 
-    let capture = match AudioCapture::start_with_device_and_recycle(
+    let capture = match AudioCapture::start_with_device(
         pcm_tx,
-        Some(recycle_rx),
         options.voice_config.device_name.as_deref(),
     ) {
         Ok(c) => c,
@@ -178,7 +173,6 @@ fn handle_start_command(
         session_id,
         capture: Some(capture),
         pcm_rx,
-        recycle_tx,
         cmd_rx: state.cmd_rx,
         event_tx: &event_tx,
         visualizer: state.visualizer,

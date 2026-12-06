@@ -16,6 +16,8 @@ pub mod interaction;
 pub mod itn;
 pub mod recognizer;
 #[cfg(feature = "full-runtime")]
+pub mod ring_buffer;
+#[cfg(feature = "full-runtime")]
 pub mod session;
 #[cfg(feature = "full-runtime")]
 pub mod vad;
@@ -39,6 +41,10 @@ pub use recognizer::{
 };
 #[cfg(feature = "full-runtime")]
 pub use recognizer::{OfflineVoiceRecognizer, create_recognizer};
+#[cfg(feature = "full-runtime")]
+pub use ring_buffer::{
+    DEFAULT_RING_CAPACITY, SpscConsumer, SpscProducer, SpscRecvResult, pcm_ring_buffer,
+};
 #[cfg(feature = "full-runtime")]
 pub use session::{VoiceEvent, VoiceSessionController, VoiceSessionOptions};
 #[cfg(feature = "full-runtime")]

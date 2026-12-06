@@ -126,10 +126,11 @@ fn test_voice_session_controller_unload_models() {
 
 #[test]
 fn test_handle_stop_and_commit_drains_audio_and_flushes_silence() {
-    let (pcm_tx, pcm_rx) = sync_channel::<Vec<f32>>(16);
-    // 模拟松开按键瞬间，管道中积压了 2 帧有效音频
-    pcm_tx.send(vec![0.1; 1600]).unwrap();
-    pcm_tx.send(vec![0.2; 1600]).unwrap();
+    let (mut pcm_tx, mut pcm_rx) = crate::ring_buffer::pcm_ring_buffer(8192);
+    // 模拟松开按键瞬间，环形缓冲区中积压了 2 帧有效音频
+    assert_eq!(pcm_tx.push_slice(&vec![0.1; 1600]), 1600);
+    assert_eq!(pcm_tx.push_slice(&vec![0.2; 1600]), 1600);
+    drop(pcm_tx);
 
     let (event_tx, event_rx) = sync_channel::<VoiceEvent>(16);
     let mut recognizer = MockVoiceRecognizer::new();
@@ -142,7 +143,7 @@ fn test_handle_stop_and_commit_drains_audio_and_flushes_silence() {
     let ctx = StopCommitContext {
         session_id: 7,
         capture: None,
-        pcm_rx: &pcm_rx,
+        pcm_rx: &mut pcm_rx,
         recognizer: &mut recognizer,
         afe: &mut afe,
         pre_speech_buffer: &mut pre_speech,
@@ -154,8 +155,8 @@ fn test_handle_stop_and_commit_drains_audio_and_flushes_silence() {
 
     handle_stop_and_commit(ctx);
 
-    // 验证通道内积压音频已被彻底排空
-    assert!(pcm_rx.try_recv().is_err(), "音频通道中的切片应已被全部排空");
+    // 验证环形缓冲区内积压音频已被彻底排空
+    assert!(pcm_rx.is_empty(), "音频环形缓冲区中的采样应已被全部排空");
 
     // 验证活跃标志已安全复位
     assert_eq!(active_session_id.load(Ordering::Acquire), 0);

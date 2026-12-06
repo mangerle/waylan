@@ -73,26 +73,34 @@ pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
 
 /// 排空管道中残留的在途音频并彻底终止麦克风硬件录入
 fn drain_pending_audio(ctx: &mut StopCommitContext<'_>) {
+    let mut pcm_buf = Vec::with_capacity(4096);
     // 1. 等待并排空麦克风硬件驱动与管道中的在途音频（最长 80ms，单次 40ms 无新数据即快速跳出）
     let drain_start = Instant::now();
     while drain_start.elapsed() < Duration::from_millis(80) {
-        match ctx.pcm_rx.recv_timeout(Duration::from_millis(40)) {
-            Ok(mut samples) => {
-                ctx.afe.process(&mut samples);
-                feed_recognition(ctx, &samples);
+        match ctx
+            .pcm_rx
+            .recv_timeout_into(&mut pcm_buf, 4096, Duration::from_millis(40))
+        {
+            crate::ring_buffer::SpscRecvResult::Data(_) => {
+                ctx.afe.process(&mut pcm_buf);
+                feed_recognition(ctx, &pcm_buf);
             }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            crate::ring_buffer::SpscRecvResult::Timeout
+            | crate::ring_buffer::SpscRecvResult::Disconnected => break,
         }
     }
 
-    // 2. 显式释放音频捕获硬件，彻底终止麦克风录入
+    // 2. 显式释放音频捕获硬件，彻底终止麦克风录入并触发 SpscProducer 析构置位
     drop(ctx.capture.take());
 
-    // 3. 将通道中可能剩余的任何切片彻底清空并处理
-    while let Ok(mut samples) = ctx.pcm_rx.try_recv() {
-        ctx.afe.process(&mut samples);
-        feed_recognition(ctx, &samples);
+    // 3. 将环形缓冲区中可能剩余的任何采样彻底清空并处理
+    loop {
+        pcm_buf.clear();
+        if ctx.pcm_rx.pop_into(&mut pcm_buf, 4096) == 0 {
+            break;
+        }
+        ctx.afe.process(&mut pcm_buf);
+        feed_recognition(ctx, &pcm_buf);
     }
 }
 
