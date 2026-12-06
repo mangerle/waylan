@@ -133,6 +133,8 @@ pub(super) struct StopCommitContext<'a> {
     pub pre_speech_buffer: &'a mut VecDeque<f32>,
     pub last_partial_text: &'a mut String,
     pub has_speech_in_segment: bool,
+    pub capture_mode: VoiceCaptureMode,
+    pub audio_duration_ms: u64,
     pub voice_config: &'a VoiceConfig,
     pub event_tx: &'a SyncSender<VoiceEvent>,
     pub active_session_id: &'a Arc<AtomicU64>,

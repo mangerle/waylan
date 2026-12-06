@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 
 use log::{info, warn};
 
+#[cfg(test)]
+pub(super) use super::commit::extract_final_text;
 pub(super) use super::commit::{
-    extract_final_text, handle_stop_and_commit, handle_warmup_stop_and_commit,
+    extract_final_text_with_audit, handle_stop_and_commit, handle_warmup_stop_and_commit,
     process_recognition_feed, push_bounded_samples, push_pre_speech_silence,
 };
 use super::model_cache::ModelPrepareState;
@@ -251,6 +253,7 @@ fn dispatch_stop_and_commit(
     }
 
     if let Some((recognizer, _vad, afe)) = ctx.cache.active_parts_mut() {
+        let audio_duration_ms = state.processed_samples.saturating_mul(1000) / 16_000;
         let commit_ctx = StopCommitContext {
             session_id: ctx.session_id,
             capture: ctx.capture.take(),
@@ -260,6 +263,8 @@ fn dispatch_stop_and_commit(
             pre_speech_buffer: &mut state.pre_speech_buffer,
             last_partial_text: &mut state.last_partial_text,
             has_speech_in_segment: state.has_speech_in_segment,
+            capture_mode: ctx.capture_mode,
+            audio_duration_ms,
             voice_config: ctx.voice_config,
             event_tx: ctx.event_tx,
             active_session_id: ctx.active_session_id,
@@ -427,14 +432,25 @@ fn handle_vad_segment(
     info!("[语音会话] VAD 检测到人声停顿并超时，分句自动断句上屏提交（保持持续听写）");
     let auto_punctuation = ctx.voice_config.auto_punctuation;
     let itn_cfg = &ctx.voice_config.itn;
+    let audio_duration_ms = state.processed_samples.saturating_mul(1000) / 16_000;
     let Some((recognizer, vad, afe)) = ctx.cache.active_parts_mut() else {
         return false;
     };
 
-    match extract_final_text(recognizer, auto_punctuation, itn_cfg) {
-        Ok(seg_text) if !seg_text.is_empty() => {
-            info!("[语音会话] 自动断句分句上屏结果: \"{}\"", seg_text);
-            if !send_critical_event(ctx.event_tx, VoiceEvent::SegmentCommit(seg_text)) {
+    match extract_final_text_with_audit(recognizer, auto_punctuation, itn_cfg) {
+        Ok(audit) if !audit.final_text.is_empty() => {
+            info!(
+                "[语音审计] 会话 #{} | 阶段: 自动分句 | 模式: {:?} | 累计音频: {}ms | ASR推理: {}ms | ITN耗时: {}ms | 原文: \"{}\" -> 规整: \"{}\"",
+                ctx.session_id,
+                ctx.capture_mode,
+                audio_duration_ms,
+                audit.asr_ms,
+                audit.itn_ms,
+                audit.raw_text,
+                audit.final_text
+            );
+            info!("[语音会话] 自动断句分句上屏结果: \"{}\"", audit.final_text);
+            if !send_critical_event(ctx.event_tx, VoiceEvent::SegmentCommit(audit.final_text)) {
                 info!("[语音会话] 外部事件通道已关闭，退出录音循环");
                 return false;
             }

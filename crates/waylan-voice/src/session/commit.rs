@@ -14,8 +14,8 @@ use log::{debug, info, warn};
 use super::model_cache::ModelPrepareState;
 use super::types::{
     PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext,
-    TRAILING_SPEECH_MARGIN_SAMPLES, VoiceEvent, WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext,
-    clear_session_if_matches, send_critical_event,
+    TRAILING_SPEECH_MARGIN_SAMPLES, VoiceCaptureMode, VoiceEvent, WARMUP_BUFFER_CAPACITY,
+    WarmupStopCommitContext, clear_session_if_matches, send_critical_event,
 };
 use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
@@ -185,6 +185,7 @@ pub(super) fn handle_warmup_stop_and_commit(mut ctx: WarmupStopCommitContext<'_>
     };
 
     let buffered: Vec<f32> = ctx.warmup_buffer.drain(..).collect();
+    let audio_duration_ms = (buffered.len() as u64).saturating_mul(1000) / 16_000;
     if !buffered.is_empty() {
         let _ = recognizer.feed_pcm(&buffered);
     }
@@ -199,6 +200,8 @@ pub(super) fn handle_warmup_stop_and_commit(mut ctx: WarmupStopCommitContext<'_>
         pre_speech_buffer: &mut empty_pre,
         last_partial_text: &mut empty_partial,
         has_speech_in_segment: true,
+        capture_mode: VoiceCaptureMode::PushToTalk,
+        audio_duration_ms,
         voice_config: ctx.voice_config,
         event_tx: ctx.event_tx,
         active_session_id: ctx.active_session_id,
@@ -213,19 +216,24 @@ fn finalize_commit_after_drain(ctx: &mut StopCommitContext<'_>) {
     let silence = vec![0.0f32; TRAILING_SILENCE_SAMPLES];
     feed_recognition(ctx, &silence);
 
-    let mut final_text = match extract_final_text(
+    let audit = match extract_final_text_with_audit(
         ctx.recognizer,
         ctx.voice_config.auto_punctuation,
         &ctx.voice_config.itn,
     ) {
-        Ok(text) => text,
+        Ok(audit) => audit,
         Err(e) => {
             if !ctx.last_partial_text.is_empty() {
                 warn!(
                     "[语音会话] finish 阶段异常 ({})，降级采用实时预览文本保底: \"{}\"",
                     e, ctx.last_partial_text
                 );
-                ctx.last_partial_text.clone()
+                TextExtractionAudit {
+                    raw_text: ctx.last_partial_text.clone(),
+                    final_text: ctx.last_partial_text.clone(),
+                    asr_ms: 0,
+                    itn_ms: 0,
+                }
             } else {
                 warn!("[语音会话] 最终整句识别失败: {}", e);
                 let _ = send_critical_event(ctx.event_tx, VoiceEvent::Error(e.to_string()));
@@ -235,6 +243,7 @@ fn finalize_commit_after_drain(ctx: &mut StopCommitContext<'_>) {
         }
     };
 
+    let mut final_text = audit.final_text;
     if final_text.is_empty() && !ctx.last_partial_text.is_empty() {
         info!(
             "[语音会话] finish 结果为空，采用实时流式识别出的预览文本保底: \"{}\"",
@@ -243,6 +252,16 @@ fn finalize_commit_after_drain(ctx: &mut StopCommitContext<'_>) {
         final_text = ctx.last_partial_text.clone();
     }
 
+    info!(
+        "[语音审计] 会话 #{} | 阶段: 主动提交 | 模式: {:?} | 音频时长: {}ms | ASR推理: {}ms | ITN耗时: {}ms | 原文: \"{}\" -> 规整: \"{}\"",
+        ctx.session_id,
+        ctx.capture_mode,
+        ctx.audio_duration_ms,
+        audit.asr_ms,
+        audit.itn_ms,
+        audit.raw_text,
+        final_text
+    );
     info!("[语音会话] 主动提交识别结果: \"{}\"", final_text);
     let _ = send_critical_event(ctx.event_tx, VoiceEvent::FinalCommit(final_text));
     clear_session_if_matches(ctx.active_session_id, ctx.session_id);
@@ -304,20 +323,42 @@ pub(super) fn process_recognition_feed(ctx: RecognitionFeedContext<'_>, samples:
     true
 }
 
-/// 提取最终整句识别文字并按需进行 ITN 规整
-pub(super) fn extract_final_text(
+/// 文本提取与 ITN 规整全链路审计指标
+pub(super) struct TextExtractionAudit {
+    /// ASR 模型推理输出的原始文本
+    pub raw_text: String,
+    /// 经标点策略与 ITN 规整后的最终输出文本
+    pub final_text: String,
+    /// ASR 模型 `finish()` 推理耗时（毫秒）
+    pub asr_ms: u128,
+    /// 标点过滤与 ITN 规则清洗耗时（毫秒）
+    pub itn_ms: u128,
+}
+
+/// 提取最终整句识别文字、执行 ITN 规整并收集全链路审计指标
+pub(super) fn extract_final_text_with_audit(
     recognizer: &mut dyn VoiceRecognizer,
     auto_punctuation: bool,
     itn_config: &waylan_config::VoiceItnConfig,
-) -> Result<String, crate::VoiceError> {
+) -> Result<TextExtractionAudit, crate::VoiceError> {
+    let asr_start = Instant::now();
     let raw_text = recognizer.finish()?;
+    let asr_ms = asr_start.elapsed().as_millis();
+
     if raw_text.is_empty() {
-        return Ok(String::new());
+        return Ok(TextExtractionAudit {
+            raw_text,
+            final_text: String::new(),
+            asr_ms,
+            itn_ms: 0,
+        });
     }
+
+    let itn_start = Instant::now();
     // SenseVoice-Small 与 Fun-ASR-Nano 端到端原生自带标点；
     // 若用户显式关闭自动标点，则滤除标点符号直接输出纯字符
-    let final_text = if auto_punctuation {
-        raw_text
+    let punct_filtered = if auto_punctuation {
+        raw_text.clone()
     } else {
         raw_text
             .chars()
@@ -330,5 +371,23 @@ pub(super) fn extract_final_text(
             .collect()
     };
 
-    Ok(crate::itn::normalize_voice_text(&final_text, itn_config))
+    let final_text = crate::itn::normalize_voice_text(&punct_filtered, itn_config);
+    let itn_ms = itn_start.elapsed().as_millis();
+
+    Ok(TextExtractionAudit {
+        raw_text,
+        final_text,
+        asr_ms,
+        itn_ms,
+    })
+}
+
+/// 提取最终整句识别文字并按需进行 ITN 规整（供单元测试直接校验）
+#[cfg(test)]
+pub(super) fn extract_final_text(
+    recognizer: &mut dyn VoiceRecognizer,
+    auto_punctuation: bool,
+    itn_config: &waylan_config::VoiceItnConfig,
+) -> Result<String, crate::VoiceError> {
+    extract_final_text_with_audit(recognizer, auto_punctuation, itn_config).map(|a| a.final_text)
 }
