@@ -11,6 +11,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
@@ -163,11 +164,17 @@ pub fn format_download_speed(bytes_per_sec: f64) -> String {
 /// - 下载完毕后使用纯 Rust `tar` + `bzip2` 安全流式解压，规整并原子移动至用户标准模型目录。
 pub fn download_and_extract_model<F>(
     model_id: &str,
+    cancel_flag: &AtomicBool,
     mut progress_fn: F,
 ) -> Result<PathBuf, VoiceError>
 where
     F: FnMut(f32, &str),
 {
+    if cancel_flag.load(Ordering::Acquire) {
+        return Err(VoiceError::ModelManagementFailed {
+            message: "模型下载已取消".to_string(),
+        });
+    }
     let meta =
         find_preset_model_by_id(model_id).ok_or_else(|| VoiceError::ModelManagementFailed {
             message: format!("未找到 ID 为 [{}] 的预置离线模型", model_id),
@@ -197,11 +204,18 @@ where
         .path()
         .join(format!("{}.tar.bz2", meta.archive_name));
 
-    download_from_mirrors(meta, &temp_archive_path, &mut progress_fn)?;
+    download_from_mirrors(
+        meta,
+        DownloadTaskParams {
+            target_path: &temp_archive_path,
+            cancel_flag,
+            progress_fn: &mut progress_fn,
+        },
+    )?;
 
     progress_fn(0.99, "正在校验并解压模型权重...");
     info!("[模型下载] 压缩包下载成功，正在安全流式解压至临时目录...");
-    extract_tar_bz2_safely(&temp_archive_path, temp_dir.path())?;
+    extract_tar_bz2_safely(&temp_archive_path, temp_dir.path(), cancel_flag)?;
 
     let extracted_sub_dir = find_extracted_model_dir(temp_dir.path(), &dest_dir)?;
     deploy_extracted_model_dir(&extracted_sub_dir, &dest_dir)?;
@@ -215,11 +229,17 @@ where
     Ok(dest_dir)
 }
 
+/// 单次下载任务参数对象（收敛镜像尝试、取消标志与进度回调）
+struct DownloadTaskParams<'a, F> {
+    target_path: &'a Path,
+    cancel_flag: &'a AtomicBool,
+    progress_fn: &'a mut F,
+}
+
 /// 依次尝试从国内镜像源与官方源下载预置模型归档
 fn download_from_mirrors<F>(
     meta: &OnlineAsrModelMeta,
-    target_path: &Path,
-    progress_fn: &mut F,
+    params: DownloadTaskParams<'_, F>,
 ) -> Result<(), VoiceError>
 where
     F: FnMut(f32, &str),
@@ -237,16 +257,25 @@ where
         "[模型下载] 正在尝试从 ModelScope 国内源下载: {}",
         modelscope_url
     );
-    if download_file_with_progress(&modelscope_url, target_path, progress_fn, "ModelScope").is_ok()
-    {
-        return Ok(());
+    match download_file_with_progress(
+        &modelscope_url,
+        "ModelScope",
+        DownloadTaskParams {
+            target_path: params.target_path,
+            cancel_flag: params.cancel_flag,
+            progress_fn: params.progress_fn,
+        },
+    ) {
+        Ok(()) => return Ok(()),
+        Err(e) if params.cancel_flag.load(Ordering::Acquire) => return Err(e),
+        Err(_) => {}
     }
 
     warn!(
         "[模型下载] ModelScope 国内源下载未成功，正在尝试 GitHub Releases 兜底: {}",
         github_url
     );
-    download_file_with_progress(&github_url, target_path, progress_fn, "GitHub")
+    download_file_with_progress(&github_url, "GitHub", params)
 }
 
 /// 在临时解压工作区中定位唯一模型内容子目录
@@ -304,10 +333,15 @@ struct DownloadProgressTracker<'a, F> {
     source_label: &'a str,
     last_tick: Instant,
     bytes_since_tick: u64,
+    cancel_flag: &'a AtomicBool,
     progress_fn: &'a mut F,
 }
 
 impl<F: FnMut(f32, &str)> DownloadProgressTracker<'_, F> {
+    #[inline]
+    fn is_cancelled(&self) -> bool {
+        self.cancel_flag.load(Ordering::Acquire)
+    }
     fn maybe_report(&mut self, downloaded_bytes: u64, chunk_len: u64) {
         self.bytes_since_tick = self.bytes_since_tick.saturating_add(chunk_len);
         let now = Instant::now();
@@ -390,6 +424,11 @@ fn copy_download_stream<R: Read, F: FnMut(f32, &str)>(
     let mut downloaded_bytes: u64 = 0;
 
     loop {
+        if tracker.is_cancelled() {
+            return Err(VoiceError::ModelManagementFailed {
+                message: "模型下载已取消".to_string(),
+            });
+        }
         let n = reader
             .read(&mut buffer)
             .map_err(|e| VoiceError::ModelManagementFailed {
@@ -420,17 +459,17 @@ fn copy_download_stream<R: Read, F: FnMut(f32, &str)>(
 /// 流式分块下载文件并节流计算进度与速率
 fn download_file_with_progress<F>(
     url: &str,
-    target_path: &Path,
-    progress_fn: &mut F,
     source_label: &str,
+    params: DownloadTaskParams<'_, F>,
 ) -> Result<(), VoiceError>
 where
     F: FnMut(f32, &str),
 {
     let (total_bytes, mut reader) = open_download_stream(url, source_label)?;
-    let mut file = File::create(target_path).map_err(|e| VoiceError::ModelManagementFailed {
-        message: format!("创建本地目标文件失败: {}", e),
-    })?;
+    let mut file =
+        File::create(params.target_path).map_err(|e| VoiceError::ModelManagementFailed {
+            message: format!("创建本地目标文件失败: {}", e),
+        })?;
 
     let start_time = Instant::now();
     let mut tracker = DownloadProgressTracker {
@@ -438,7 +477,8 @@ where
         source_label,
         last_tick: Instant::now(),
         bytes_since_tick: 0,
-        progress_fn,
+        cancel_flag: params.cancel_flag,
+        progress_fn: params.progress_fn,
     };
     let downloaded_bytes = copy_download_stream(&mut reader, &mut file, &mut tracker)?;
 

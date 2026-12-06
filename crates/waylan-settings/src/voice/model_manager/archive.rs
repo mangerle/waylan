@@ -12,6 +12,7 @@
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use bzip2::read::BzDecoder;
 use tar::{Archive, Entry, EntryType};
@@ -138,7 +139,13 @@ fn write_regular_entry_file<R: std::io::Read>(
 pub(crate) fn extract_tar_bz2_safely(
     archive_path: &Path,
     dest_dir: &Path,
+    cancel_flag: &AtomicBool,
 ) -> Result<(), VoiceError> {
+    if cancel_flag.load(Ordering::Acquire) {
+        return Err(VoiceError::ModelManagementFailed {
+            message: "模型解压已取消".to_string(),
+        });
+    }
     let canonical_dest =
         fs::canonicalize(dest_dir).map_err(|e| VoiceError::ModelManagementFailed {
             message: format!("规范化解压目标目录失败: {}", e),
@@ -156,6 +163,11 @@ pub(crate) fn extract_tar_bz2_safely(
         })?;
 
     for entry_res in entries {
+        if cancel_flag.load(Ordering::Acquire) {
+            return Err(VoiceError::ModelManagementFailed {
+                message: "模型解压已取消".to_string(),
+            });
+        }
         let mut entry = entry_res.map_err(|e| VoiceError::ModelManagementFailed {
             message: format!("解析模型归档条目失败: {}", e),
         })?;
@@ -199,7 +211,8 @@ mod tests {
         });
 
         let dest = tempfile::tempdir().expect("创建解压目录失败");
-        let res = extract_tar_bz2_safely(&archive_path, dest.path());
+        let cancel = AtomicBool::new(false);
+        let res = extract_tar_bz2_safely(&archive_path, dest.path(), &cancel);
         assert!(res.is_err(), "包含软链接条目的归档必须被拒绝");
     }
 
@@ -217,7 +230,8 @@ mod tests {
         });
 
         let dest = tempfile::tempdir().expect("创建解压目录失败");
-        let res = extract_tar_bz2_safely(&archive_path, dest.path());
+        let cancel = AtomicBool::new(false);
+        let res = extract_tar_bz2_safely(&archive_path, dest.path(), &cancel);
         assert!(res.is_err(), "包含硬链接条目的归档必须被拒绝");
     }
 
@@ -248,10 +262,35 @@ mod tests {
         });
 
         let dest = tempfile::tempdir().expect("创建解压目录失败");
-        extract_tar_bz2_safely(&archive_path, dest.path()).expect("合法归档应解压成功");
+        let cancel = AtomicBool::new(false);
+        extract_tar_bz2_safely(&archive_path, dest.path(), &cancel).expect("合法归档应解压成功");
         assert_eq!(
             fs::read(dest.path().join("sensevoice/tokens.txt")).expect("读取解压文件失败"),
             b"sensevoice-weights"
+        );
+    }
+
+    #[test]
+    fn test_extract_aborts_immediately_when_cancelled() {
+        let (_src_dir, archive_path) = build_tar_bz2(|builder| {
+            let data = b"sensevoice-weights";
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(EntryType::Regular);
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "sensevoice/tokens.txt", &data[..])
+                .expect("写入普通文件条目失败");
+        });
+
+        let dest = tempfile::tempdir().expect("创建解压目录失败");
+        let cancel = AtomicBool::new(true);
+        let res = extract_tar_bz2_safely(&archive_path, dest.path(), &cancel);
+        assert!(res.is_err(), "取消标志置位时必须立即中止解压");
+        assert!(
+            !dest.path().join("sensevoice/tokens.txt").exists(),
+            "取消后不应落盘任何解压文件"
         );
     }
 }

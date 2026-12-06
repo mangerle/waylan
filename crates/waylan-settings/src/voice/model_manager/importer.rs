@@ -46,13 +46,13 @@ pub fn open_user_models_directory() -> bool {
             .spawn()
         {
             Ok(mut child) => {
-                // 派发轻量收割线程等待子进程退出并释放进程控制块 (PCB)，杜绝僵尸进程残留
-                if let Err(e) = std::thread::Builder::new()
-                    .name("xdg-open-reaper".to_string())
-                    .spawn(move || {
+                // 通过全局后台任务调度器纳管收割线程，避免进程退场遗留孤儿线程与僵尸进程
+                if let Err(e) = crate::task_runner::global_task_runner().spawn_named(
+                    "xdg-open-reaper",
+                    move || {
                         let _ = child.wait();
-                    })
-                {
+                    },
+                ) {
                     warn!("[模型管理 警告] 派发子进程收割线程失败: {}", e);
                 }
                 true

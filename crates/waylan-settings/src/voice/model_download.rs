@@ -117,13 +117,18 @@ fn run_download_worker(
     let win_for_progress = win_weak.clone();
     let id_for_progress = model_id.clone();
 
-    let result = download_and_extract_model(&model_id, move |progress, speed_desc| {
-        let id_sub = id_for_progress.clone();
-        let desc_sub = speed_desc.to_string();
-        let _ = win_for_progress.upgrade_in_event_loop(move |win| {
-            set_model_downloading_ui(&win, &id_sub, progress, &desc_sub);
-        });
-    });
+    let cancel_flag = crate::task_runner::global_task_runner().cancel_flag();
+    let result = download_and_extract_model(
+        &model_id,
+        cancel_flag.as_ref(),
+        move |progress, speed_desc| {
+            let id_sub = id_for_progress.clone();
+            let desc_sub = speed_desc.to_string();
+            let _ = win_for_progress.upgrade_in_event_loop(move |win| {
+                set_model_downloading_ui(&win, &id_sub, progress, &desc_sub);
+            });
+        },
+    );
 
     drop(_guard);
 
