@@ -16,7 +16,7 @@ pub struct DigitalAgc {
     min_gain: f32,
     /// 最大增益（线性值，+18 dB 对应约为 7.94）
     max_gain: f32,
-    /// 静音检测阈值（线性值，低于此值视为静音，增益冻结以防抽吸底噪，-45 dBFS 对应约 0.0056）
+    /// 静音检测阈值（线性值，低于此值视为静音，增益冻结以防抽吸底噪，-55 dBFS 对应约 0.0018）
     silence_threshold: f32,
     /// 当前平滑增益因子
     current_gain: f32,
@@ -44,8 +44,8 @@ impl DigitalAgc {
         let min_gain = 10.0f32.powf(-12.0 / 20.0);
         // +18 dB 最大增益
         let max_gain = 10.0f32.powf(18.0 / 20.0);
-        // -45 dBFS 静音阈值
-        let silence_threshold = 10.0f32.powf(-45.0 / 20.0);
+        // -55 dBFS 静音阈值（兼顾低硬件增益麦克风的小音量人声）
+        let silence_threshold = 10.0f32.powf(-55.0 / 20.0);
 
         // 计算单样本平滑系数：coeff = exp(-1 / (sample_rate * tau))
         let attack_time_sec = 0.005; // 5ms
@@ -122,7 +122,7 @@ mod tests {
         let mut agc = DigitalAgc::default();
         let initial_gain = agc.current_gain();
 
-        // 输入微弱纯静音帧（RMS 约为 0.0001，远低于 -45 dBFS 阈值）
+        // 输入微弱纯静音帧（RMS 约为 0.0001，远低于 -55 dBFS 阈值）
         let mut silent = vec![0.0001f32; 1600];
         agc.process(&mut silent);
 

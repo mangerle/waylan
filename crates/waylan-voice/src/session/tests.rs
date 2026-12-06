@@ -45,9 +45,9 @@ fn test_push_pre_speech_silence_capacity_limit() {
     push_pre_speech_silence(&mut buffer, &chunk1);
     assert_eq!(buffer.len(), 2000);
 
-    let chunk2 = vec![0.2; 4000];
+    let chunk2 = vec![0.2; 7000];
     push_pre_speech_silence(&mut buffer, &chunk2);
-    // 总计 6000 采样，超过 4800，应被限制在 PRE_SPEECH_BUFFER_CAPACITY (4800)
+    // 总计 9000 采样，超过 8000，应被限制在 PRE_SPEECH_BUFFER_CAPACITY (8000)
     assert_eq!(buffer.len(), PRE_SPEECH_BUFFER_CAPACITY);
 }
 

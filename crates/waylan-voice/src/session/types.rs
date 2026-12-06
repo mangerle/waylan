@@ -15,9 +15,9 @@ use crate::recognizer::VoiceRecognizer;
 use crate::ring_buffer::SpscConsumer;
 use crate::vad::{VadProcessor, WaveformVisualizer};
 
-/// 起音前置环形预缓冲区容量（以 16kHz 单声道采样点计）：300ms = 4800 采样点
-/// 用于在 VAD 判定为说话前的静音抑制期间暂存最近 300ms 音频，确保起音瞬间不被切断微弱辅音声母
-pub const PRE_SPEECH_BUFFER_CAPACITY: usize = 16_000 * 300 / 1000;
+/// 起音前置环形预缓冲区容量（以 16kHz 单声道采样点计）：500ms = 8000 采样点
+/// 用于在 VAD 判定为说话前的静音抑制期间暂存最近 500ms 音频，确保起音瞬间不被切断微弱辅音声母
+pub const PRE_SPEECH_BUFFER_CAPACITY: usize = 16_000 * 500 / 1000;
 
 /// 语音模型空闲自动卸载超时阈值（5 分钟无录音活动自动释放权重，归还 250MB+ 系统内存）
 pub const IDLE_MODEL_UNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
