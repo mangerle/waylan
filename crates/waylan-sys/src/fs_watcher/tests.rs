@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::check_reload_requested_or_files_changed;
 use super::inotify::{InotifyWatcher, create_timed_file_event_filter};
-use super::signature::check_watched_paths_changed;
+use super::signature::{FileSignature, check_watched_paths_changed, compute_initial_signature};
 
 #[test]
 fn test_check_reload_requested() {
@@ -179,5 +179,70 @@ fn test_check_watched_paths_changed_multiple_files_and_deletion() {
     std::fs::remove_file(&file_a).expect("删除文件 a");
     std::fs::remove_file(&file_b).expect("删除文件 b");
     assert!(check_watched_paths_changed(&paths, &mut last_mtime));
-    assert!(last_mtime.is_none());
+    assert_eq!(last_mtime, Some(FileSignature::NonExistent));
+}
+
+#[test]
+fn test_check_watched_paths_changed_detects_newly_created_file() {
+    let temp_dir = tempfile::tempdir().expect("创建临时目录");
+    let target = temp_dir.path().join("late_created.toml");
+    let paths = std::slice::from_ref(&target);
+
+    let mut sig = compute_initial_signature(paths);
+    assert_eq!(sig, Some(FileSignature::NonExistent));
+    assert!(!check_watched_paths_changed(paths, &mut sig));
+
+    std::fs::write(&target, "enabled = true").expect("首次创建监控文件");
+    assert!(
+        check_watched_paths_changed(paths, &mut sig),
+        "从无到有首次创建监控文件时必须检出变更"
+    );
+}
+
+#[test]
+fn test_inotify_rewatches_after_suppressed_atomic_rename() {
+    let temp_dir = tempfile::tempdir().expect("创建临时目录");
+    let target_file = temp_dir.path().join("user_dict.bin");
+    File::create(&target_file)
+        .expect("创建初始文件")
+        .write_all(b"INIT")
+        .expect("写入初始数据");
+
+    let tracker = Arc::new(AtomicU64::new(0));
+    let filter = create_timed_file_event_filter("user_dict.bin", Some(Arc::clone(&tracker)), 200);
+    let mut watcher =
+        InotifyWatcher::try_new_with_filter(std::slice::from_ref(&target_file), Some(filter))
+            .expect("创建 InotifyWatcher 应当成功");
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("系统时间应当晚于 UNIX 纪元")
+        .as_millis() as u64;
+    tracker.store(now, Ordering::Release);
+
+    let tmp_file = temp_dir.path().join("user_dict.bin.tmp");
+    File::create(&tmp_file)
+        .expect("创建临时文件")
+        .write_all(b"REPLACED")
+        .expect("写入替换数据");
+    std::fs::rename(&tmp_file, &target_file).expect("抑制窗口内原子替换目标文件");
+
+    assert!(
+        !watcher.drain_events(),
+        "抑制窗口内原子替换本身应被业务过滤器忽略，但内部必须重建新 inode 的 watch"
+    );
+
+    // 等待抑制窗口过期后，直接修改新替换后的目标文件，验证新 inode 仍处于被监控状态
+    std::thread::sleep(std::time::Duration::from_millis(220));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&target_file)
+        .expect("打开替换后的文件");
+    f.write_all(b"EXTERNAL_EDIT").expect("写入外部修改");
+    drop(f);
+
+    assert!(
+        watcher.drain_events(),
+        "抑制窗口内原子替换后，新的目标文件 inode 必须依然能够触发变更通知"
+    );
 }

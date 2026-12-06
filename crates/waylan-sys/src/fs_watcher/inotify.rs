@@ -102,7 +102,6 @@ pub fn create_timed_file_event_filter(
 }
 
 /// 基于 Linux inotify 的通用文件与目录变更监控器
-#[derive(Clone)]
 pub struct InotifyWatcher {
     fd: Arc<OwnedFd>,
     watched_paths: Vec<PathBuf>,
@@ -195,6 +194,21 @@ impl InotifyWatcher {
         }
     }
 
+    /// 判断单条 inotify 事件是否命中被监控目标文件（不受业务抑制过滤器影响，用于驱动 watch 重建）
+    fn is_watched_target_event(&self, event: &InotifyEvent<'_>) -> bool {
+        let wd = event.wd();
+        if self.file_watches.contains_key(&wd) {
+            return true;
+        }
+        if let Some(dir_path) = self.dir_watches.get(&wd)
+            && let Some(c_name) = event.file_name()
+        {
+            let full_path = dir_path.join(OsStr::from_bytes(c_name.to_bytes()));
+            return self.watched_paths.iter().any(|p| p == &full_path);
+        }
+        false
+    }
+
     /// 判断单条 inotify 事件是否对应被监控的目标配置文件或外部词库重置操作
     fn is_relevant_event(&self, event: &InotifyEvent<'_>) -> bool {
         let wd = event.wd();
@@ -235,18 +249,26 @@ impl InotifyWatcher {
         loop {
             match reader.next() {
                 Ok(event) => {
-                    if self.is_relevant_event(&event) {
+                    let flags = event.events();
+                    if flags.contains(ReadFlags::QUEUE_OVERFLOW) {
+                        warn!("[微澜 Inotify] 内核事件队列发生溢出，强制触发重载并重建全部监控");
                         has_relevant_events = true;
-                        let flags = event.events();
-                        if flags.intersects(
+                        need_rewatch = true;
+                        continue;
+                    }
+                    if self.is_watched_target_event(&event)
+                        && flags.intersects(
                             ReadFlags::IGNORED
                                 | ReadFlags::DELETE_SELF
                                 | ReadFlags::MOVE_SELF
                                 | ReadFlags::MOVED_TO
                                 | ReadFlags::CREATE,
-                        ) {
-                            need_rewatch = true;
-                        }
+                        )
+                    {
+                        need_rewatch = true;
+                    }
+                    if self.is_relevant_event(&event) {
+                        has_relevant_events = true;
                     }
                 }
                 Err(Errno::WOULDBLOCK) => break,

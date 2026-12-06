@@ -14,6 +14,8 @@ pub enum FileSignature {
     SingleFile(SystemTime),
     /// 多文件组合的状态哈希指纹（结合文件存在性、索引位置与修改时间戳）
     MultiFilesHash(u64),
+    /// 已建立基线，且当前所有被监控路径均不存在（用于精确捕获“从无到有”的新建事件）
+    NonExistent,
 }
 
 /// 监控路径集合的原始探测结果
@@ -75,23 +77,21 @@ pub fn check_watched_paths_changed(
 
     let probe = probe_watched_paths(watched_paths);
     let current_signature = if !probe.any_exists {
-        None
+        FileSignature::NonExistent
     } else if watched_paths.len() == 1 {
-        probe.single_mtime.map(FileSignature::SingleFile)
+        probe
+            .single_mtime
+            .map_or(FileSignature::NonExistent, FileSignature::SingleFile)
     } else {
-        Some(FileSignature::MultiFilesHash(probe.combined_hash))
+        FileSignature::MultiFilesHash(probe.combined_hash)
     };
 
     match (*last_signature, current_signature) {
-        (Some(old), Some(new)) if new != old => {
+        (Some(old), new) if new != old => {
             *last_signature = Some(new);
             true
         }
-        (Some(_), None) => {
-            *last_signature = None;
-            true
-        }
-        (None, Some(new)) => {
+        (None, new) => {
             *last_signature = Some(new);
             false
         }
