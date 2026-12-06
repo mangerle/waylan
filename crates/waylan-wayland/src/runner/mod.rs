@@ -2,9 +2,8 @@
 //!
 //! # 设计原理
 //! - **实现初衷**：为 Wayland V1 与 V2 提供高层次的启动与循环派发入口，支持在 V2 不可用时无损降级回退。
-//! - **核心优势**：通过模块化解耦，将协议绑定 (`globals.rs`) 与事件轮询抽象 (`poll.rs`) 分离，
-//!   消除巨型单体文件，提高可维护性。
-//! - **代价与局限**：降级接口需要返回携带 `Box<WaylanV2Session>` 的所有权元组。
+//! - **核心优势**：通过模块化解耦，将协议绑定 (`globals.rs`) 与事件轮询抽象 (`poll.rs`) 分离；
+//!   V2 事件循环通过 `&mut WaylanV2Session` 借用驱动，失败时调用方仍保有会话所有权以实现零成本降级。
 
 mod globals;
 mod poll;
@@ -61,43 +60,24 @@ pub fn run_session_v1_loop(mut session: WaylanV1Session) -> Result<(), WaylandRu
     }
 }
 
-/// 启动并运行现代 Wayland V2 输入法事件循环（若协议不可用或发生错误，返回错误同时移交 session 实例以便降级）
-///
-/// # 设计原理
-/// - **实现初衷**：在宿主环境不支持 V2 协议或初始化失败时，避免销毁已加载的词库算法引擎与配置状态，支持无缝降级。
-/// - **核心优势**：通过所有权移交返回当前会话实例，调用方可重用算法状态直接拉起 V1 或其他备用后端，消除二次初始化耗时。
-/// - **代价与局限**：函数签名返回携带 `Box<WaylanV2Session>` 的复合元组错误，相较于纯错误类型契约略为复杂。
+/// 在可变借用上驱动现代 Wayland V2 输入法事件循环（失败时保留调用方会话所有权以便无损降级）
 ///
 /// # Errors
-/// 当连接 Wayland 合成器失败、缺少必需全局协议或事件队列异常时返回错误及当前会话实例。
-pub fn run_session_v2_loop_fallible(
-    mut session: WaylanV2Session,
-) -> Result<(), (WaylandRunnerError, Box<WaylanV2Session>)> {
-    let conn = match Connection::connect_to_env() {
-        Ok(c) => c,
-        Err(e) => return Err((e.into(), Box::new(session))),
-    };
-    let (globals, mut event_queue) = match registry_queue_init(&conn) {
-        Ok(res) => res,
-        Err(e) => return Err((e.into(), Box::new(session))),
-    };
+/// 当连接 Wayland 合成器失败、缺少必需全局协议或事件队列异常时返回强类型错误。
+pub fn run_session_v2_loop_mut(session: &mut WaylanV2Session) -> Result<(), WaylandRunnerError> {
+    let conn = Connection::connect_to_env()?;
+    let (globals, mut event_queue) = registry_queue_init(&conn)?;
     let qh = event_queue.handle();
 
-    if let Err(e) = bind_session_v2_globals(&globals, &qh, &mut session) {
-        return Err((e, Box::new(session)));
-    }
+    bind_session_v2_globals(&globals, &qh, session)?;
 
     loop {
-        match run_session_loop_step(&mut event_queue, &mut session) {
-            Ok(true) => continue,
-            Ok(false) => {
-                info!("[微澜 Wayland] 收到退出请求信号，正在安全退出 V2 事件循环。");
-                if let Err(e) = session.runtime.core.engine.persist_user_dict() {
-                    warn!("[微澜 Wayland V2] 退出时用户词库归并落盘失败: {}", e);
-                }
-                return Ok(());
+        if !run_session_loop_step(&mut event_queue, session)? {
+            info!("[微澜 Wayland] 收到退出请求信号，正在安全退出 V2 事件循环。");
+            if let Err(e) = session.runtime.core.engine.persist_user_dict() {
+                warn!("[微澜 Wayland V2] 退出时用户词库归并落盘失败: {}", e);
             }
-            Err(e) => return Err((e, Box::new(session))),
+            return Ok(());
         }
     }
 }
@@ -111,8 +91,8 @@ pub fn run_session_v2_loop_fallible(
 ///
 /// # Errors
 /// 当连接 Wayland 合成器失败、缺少必需全局协议或事件队列异常时返回对应的细粒度错误。
-pub fn run_session_v2_loop(session: WaylanV2Session) -> Result<(), WaylandRunnerError> {
-    run_session_v2_loop_fallible(session).map_err(|(e, _)| e)
+pub fn run_session_v2_loop(mut session: WaylanV2Session) -> Result<(), WaylandRunnerError> {
+    run_session_v2_loop_mut(&mut session)
 }
 
 /// 执行通用的 Wayland 会话运行配置与词库热重载
@@ -150,7 +130,7 @@ pub struct WaylandSessionOptions<'a> {
 
 /// 复用 V2 会话失败后回收的运行时状态降级拉起 V1 会话
 fn run_v1_fallback_session(
-    returned_session: Box<WaylanV2Session>,
+    returned_session: WaylanV2Session,
     exit_requested: Option<Arc<AtomicBool>>,
     loop_wakeup: Option<LoopWakeup>,
 ) -> Result<(), WaylandRunnerError> {
@@ -194,9 +174,9 @@ fn run_v2_session(
         setup_opts,
     );
 
-    match run_session_v2_loop_fallible(session_v2) {
+    match run_session_v2_loop_mut(&mut session_v2) {
         Ok(()) => Ok(()),
-        Err((e, returned_session)) => {
+        Err(e) => {
             if exit_requested
                 .as_ref()
                 .is_some_and(|f| f.load(Ordering::Acquire))
@@ -208,7 +188,7 @@ fn run_v2_session(
                 "[微澜 Wayland 警告] Wayland V2 会话建立或运行失败 ({})，正在优雅降级至广泛兼容的 V1 会话...",
                 e
             );
-            run_v1_fallback_session(returned_session, exit_requested, loop_wakeup)
+            run_v1_fallback_session(session_v2, exit_requested, loop_wakeup)
         }
     }
 }
