@@ -9,10 +9,7 @@ use log::{debug, warn};
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
-use zbus::OwnedObjectPath;
-use zbus::connection::Connection;
-use zbus::fdo;
-use zbus::interface;
+use zbus::{ObjectServer, OwnedObjectPath, connection::Connection, fdo, interface};
 
 use super::super::keys::IbusSessionCore;
 use super::service::IbusEngineService;
@@ -113,23 +110,37 @@ pub struct IbusGenericService {
 
 #[interface(name = "org.freedesktop.IBus.Service")]
 impl IbusGenericService {
-    /// 响应服务对象销毁请求：按引擎实例路径隔离清理，避免旧窗口迟到销毁误杀新焦点窗口
-    fn destroy(&self) {
-        let mut guard = self.core.lock();
-        match self.engine_path {
-            Some(ref path) => {
-                if guard.reset_context_for_path(path) {
-                    debug!("[微澜 IBus] 活跃引擎实例 {} 已销毁并重置上下文", path);
-                } else {
-                    debug!("[微澜 IBus] 忽略非当前活跃引擎实例 {} 的销毁重置请求", path);
+    /// 响应服务对象销毁请求：按引擎实例路径隔离清理，并从 ObjectServer 卸载动态注册的 D-Bus 对象
+    async fn destroy(&self, #[zbus(object_server)] server: &ObjectServer) {
+        {
+            let mut guard = self.core.lock();
+            match self.engine_path {
+                Some(ref path) => {
+                    if guard.reset_context_for_path(path) {
+                        debug!("[微澜 IBus] 活跃引擎实例 {} 已销毁并重置上下文", path);
+                    } else {
+                        debug!("[微澜 IBus] 忽略非当前活跃引擎实例 {} 的销毁重置请求", path);
+                    }
+                }
+                None => {
+                    debug!("[微澜 IBus] 收到全局 Service.Destroy 请求，重置输入法上下文。");
+                    guard.reset_context();
+                    guard.active_engine_path = None;
+                    guard.active_window_id = None;
+                    guard.next_ui_epoch();
                 }
             }
-            None => {
-                debug!("[微澜 IBus] 收到全局 Service.Destroy 请求，重置输入法上下文。");
-                guard.reset_context();
-                guard.active_engine_path = None;
-                guard.active_window_id = None;
-                guard.next_ui_epoch();
+        }
+
+        if let Some(ref path) = self.engine_path {
+            if let Err(e) = server.remove::<IbusEngineService, _>(path.as_str()).await {
+                warn!("[微澜 IBus 警告] 卸载动态 Engine 接口 {} 失败: {}", path, e);
+            }
+            if let Err(e) = server.remove::<IbusGenericService, _>(path.as_str()).await {
+                warn!(
+                    "[微澜 IBus 警告] 卸载动态 Service 接口 {} 失败: {}",
+                    path, e
+                );
             }
         }
     }
