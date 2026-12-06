@@ -7,8 +7,10 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Duration;
 
+use parking_lot::Mutex;
 use waylan_config::AppConfig;
 pub use waylan_desktop::{GnomeExtensionIntent, sync_gnome_indicator_mode};
 use waylan_sys::process::run_command_with_timeout;
@@ -65,6 +67,34 @@ fn run_zenity_picker(args: &[String], expect_dir: bool) -> Option<PathBuf> {
     valid.then_some(path)
 }
 
+/// 使用可注入的任务派发器执行选择器，从契约上保证无论派发成功或失败 `on_selected` 必然且仅触发一次
+fn spawn_zenity_picker_with<F, S, E>(
+    thread_name: &str,
+    spawner: S,
+    picker: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    on_selected: F,
+) where
+    F: FnOnce(Option<PathBuf>) + Send + 'static,
+    S: FnOnce(&str, Box<dyn FnOnce() + Send>) -> Result<(), E>,
+    E: std::fmt::Display,
+{
+    let callback_slot = Arc::new(Mutex::new(Some(on_selected)));
+    let callback_for_worker = Arc::clone(&callback_slot);
+    let task: Box<dyn FnOnce() + Send> = Box::new(move || {
+        let selected = picker();
+        if let Some(cb) = callback_for_worker.lock().take() {
+            cb(selected);
+        }
+    });
+
+    if let Err(e) = spawner(thread_name, task) {
+        log::warn!("[偏好设置 警告] 派发 Zenity 选择器线程失败 ({thread_name}): {e}");
+        if let Some(cb) = callback_slot.lock().take() {
+            cb(None);
+        }
+    }
+}
+
 /// 在独立后台线程中异步执行 `zenity` 选择器并通知回调，防止阻塞 Slint 渲染主循环
 fn spawn_zenity_picker<F>(
     thread_name: &str,
@@ -73,11 +103,12 @@ fn spawn_zenity_picker<F>(
 ) where
     F: FnOnce(Option<PathBuf>) + Send + 'static,
 {
-    if let Err(e) = crate::task_runner::global_task_runner()
-        .spawn_named(thread_name, move || on_selected(picker()))
-    {
-        log::warn!("[偏好设置 警告] 派发 Zenity 选择器线程失败 ({thread_name}): {e}");
-    }
+    spawn_zenity_picker_with(
+        thread_name,
+        |name, task| crate::task_runner::global_task_runner().spawn_named(name, task),
+        picker,
+        on_selected,
+    );
 }
 
 /// 调用系统原生对话框 (zenity) 选择外部词库文件（具备超时保护）
@@ -127,4 +158,37 @@ where
         move || pick_directory_dialog(title),
         on_selected,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn test_spawn_zenity_picker_invokes_callback_none_when_spawn_fails() {
+        let called = Arc::new(AtomicBool::new(false));
+        let received_some = Arc::new(AtomicBool::new(true));
+        let called_clone = Arc::clone(&called);
+        let received_clone = Arc::clone(&received_some);
+
+        spawn_zenity_picker_with(
+            "test-fail-picker",
+            |_name, _task| Err::<(), &str>("线程配额已满"),
+            || Some(PathBuf::from("/tmp/should_not_run")),
+            move |res| {
+                called_clone.store(true, Ordering::Release);
+                received_clone.store(res.is_some(), Ordering::Release);
+            },
+        );
+
+        assert!(
+            called.load(Ordering::Acquire),
+            "线程派生失败时必须回调通知调用方复位防重入锁"
+        );
+        assert!(
+            !received_some.load(Ordering::Acquire),
+            "线程派生失败时回调参数必须为 None"
+        );
+    }
 }
