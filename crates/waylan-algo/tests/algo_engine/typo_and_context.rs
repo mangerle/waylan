@@ -278,6 +278,12 @@ fn test_engine_long_typo_and_english_fallback_connectivity() {
 #[test]
 fn test_engine_mixed_english_and_erhua_and_reranker() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.resources_mut().english_suggester = std::sync::Arc::new(
+        waylan_algo::custom_phrase::EnglishSuggestionManager::from_words(vec![(
+            "Google".to_string(),
+            100_000,
+        )]),
+    );
     engine.table_mut().insert("wo", "我", 80_000);
     engine.table_mut().insert("xiang", "想", 75_000);
     engine.table_mut().insert("qu", "去", 75_000);
@@ -337,6 +343,12 @@ fn test_engine_mixed_english_and_erhua_and_reranker() {
 #[test]
 fn test_engine_mixed_english_guard_pinyin_and_boost_bug() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
+    engine.resources_mut().english_suggester = std::sync::Arc::new(
+        waylan_algo::custom_phrase::EnglishSuggestionManager::from_words(vec![
+            ("bug".to_string(), 90_000),
+            ("pinyin".to_string(), 50_000),
+        ]),
+    );
     engine.table_mut().insert("qing", "请", 70_000);
     engine.table_mut().insert("shu'ru", "输入", 80_000);
     engine.table_mut().insert("wan'zheng", "完整", 75_000);

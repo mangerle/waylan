@@ -6182,6 +6182,7 @@ version = "1.5.2"
 dependencies = [
  "chrono",
  "log",
+ "parking_lot 0.13.0",
  "tempfile",
  "thiserror 2.0.21",
  "waylan-algo",

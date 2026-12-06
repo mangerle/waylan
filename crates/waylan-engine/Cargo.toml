@@ -12,6 +12,7 @@ waylan-algo = { path = "../waylan-algo" }
 waylan-importer = { path = "../waylan-importer" }
 waylan-sys = { path = "../waylan-sys" }
 log.workspace = true
+parking_lot.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
 

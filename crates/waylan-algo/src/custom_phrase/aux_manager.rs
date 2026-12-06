@@ -3,29 +3,8 @@ use crate::types::{AlgoCandidate, CandidateTier};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-static DEFAULT_AUX_DICT: OnceLock<Option<AuxiliaryDict>> = OnceLock::new();
 static DEFAULT_ENGLISH_MANAGER: OnceLock<Arc<EnglishSuggestionManager>> = OnceLock::new();
 static DEFAULT_SYMBOL_MANAGER: OnceLock<Arc<SymbolSuggestionManager>> = OnceLock::new();
-
-fn default_aux_dict() -> Option<&'static AuxiliaryDict> {
-    DEFAULT_AUX_DICT
-        .get_or_init(|| {
-            for candidate in [
-                "data/aux.dict.bin",
-                "../data/aux.dict.bin",
-                "../../data/aux.dict.bin",
-            ] {
-                let p = std::path::Path::new(candidate);
-                if p.exists()
-                    && let Ok(dict) = AuxiliaryDict::load_from_file(p)
-                {
-                    return Some(dict);
-                }
-            }
-            None
-        })
-        .as_ref()
-}
 
 /// 常用高频英文单词联想管理器
 #[derive(Debug, Clone)]
@@ -43,15 +22,10 @@ impl Default for EnglishSuggestionManager {
 }
 
 impl EnglishSuggestionManager {
-    /// 获取全局单例缓存的默认英文单词联想管理器（按需从工作区或资源路径探测 `aux.dict.bin`）
+    /// 获取全局单例缓存的默认空英文单词联想管理器（不执行隐式磁盘路径嗅探）
     pub fn default_global() -> Arc<Self> {
         DEFAULT_ENGLISH_MANAGER
-            .get_or_init(|| {
-                if let Some(dict) = default_aux_dict() {
-                    return Arc::new(Self::from_words(dict.english_words.clone()));
-                }
-                Arc::new(Self::new())
-            })
+            .get_or_init(|| Arc::new(Self::new()))
             .clone()
     }
 
@@ -189,15 +163,10 @@ impl Default for SymbolSuggestionManager {
 }
 
 impl SymbolSuggestionManager {
-    /// 获取全局单例缓存的默认符号表情联想管理器（按需从工作区或资源路径探测 `aux.dict.bin`）
+    /// 获取全局单例缓存的默认空符号表情联想管理器（不执行隐式磁盘路径嗅探）
     pub fn default_global() -> Arc<Self> {
         DEFAULT_SYMBOL_MANAGER
-            .get_or_init(|| {
-                if let Some(dict) = default_aux_dict() {
-                    return Arc::new(Self::from_symbols(dict.symbols.clone()));
-                }
-                Arc::new(Self::new())
-            })
+            .get_or_init(|| Arc::new(Self::new()))
             .clone()
     }
 
@@ -326,7 +295,7 @@ mod tests {
             Arc::ptr_eq(&en1, &en2),
             "多次获取英文单例应共享同一 Arc 指针"
         );
-        assert!(!en1.is_empty(), "默认英文词库不应为空");
+        assert!(en1.is_empty(), "默认英文管理器应为空，避免隐式磁盘扫描");
 
         let sym1 = SymbolSuggestionManager::default_global();
         let sym2 = SymbolSuggestionManager::default_global();
@@ -334,6 +303,6 @@ mod tests {
             Arc::ptr_eq(&sym1, &sym2),
             "多次获取符号单例应共享同一 Arc 指针"
         );
-        assert!(!sym1.is_empty(), "默认符号词库不应为空");
+        assert!(sym1.is_empty(), "默认符号管理器应为空，避免隐式磁盘扫描");
     }
 }

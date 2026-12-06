@@ -17,6 +17,7 @@ use waylan_config::{AppConfig, user_phrases_path};
 use waylan_core::models::FuzzyPinyinRules;
 
 use super::loader::load_lexicon_table;
+use super::wal_writer::AsyncWalWriter;
 
 /// 基于 `waylan-sys` 内核 `flock` 的跨进程 WAL 文件锁实现
 struct SysWalLockProvider;
@@ -81,6 +82,7 @@ pub fn create_engine_with_table(table: LexiconTable, cfg: &AppConfig) -> AlgoEng
     ensure_wal_lock_registered();
     let algo_config = algo_config_from_app(cfg);
     let mut engine = AlgoEngine::new(table, algo_config);
+    engine.set_wal_appender(Box::new(AsyncWalWriter::new()));
 
     let phrase_path = user_phrases_path();
     engine.resources_mut().custom_phrases = CustomPhraseManager::load_or_init(&phrase_path);

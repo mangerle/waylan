@@ -32,7 +32,11 @@ fn test_custom_phrase_all_entries_remove_save() {
 
 #[test]
 fn test_english_suggestions() {
-    let eng = EnglishSuggestionManager::default_global();
+    let mut aux = AuxiliaryDict::with_default_data();
+    aux.english_words.push(("rust".to_string(), 1000));
+    aux.english_words.push(("waylan".to_string(), 900));
+    aux.english_words.push(("wayland".to_string(), 800));
+    let eng = EnglishSuggestionManager::from_words(aux.english_words);
     let exact = eng.lookup("rust");
     assert_eq!(exact.len(), 1);
     assert!(exact[0].text.eq_ignore_ascii_case("rust"));
@@ -48,7 +52,13 @@ fn test_english_suggestions() {
 
 #[test]
 fn test_symbol_suggestions() {
-    let sym = SymbolSuggestionManager::default_global();
+    let mut aux = AuxiliaryDict::with_default_data();
+    aux.symbols.push((
+        "dianzan".to_string(),
+        "\u{1F44D}".to_string(),
+        "点赞".to_string(),
+    ));
+    let sym = SymbolSuggestionManager::from_symbols(aux.symbols);
     let res = sym.lookup("dianzan");
     assert_eq!(res.len(), 1);
     assert_eq!(res[0].text, "\u{1F44D}");

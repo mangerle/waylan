@@ -8,6 +8,7 @@
 
 mod builder;
 mod loader;
+mod wal_writer;
 
 use std::sync::Arc;
 
@@ -22,6 +23,7 @@ pub use builder::{
     create_standard_engine, prepare_engine_resources, reload_engine_resources,
 };
 pub use loader::{ensure_user_dictionaries_linked, load_lexicon_table, load_opencc_dict};
+pub use wal_writer::AsyncWalWriter;
 pub use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
 pub use waylan_importer::{LexiconSummaryService, load_auxiliary_dict};
 

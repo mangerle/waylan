@@ -12,25 +12,41 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::AlgoError;
 use crate::types::ImportedDictEntry;
-use crate::user_adaptive::{AsyncWalWriter, UserAdaptiveModel};
+use crate::user_adaptive::{SyncWalAppender, UserAdaptiveModel, WalAppender};
 
 /// 用户自适应词频学习与预写日志持久化子模型
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct UserAdaptiveState {
     /// 用户自适应词频纯内存模型
     pub model: UserAdaptiveModel,
-    /// 用户词库异步预写日志持久化调度器（通过有界通道将磁盘 I/O 移出按键热路径）
-    pub wal: AsyncWalWriter,
-    /// 用户自适应词库持久化文件路径（若设置则每次选词自动异步追加写盘）
+    /// 用户词库预写日志持久化写入器（默认同步实现，运行时可注入后台异步写入器）
+    pub wal: Box<dyn WalAppender>,
+    /// 用户自适应词库持久化文件路径（若设置则每次选词自动追加写盘）
     pub dict_path: Option<PathBuf>,
     /// 最近一次交互/选词的时间戳（秒级 UNIX 时间，用于驱动词频半衰期衰减评估）
     pub last_timestamp: u64,
+}
+
+impl Default for UserAdaptiveState {
+    fn default() -> Self {
+        Self {
+            model: UserAdaptiveModel::default(),
+            wal: Box::new(SyncWalAppender::new()),
+            dict_path: None,
+            last_timestamp: 0,
+        }
+    }
 }
 
 impl UserAdaptiveState {
     /// 创建新的用户自适应状态机
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// 注入自定义 WAL 持久化写入器（如后台异步落盘线程实现）
+    pub fn set_wal_appender(&mut self, wal: Box<dyn WalAppender>) {
+        self.wal = wal;
     }
 
     /// 设置用户自适应词库持久化文件路径并自动重放加载已有 WAL 记录

@@ -8,6 +8,13 @@ fn test_rule_normalized_candidate_outranks_broken_sentence() {
     table.insert("ei", "诶", 8_000);
     table.insert("gui", "贵", 7_000);
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     for ch in "guei".chars() {
         engine.push_char(ch);
     }
@@ -32,6 +39,13 @@ fn test_rule_normalized_candidate_stays_below_exact_word() {
     table.insert("ou", "欧", 8_000);
     table.insert("niu", "牛", 9_000);
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     for ch in "niou".chars() {
         engine.push_char(ch);
     }
@@ -63,6 +77,13 @@ fn test_complete_tail_extension_and_exact_word_protection() {
     table.insert("zhong'dian", "重点", 80_000);
 
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     // 1. niha 虽已能拆为 ni'ha，仍必须保留半成品补全「你好」
     for ch in "niha".chars() {
         engine.push_char(ch);
@@ -93,6 +114,13 @@ fn test_sentence_head_segment_partial_commit() {
     table.insert("ni'hao", "你好", 50_000);
     table.insert("zhong'guo", "中国", 50_000);
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     for ch in "nihaozhongguo".chars() {
         engine.push_char(ch);
     }
@@ -160,6 +188,13 @@ fn test_realtime_emoji_suggest_at_third_slot() {
     table.insert("kai'xin", "凯新", 30_000);
 
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     for ch in "kaixin".chars() {
         engine.push_char(ch);
     }
@@ -205,6 +240,13 @@ fn test_fuzzy_fallback_when_fuzzy_disabled() {
 
     // 默认关闭模糊音
     let mut engine = AlgoEngine::new(table, AlgoConfig::default());
+    engine.resources_mut().symbol_suggester = std::sync::Arc::new(
+        crate::custom_phrase::SymbolSuggestionManager::from_symbols(vec![(
+            "kaixin".to_string(),
+            "\u{1F60A}".to_string(),
+            "开心".to_string(),
+        )]),
+    );
     assert!(!engine.config.fuzzy.has_active_rules());
 
     // 1. zidao 无精确整词，应兜底召回高频模糊整词「知道」

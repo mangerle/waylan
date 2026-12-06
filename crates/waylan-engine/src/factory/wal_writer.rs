@@ -17,12 +17,12 @@ use std::thread::{self, JoinHandle};
 use log::{error, warn};
 use parking_lot::Mutex;
 
-use crate::error::AlgoError;
-use crate::user_adaptive::UserAdaptiveModel;
-use crate::user_adaptive::wal::{
+use waylan_algo::error::AlgoError;
+use waylan_algo::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
     WAL_APP_PREFIX, WAL_NEG_PREFIX,
 };
+use waylan_algo::user_adaptive::{UserAdaptiveModel, WalAppender};
 
 /// 异步 WAL 通道容量上限（严禁无界通道，防止磁盘极端卡顿时内存无限积压）
 const ASYNC_WAL_QUEUE_CAPACITY: usize = 256;
@@ -340,6 +340,50 @@ impl Drop for AsyncWalWriter {
         {
             warn!("[用户词库 WAL] 等待后台落盘线程退出异常: {:?}", e);
         }
+    }
+}
+
+impl WalAppender for AsyncWalWriter {
+    fn send_append(&self, path: &Path, text: &str, pinyin: &str, timestamp: u64) {
+        Self::send_append(self, path, text, pinyin, timestamp);
+    }
+
+    fn send_append_pair(&self, path: &Path, prev: &str, curr: &str, timestamp: u64) {
+        Self::send_append_pair(self, path, prev, curr, timestamp);
+    }
+
+    fn send_append_forget(&self, path: &Path, text: &str, pinyin: Option<&str>, timestamp: u64) {
+        Self::send_append_forget(self, path, text, pinyin, timestamp);
+    }
+
+    fn send_append_app_affinity(&self, path: &Path, app_id: &str, text: &str, timestamp: u64) {
+        Self::send_append_app_affinity(self, path, app_id, text, timestamp);
+    }
+
+    fn send_append_negative_feedback(
+        &self,
+        path: &Path,
+        reading: &str,
+        rejected: &str,
+        timestamp: u64,
+    ) {
+        Self::send_append_negative_feedback(self, path, reading, rejected, timestamp);
+    }
+
+    fn maybe_compact(&self, path: &Path, model: &UserAdaptiveModel) -> bool {
+        Self::maybe_compact(self, path, model)
+    }
+
+    fn compact_sync(&self, path: &Path, model: &UserAdaptiveModel) -> Result<(), AlgoError> {
+        Self::compact_sync(self, path, model)
+    }
+
+    fn last_compact_time(&self) -> Arc<AtomicU64> {
+        Self::last_compact_time(self)
+    }
+
+    fn is_same_wal_file(&self, path: &Path) -> bool {
+        Self::is_same_wal_file(self, path)
     }
 }
 

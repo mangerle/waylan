@@ -6,7 +6,7 @@
 //! 3. 管理常驻文件追加写入句柄，消除高频选词时的重复 open/close 系统调用开销；
 //! 4. 彻底解耦领域纯内存模型与底层物理文件描述符的生命周期管理。
 
-pub mod async_writer;
+pub mod appender;
 pub mod compactor;
 pub mod constants;
 pub mod frame;
@@ -28,7 +28,7 @@ use handle::OpenedWalFile;
 use lock::ProcessFileLock;
 pub use lock::{WalLockProvider, register_wal_lock_provider};
 
-pub use async_writer::AsyncWalWriter;
+pub use appender::{SyncWalAppender, WalAppender};
 pub use compactor::compact_model;
 pub use constants::{
     WAL_APP_PREFIX, WAL_CHECKSUM_SEED, WAL_FORGET_PREFIX, WAL_MAGIC, WAL_MAGIC_V1, WAL_NEG_PREFIX,
@@ -160,7 +160,7 @@ impl UserAdaptiveWal {
     }
 
     /// 仅向磁盘追加单条上屏记录帧（不修改内存模型，供异步后台写入器调用）
-    pub(super) fn append_frame_only(
+    pub fn append_frame_only(
         &mut self,
         params: &UserDictAppendParams<'_>,
     ) -> Result<(), AlgoError> {
@@ -172,7 +172,7 @@ impl UserAdaptiveWal {
     }
 
     /// 仅向磁盘追加单条词对搭配帧（不修改内存模型，供异步后台写入器调用）
-    pub(super) fn append_pair_frame_only(
+    pub fn append_pair_frame_only(
         &mut self,
         params: &UserDictPairParams<'_>,
     ) -> Result<(), AlgoError> {
@@ -188,7 +188,7 @@ impl UserAdaptiveWal {
     }
 
     /// 仅向磁盘追加单条精准忘词帧（不修改内存模型，供异步后台写入器调用）
-    pub(super) fn append_forget_frame_only(
+    pub fn append_forget_frame_only(
         &mut self,
         params: &UserDictForgetParams<'_>,
     ) -> Result<(), AlgoError> {
@@ -207,7 +207,7 @@ impl UserAdaptiveWal {
     }
 
     /// 仅向磁盘追加单条带前缀的控制帧（供异步后台写入器调用）
-    pub(super) fn append_prefixed_frame_only(
+    pub fn append_prefixed_frame_only(
         &mut self,
         path: &Path,
         prefix: &str,

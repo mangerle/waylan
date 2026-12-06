@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 pub use wal::{
-    AsyncWalWriter, UserAdaptiveWal, UserDictAppAffinityParams, UserDictAppendParams,
+    SyncWalAppender, UserAdaptiveWal, UserDictAppAffinityParams, UserDictAppendParams,
     UserDictForgetParams, UserDictNegativeFeedbackParams, UserDictPairParams, WAL_MAGIC,
-    WAL_MAGIC_V1, WalLockProvider, register_wal_lock_provider,
+    WAL_MAGIC_V1, WalAppender, WalLockProvider, register_wal_lock_provider,
 };
 /// 用户自适应词库与 WAL 文件体积上限（64 MiB）
 pub const MAX_USER_DICT_BYTES: u64 = 64 * 1024 * 1024;

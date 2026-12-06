@@ -25,7 +25,7 @@ pub(super) struct OpenedWalFile {
 
 impl UserAdaptiveWal {
     /// 获取当前已打开 WAL 文件的底层物理标识 `(path, dev, ino, len)`
-    pub(super) fn current_opened_identity(&self) -> Option<(PathBuf, u64, u64, u64)> {
+    pub fn current_opened_identity(&self) -> Option<(PathBuf, u64, u64, u64)> {
         let guard = self.wal_file.lock();
         let opened = guard.as_ref()?;
         let len = opened.file.metadata().map(|m| m.len()).unwrap_or(0);
@@ -37,7 +37,7 @@ impl UserAdaptiveWal {
     }
 
     /// 显式关闭常驻追加句柄
-    pub(super) fn close_handle(&self) {
+    pub fn close_handle(&self) {
         *self.wal_file.lock() = None;
     }
 

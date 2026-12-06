@@ -176,6 +176,11 @@ impl AlgoEngine {
     pub fn is_same_wal_file(&self, path: &Path) -> bool {
         self.adaptive.is_same_wal_file(path)
     }
+
+    /// 注入自定义用户词库 WAL 持久化写入器（由上层运行时提供后台异步实现）
+    pub fn set_wal_appender(&mut self, wal: Box<dyn crate::user_adaptive::WalAppender>) {
+        self.adaptive.set_wal_appender(wal);
+    }
 }
 
 impl AlgoEngine {
