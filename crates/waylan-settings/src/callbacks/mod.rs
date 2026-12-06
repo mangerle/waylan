@@ -60,13 +60,58 @@ pub fn register_settings_callbacks(window: &SettingsWindow, context: SettingsCal
     register_phrase_callbacks(window, phrases_model, phrase_path);
 }
 
-/// 保存当前界面表单到磁盘配置并回写界面状态
-///
-/// # 设计原理
-/// - **实现初衷**：保存链路含"表单回读 -> 原子写盘 -> 共享配置替换 -> GNOME 指示器模式同步 -> 状态回写"，
-///   内联在 Slint 事件闭包内会让写盘失败分支与共享状态替换难以核对，故提取为具名函数。
-/// - **核心优势**：仅在 `save_default()` 成功后才替换共享配置与同步托盘，失败时保留原配置避免半提交。
-/// - **代价与局限**：窗口已销毁时整条链路静默跳过。
+/// 配置持久化事务参数对象
+pub(crate) struct ConfigTxParams<'a> {
+    pub win: &'a SettingsWindow,
+    pub current_cfg_cell: &'a Arc<Mutex<AppConfig>>,
+    pub fail_prefix: &'a str,
+    pub sync_ui: bool,
+}
+
+/// 持锁原子执行配置变更与磁盘落盘，并在释放互斥锁后再执行界面刷新与状态栏反馈（消除并发 Lost Update 与持锁刷 UI）
+pub(crate) fn commit_config_transaction<F>(
+    params: ConfigTxParams<'_>,
+    mutate: F,
+) -> Option<AppConfig>
+where
+    F: FnOnce(&mut AppConfig) -> Result<Option<String>, String>,
+{
+    let tx_outcome: Result<Option<(String, AppConfig)>, String> = {
+        let mut guard = params.current_cfg_cell.lock();
+        let mut next_cfg = guard.clone();
+        match mutate(&mut next_cfg) {
+            Ok(Some(msg)) => match next_cfg.save_default() {
+                Ok(()) => {
+                    *guard = next_cfg.clone();
+                    Ok(Some((msg, next_cfg)))
+                }
+                Err(e) => Err(format!("{}: {e}", params.fail_prefix)),
+            },
+            Ok(None) => Ok(None),
+            Err(err_msg) => Err(err_msg),
+        }
+    };
+
+    match tx_outcome {
+        Ok(Some((success_msg, saved_cfg))) => {
+            if params.sync_ui {
+                sync_config_to_window(params.win, &saved_cfg);
+            }
+            params.win.set_global_status_is_error(false);
+            params
+                .win
+                .set_global_status(SharedString::from(success_msg));
+            Some(saved_cfg)
+        }
+        Ok(None) => None,
+        Err(err_msg) => {
+            params.win.set_global_status_is_error(true);
+            params.win.set_global_status(SharedString::from(err_msg));
+            None
+        }
+    }
+}
+
 fn apply_save_settings(
     window_weak: &slint::Weak<SettingsWindow>,
     current_cfg_cell: &Arc<Mutex<AppConfig>>,
@@ -74,11 +119,13 @@ fn apply_save_settings(
     let Some(win) = window_weak.upgrade() else {
         return;
     };
-    if let Some(saved_cfg) = crate::voice::commit_config_transaction(
-        &win,
-        current_cfg_cell,
-        "保存失败",
-        false,
+    if let Some(saved_cfg) = commit_config_transaction(
+        ConfigTxParams {
+            win: &win,
+            current_cfg_cell,
+            fail_prefix: "保存失败",
+            sync_ui: false,
+        },
         |base_cfg| {
             update_config_from_window(&win, base_cfg);
             Ok(Some("配置已成功保存并同步！".to_string()))

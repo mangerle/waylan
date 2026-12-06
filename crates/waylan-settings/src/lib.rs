@@ -14,7 +14,6 @@ pub mod importer;
 pub mod sync;
 pub mod task_runner;
 pub mod voice;
-pub use voice as voice_handlers;
 
 pub use importer::ImportError;
 

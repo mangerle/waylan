@@ -17,9 +17,11 @@ use waylan_config::AppConfig;
 use waylan_core::{VadModelType, VoiceEngineType};
 use waylan_voice::infer_offline_model_type;
 
-use super::commit_config_transaction;
 use crate::SettingsWindow;
-use crate::callbacks::{TaskRunningGuard, pick_directory_dialog_async, pick_file_dialog_async};
+use crate::callbacks::{
+    ConfigTxParams, TaskRunningGuard, commit_config_transaction, pick_directory_dialog_async,
+    pick_file_dialog_async,
+};
 use crate::sync::update_config_from_window;
 
 /// 导入成功后写入配置的回调（采用函数指针以便在多个界面入口间共享同一实现）
@@ -356,11 +358,19 @@ fn handle_imported_model_event(params: ImportedModelEventParams<'_>) {
                 .to_string();
             let path_str = imported_path.to_string_lossy().to_string();
             let fail_prefix = format!("保存 {} 模型配置失败", label);
-            let _ = commit_config_transaction(win, cfg_cell, &fail_prefix, true, |cfg| {
-                update_config_from_window(win, cfg);
-                apply_fn(cfg, &path_str);
-                Ok(Some(format!("成功导入 {} 模型: {}", label, name)))
-            });
+            let _ = commit_config_transaction(
+                ConfigTxParams {
+                    win,
+                    current_cfg_cell: cfg_cell,
+                    fail_prefix: &fail_prefix,
+                    sync_ui: true,
+                },
+                |cfg| {
+                    update_config_from_window(win, cfg);
+                    apply_fn(cfg, &path_str);
+                    Ok(Some(format!("成功导入 {} 模型: {}", label, name)))
+                },
+            );
         }
         None => {
             win.set_global_status_is_error(true);

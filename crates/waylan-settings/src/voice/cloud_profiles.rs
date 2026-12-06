@@ -16,7 +16,7 @@ use waylan_config::AppConfig;
 use waylan_core::{CloudAsrConfig, CloudProfile, CloudProviderType, VoiceEngineType};
 
 use crate::SettingsWindow;
-use crate::callbacks::TaskRunningGuard;
+use crate::callbacks::{ConfigTxParams, TaskRunningGuard, commit_config_transaction};
 use crate::sync::update_config_from_window;
 
 /// 云端服务回调共享上下文
@@ -263,12 +263,20 @@ where
     F: FnOnce(&mut AppConfig) -> Option<String>,
 {
     let mut result_msg = None;
-    let saved = super::commit_config_transaction(win, cfg_cell, error_prefix, true, |next_cfg| {
-        update_config_from_window(win, next_cfg);
-        let msg = mutate(next_cfg);
-        result_msg = msg.clone();
-        Ok(msg)
-    });
+    let saved = commit_config_transaction(
+        ConfigTxParams {
+            win,
+            current_cfg_cell: cfg_cell,
+            fail_prefix: error_prefix,
+            sync_ui: true,
+        },
+        |next_cfg| {
+            update_config_from_window(win, next_cfg);
+            let msg = mutate(next_cfg);
+            result_msg = msg.clone();
+            Ok(msg)
+        },
+    );
     saved.and(result_msg)
 }
 
@@ -358,7 +366,7 @@ fn handle_test_cloud_profile(
     if let Some(p) = cfg.voice.cloud_profiles.get(index) {
         let profile_name = p.name.clone();
         let test_config = CloudAsrConfig {
-            provider: CloudProviderType::OpenAiCompatible,
+            provider: p.provider,
             endpoint: p.endpoint.clone(),
             api_key: p.api_key.clone(),
             model: p.model.clone(),

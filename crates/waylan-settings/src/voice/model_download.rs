@@ -17,9 +17,9 @@ use parking_lot::Mutex;
 use slint::{ComponentHandle, Model, SharedString};
 use waylan_config::AppConfig;
 
-use super::{apply_asr_model_selection, commit_config_transaction};
+use super::apply_asr_model_selection;
 use crate::SettingsWindow;
-use crate::callbacks::TaskRunningGuard;
+use crate::callbacks::{ConfigTxParams, TaskRunningGuard, commit_config_transaction};
 use crate::sync::sync_asr_models_to_window;
 
 /// 注册预置离线大模型的一键下载与启用回调
@@ -162,9 +162,10 @@ fn apply_download_result_ui(
         Err(e) => {
             error!("[模型下载] 模型 [{}] 下载失败: {}", model_name, e);
             win.set_global_status_is_error(true);
-            let clean_err = format!("{}", e)
-                .replace("语音模型管理或下载部署失败，原因: ", "")
-                .replace("语音模型管理或下载部署失败: ", "");
+            let clean_err = match &e {
+                waylan_voice::VoiceError::ModelManagementFailed { message } => message.clone(),
+                _ => e.to_string(),
+            };
             win.set_global_status(SharedString::from(format!(
                 "下载 [{}] 失败: {}",
                 model_name, clean_err
@@ -197,10 +198,12 @@ fn register_activate_action(window: &SettingsWindow, loaded_config: Arc<Mutex<Ap
         };
 
         let _ = commit_config_transaction(
-            &win,
-            &loaded_config,
-            "保存语音模型配置失败",
-            true,
+            ConfigTxParams {
+                win: &win,
+                current_cfg_cell: &loaded_config,
+                fail_prefix: "保存语音模型配置失败",
+                sync_ui: true,
+            },
             |cfg| apply_asr_model_selection(cfg, &model_id, true),
         );
     });
