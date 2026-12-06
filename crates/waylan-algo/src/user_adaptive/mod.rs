@@ -311,10 +311,12 @@ impl UserAdaptiveModel {
         }
     }
 
-    /// 清空所有历史自造词与调频数据
+    /// 清空所有历史自造词、词对搭配、应用亲和度与负反馈数据
     pub fn clear(&mut self) {
         self.entries.clear();
         self.pairs.clear();
+        self.app_affinity.clear();
+        self.negative_feedback.clear();
         self.max_timestamp = 0;
     }
 

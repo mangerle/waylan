@@ -474,3 +474,33 @@ fn test_app_affinity_and_negative_feedback_wal_roundtrip() {
         "退格负反馈应持久保留"
     );
 }
+
+#[test]
+fn test_clear_empties_all_adaptive_tables() {
+    let t0 = 1_700_000_000;
+    let mut model = UserAdaptiveModel::new();
+    model.record_commit("微澜", "wei'lan", t0);
+    model.record_pair("微澜", "输入法", t0 + 1);
+    model.record_app_affinity("code", "接口", t0 + 2);
+    model.record_negative_feedback("ce'shi", "侧室", t0 + 3);
+
+    assert!(model.total_entries() > 0);
+    assert!(model.pair_boost_score("微澜", "输入法", t0 + 5) > 0);
+    assert!(model.app_affinity_boost_score("code", "接口", t0 + 5) > 0);
+    assert!(model.negative_feedback_penalty_score("ce'shi", "侧室", t0 + 5) > 0);
+
+    model.clear();
+
+    assert!(model.entries.is_empty());
+    assert!(model.pairs.is_empty());
+    assert!(model.app_affinity.is_empty());
+    assert!(model.negative_feedback.is_empty());
+    assert_eq!(model.latest_timestamp(), 1_700_000_000);
+    assert_eq!(model.total_entries(), 0);
+    assert_eq!(model.pair_boost_score("微澜", "输入法", t0 + 5), 0);
+    assert_eq!(model.app_affinity_boost_score("code", "接口", t0 + 5), 0);
+    assert_eq!(
+        model.negative_feedback_penalty_score("ce'shi", "侧室", t0 + 5),
+        0
+    );
+}
