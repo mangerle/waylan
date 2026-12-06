@@ -197,7 +197,11 @@ pub(crate) fn run_ibus_monitor_loop(
     );
     let mut engine_listener_handle =
         spawn_engine_change_listener(&params.ibus_address, params.coordinator.clone());
-    let mut state = MonitorLoopState::new(initial_screen_locked, screen_locked_flag);
+    let mut state = MonitorLoopState::new(
+        initial_screen_locked,
+        screen_locked_flag,
+        engine_listener_handle.deviated_flag(),
+    );
 
     loop {
         let ctx = MonitorIterationContext { conn, shared_core };
@@ -234,13 +238,19 @@ struct MonitorLoopState {
     last_reload_instant: Instant,
     /// 系统锁屏状态共享标记
     screen_locked_flag: Arc<AtomicBool>,
+    /// 全局引擎偏离 `waylan` 的共享标记（由信号监听线程置位，监控循环消费自愈）
+    engine_deviated_flag: Arc<AtomicBool>,
     /// 上一次向 IBus 发射的属性状态 `(有效输入模式, CapsLock 锁定状态)`
     last_prop_state: Option<(waylan_core::InputMode, bool)>,
 }
 
 impl MonitorLoopState {
     /// 构造监控循环的初始跨轮次状态
-    fn new(initial_screen_locked: bool, screen_locked_flag: Arc<AtomicBool>) -> Self {
+    fn new(
+        initial_screen_locked: bool,
+        screen_locked_flag: Arc<AtomicBool>,
+        engine_deviated_flag: Arc<AtomicBool>,
+    ) -> Self {
         Self {
             startup_healing_rounds: 3,
             unlock_healing_rounds: 0,
@@ -253,6 +263,7 @@ impl MonitorLoopState {
                 .checked_sub(Duration::from_secs(10))
                 .unwrap_or_else(Instant::now),
             screen_locked_flag,
+            engine_deviated_flag,
             last_prop_state: None,
         }
     }
@@ -355,6 +366,11 @@ fn monitor_poll_phase(
         params.coordinator.loop_wakeup(),
         poll_timeout_ms,
     );
+
+    if state.engine_deviated_flag.swap(false, Ordering::AcqRel) && !state.last_screen_locked {
+        debug!("[微澜 IBus] 消费全局引擎偏离信号，执行运行时引擎自愈校验");
+        ensure_global_engine_active(ctx.conn);
+    }
 
     handle_voice_stream_cycle(&mut VoiceStreamCycleParams {
         conn: ctx.conn,
