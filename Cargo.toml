@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/waylan-core",
     "crates/waylan-config",
+    "crates/waylan-opencc",
     "crates/waylan-desktop",
     "crates/waylan-algo",
     "crates/waylan-ui",

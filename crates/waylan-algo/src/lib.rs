@@ -11,8 +11,8 @@ pub mod engine;
 pub mod entity;
 pub mod error;
 mod fs_guard;
-pub mod opencc;
 pub mod pipeline;
+pub use waylan_opencc as opencc;
 pub mod syllables;
 pub mod table;
 pub mod types;
@@ -27,7 +27,6 @@ pub use custom_phrase::{
 pub use decoder::ScoringWeights;
 pub use engine::{AlgoEngine, CandidateExtensionProvider, ExtensionContext, SpecialModeDispatcher};
 pub use entity::EntityProtectionManager;
-pub use opencc::OpenCcDict;
 pub use table::{
     CompactMmapLexicon, LENGTH_BOOST_MULTIPLIER, LexiconTable, calculate_length_boost,
     extract_raw_score,
@@ -35,3 +34,4 @@ pub use table::{
 pub use types::{AlgoCandidate, AlgoConfig, CandidateTier, DomainWeights};
 pub use user_adaptive::{UserAdaptiveModel, UserAdaptiveWal};
 pub use vocab::Vocabulary;
+pub use waylan_opencc::OpenCcDict;

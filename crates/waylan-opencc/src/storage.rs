@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use super::compact::CompactPhraseTable;
 use super::{OPENCC_DICT_MAGIC, OpenCcDict};
-use crate::error::AlgoError;
+use crate::error::OpenCcError;
 
 /// 字符串驻留池（负责去重、字符边界安全截断与紧凑字节累积）
 #[derive(Default)]
@@ -147,12 +147,12 @@ impl OpenCcDict {
     }
 
     /// 编译并持久化保存为紧凑二进制词库文件 (`WAYLAN_OPENCC001`)
-    pub fn save_to_file(&self, path: impl AsRef<Path>) -> Result<(), AlgoError> {
+    pub fn save_to_file(&self, path: impl AsRef<Path>) -> Result<(), OpenCcError> {
         let path_ref = path.as_ref();
         if let Some(parent) = path_ref.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let file = fs::File::create(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let file = fs::File::create(path_ref).map_err(|e| OpenCcError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
@@ -173,17 +173,17 @@ impl OpenCcDict {
     }
 
     /// 从紧凑二进制文件 (`WAYLAN_OPENCC001`) 加载简繁词典
-    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, AlgoError> {
+    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, OpenCcError> {
         let path_ref = path.as_ref();
         // 体积守卫必须先于整读：损坏或异常膨胀的词库文件不得被全量搬入内存
         crate::fs_guard::ensure_within_limit(path_ref, 32 * 1024 * 1024)?;
-        let mut file = fs::File::open(path_ref).map_err(|e| AlgoError::DictionaryIo {
+        let mut file = fs::File::open(path_ref).map_err(|e| OpenCcError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,
         })?;
         let mut buf = Vec::new();
         file.read_to_end(&mut buf)
-            .map_err(|e| AlgoError::DictionaryIo {
+            .map_err(|e| OpenCcError::DictionaryIo {
                 path: PathBuf::from(path_ref),
                 source: e,
             })?;
@@ -219,7 +219,9 @@ impl OpenCcDict {
 }
 
 /// 写入头部与记录数组
-fn write_opencc_records<W: Write>(params: OpenccRecordWriteParams<'_, W>) -> Result<(), AlgoError> {
+fn write_opencc_records<W: Write>(
+    params: OpenccRecordWriteParams<'_, W>,
+) -> Result<(), OpenCcError> {
     let OpenccRecordWriteParams {
         writer,
         path_ref,
@@ -229,7 +231,7 @@ fn write_opencc_records<W: Write>(params: OpenccRecordWriteParams<'_, W>) -> Res
         pool_len,
     } = params;
 
-    let io_err = |e| AlgoError::DictionaryIo {
+    let io_err = |e| OpenCcError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source: e,
     };
@@ -267,8 +269,8 @@ fn write_opencc_records<W: Write>(params: OpenccRecordWriteParams<'_, W>) -> Res
 fn parse_opencc_header(
     buf: &[u8],
     path_ref: &Path,
-) -> Result<(usize, usize, usize, usize), AlgoError> {
-    let invalid_data = |msg: &str| AlgoError::DictionaryIo {
+) -> Result<(usize, usize, usize, usize), OpenCcError> {
+    let invalid_data = |msg: &str| OpenCcError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source: std::io::Error::new(std::io::ErrorKind::InvalidData, msg),
     };
@@ -296,7 +298,7 @@ fn parse_opencc_header(
 }
 
 /// 解析单字记录表并填充词典映射
-fn parse_char_records(params: OpenccCharParseParams<'_>) -> Result<usize, AlgoError> {
+fn parse_char_records(params: OpenccCharParseParams<'_>) -> Result<usize, OpenCcError> {
     let OpenccCharParseParams {
         buf,
         char_count,
@@ -322,7 +324,7 @@ fn parse_char_records(params: OpenccCharParseParams<'_>) -> Result<usize, AlgoEr
 }
 
 /// 解析短语记录表并填充 CompactPhraseTable
-fn parse_phrase_records(params: OpenccPhraseParseParams<'_>) -> Result<(), AlgoError> {
+fn parse_phrase_records(params: OpenccPhraseParseParams<'_>) -> Result<(), OpenCcError> {
     let OpenccPhraseParseParams {
         buf,
         phrase_count,
@@ -367,8 +369,8 @@ fn read_pool_str<'a>(
     off: u32,
     len: u16,
     path_ref: &Path,
-) -> Result<&'a str, AlgoError> {
-    let invalid_data = |msg: &str| AlgoError::DictionaryIo {
+) -> Result<&'a str, OpenCcError> {
+    let invalid_data = |msg: &str| OpenCcError::DictionaryIo {
         path: PathBuf::from(path_ref),
         source: std::io::Error::new(std::io::ErrorKind::InvalidData, msg),
     };

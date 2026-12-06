@@ -3,7 +3,7 @@
 use std::str::CharIndices;
 
 use super::OpenCcDict;
-use crate::types::AlgoCandidate;
+use waylan_core::Candidate;
 
 /// FMM 单次匹配允许的最大窗口字符数上限
 const MAX_FMM_WINDOW: usize = 24;
@@ -98,7 +98,7 @@ impl OpenCcDict {
     /// 对候选词列表执行简转繁处理：
     /// - 多字词候选（字数 >= 2）：按 FMM 正向最大匹配唯一消歧转换；
     /// - 单字候选（字数 == 1）：首选繁体字原位替换，若存在一简对多繁备选字（如 发 -> 發/髮、后 -> 後/后），自动派生备选单字候选。
-    pub fn convert_candidates(&self, candidates: &mut Vec<AlgoCandidate>) {
+    pub fn convert_candidates(&self, candidates: &mut Vec<Candidate>) {
         let mut converted = Vec::with_capacity(candidates.len() + 4);
 
         for mut cand in candidates.drain(..) {

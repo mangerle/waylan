@@ -4,15 +4,19 @@
 
 pub mod compact;
 mod converter;
+pub mod error;
+mod fs_guard;
 mod storage;
 pub mod tsv;
 
-use self::compact::CompactPhraseTable;
-use crate::error::AlgoError;
-use log::info;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+
+use log::info;
+
+pub use compact::CompactPhraseTable;
+pub use error::OpenCcError;
 pub use tsv::OpenCcTsvParser;
 
 /// 简繁转换二进制词库魔数标识（16 字节）
@@ -141,24 +145,27 @@ impl OpenCcDict {
     }
 
     /// 从 OpenCC 标准 TSV 文本文件解析构建词典
+    ///
+    /// # Errors
+    /// 当文件不存在、体积超限或读取失败时返回 [`OpenCcError`]。
     #[inline]
     pub fn from_tsv_files(
         chars_path: impl AsRef<Path>,
         phrases_path: impl AsRef<Path>,
-    ) -> Result<Self, AlgoError> {
-        self::tsv::OpenCcTsvParser::from_tsv_files(chars_path, phrases_path)
+    ) -> Result<Self, OpenCcError> {
+        tsv::OpenCcTsvParser::from_tsv_files(chars_path, phrases_path)
     }
 
     /// 解析 `STCharacters.txt` 格式内容
     #[inline]
     pub fn parse_characters_tsv(&mut self, content: &str) {
-        self::tsv::OpenCcTsvParser::parse_characters_tsv(self, content);
+        tsv::OpenCcTsvParser::parse_characters_tsv(self, content);
     }
 
     /// 解析 `STPhrases.txt` 格式内容
     #[inline]
     pub fn parse_phrases_tsv(&mut self, content: &str) {
-        self::tsv::OpenCcTsvParser::parse_phrases_tsv(self, content);
+        tsv::OpenCcTsvParser::parse_phrases_tsv(self, content);
     }
 }
 

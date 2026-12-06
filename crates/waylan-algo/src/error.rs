@@ -58,6 +58,28 @@ impl AlgoError {
     }
 }
 
+impl From<waylan_opencc::OpenCcError> for AlgoError {
+    fn from(err: waylan_opencc::OpenCcError) -> Self {
+        match err {
+            waylan_opencc::OpenCcError::DictionaryIo { path, source } => {
+                Self::DictionaryIo { path, source }
+            }
+            waylan_opencc::OpenCcError::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            } => Self::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            },
+            waylan_opencc::OpenCcError::DeserializeFailed { path, reason } => {
+                Self::DeserializeFailed { path, reason }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

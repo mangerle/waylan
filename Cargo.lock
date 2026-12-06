@@ -6091,6 +6091,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "waylan-core",
+ "waylan-opencc",
 ]
 
 [[package]]
@@ -6218,6 +6219,16 @@ dependencies = [
  "thiserror 2.0.21",
  "waylan-algo",
  "waylan-config",
+]
+
+[[package]]
+name = "waylan-opencc"
+version = "1.5.2"
+dependencies = [
+ "log",
+ "tempfile",
+ "thiserror 2.0.21",
+ "waylan-core",
 ]
 
 [[package]]

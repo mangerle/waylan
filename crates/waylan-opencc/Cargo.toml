@@ -1,0 +1,15 @@
+[package]
+name = "waylan-opencc"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "微澜 (WayLan) 轻量级简繁转换与正向最大匹配词库引擎"
+
+[dependencies]
+waylan-core = { path = "../waylan-core" }
+log.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

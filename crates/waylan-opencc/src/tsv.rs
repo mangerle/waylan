@@ -1,5 +1,5 @@
 use super::OpenCcDict;
-use crate::error::AlgoError;
+use crate::error::OpenCcError;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,7 +11,7 @@ impl OpenCcTsvParser {
     pub fn from_tsv_files(
         chars_path: impl AsRef<Path>,
         phrases_path: impl AsRef<Path>,
-    ) -> Result<OpenCcDict, AlgoError> {
+    ) -> Result<OpenCcDict, OpenCcError> {
         let chars_ref = chars_path.as_ref();
         let phrases_ref = phrases_path.as_ref();
 
@@ -19,12 +19,13 @@ impl OpenCcTsvParser {
         crate::fs_guard::ensure_within_limit(chars_ref, 32 * 1024 * 1024)?;
         crate::fs_guard::ensure_within_limit(phrases_ref, 32 * 1024 * 1024)?;
 
-        let chars_content = fs::read_to_string(chars_ref).map_err(|e| AlgoError::DictionaryIo {
-            path: PathBuf::from(chars_ref),
-            source: e,
-        })?;
+        let chars_content =
+            fs::read_to_string(chars_ref).map_err(|e| OpenCcError::DictionaryIo {
+                path: PathBuf::from(chars_ref),
+                source: e,
+            })?;
         let phrases_content =
-            fs::read_to_string(phrases_ref).map_err(|e| AlgoError::DictionaryIo {
+            fs::read_to_string(phrases_ref).map_err(|e| OpenCcError::DictionaryIo {
                 path: PathBuf::from(phrases_ref),
                 source: e,
             })?;
