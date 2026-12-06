@@ -25,7 +25,6 @@ pub use builder::{
 pub use loader::{ensure_user_dictionaries_linked, load_lexicon_table, load_opencc_dict};
 pub use wal_writer::AsyncWalWriter;
 pub use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
-pub use waylan_importer::{LexiconSummaryService, load_auxiliary_dict};
 
 /// 按照多级搜索策略加载并构建辅助与混输词库管理器
 pub fn load_auxiliary_managers() -> (Arc<EnglishSuggestionManager>, Arc<SymbolSuggestionManager>) {
@@ -71,19 +70,5 @@ mod tests {
         ));
         apply_default_runtime_reload(&mut runtime);
         assert_eq!(runtime.core.engine.raw_input(), "");
-    }
-
-    #[test]
-    fn test_lexicon_summary_service() {
-        let sys_info = LexiconSummaryService::query_system_dict_info();
-        assert!(!sys_info.is_empty(), "系统词库信息不应为空");
-
-        let summary = LexiconSummaryService::new();
-        let user_count = summary.query_user_adaptive_entry_count();
-        let _ = user_count;
-
-        let aux = LexiconSummaryService::load_auxiliary_dict();
-        assert!(!aux.english_words.is_empty(), "内置英文单词应不为空");
-        assert!(!aux.symbols.is_empty(), "内置符号表情应不为空");
     }
 }

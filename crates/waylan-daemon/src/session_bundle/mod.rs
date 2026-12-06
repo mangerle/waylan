@@ -174,7 +174,8 @@ mod tests {
     use waylan_config::AppConfig;
     use waylan_core::VoiceConfig;
     use waylan_engine::{
-        ImeRuntime, algo_config_from_app, load_auxiliary_dict, load_lexicon_table, load_opencc_dict,
+        ImeRuntime, algo_config_from_app, load_auxiliary_managers, load_lexicon_table,
+        load_opencc_dict,
     };
 
     #[test]
@@ -193,9 +194,9 @@ mod tests {
 
     #[test]
     fn test_load_auxiliary_and_opencc_dict_fallback() {
-        let aux = load_auxiliary_dict();
-        assert!(!aux.english_words.is_empty(), "辅助词库应包含基础英文词条");
-        assert!(!aux.symbols.is_empty(), "辅助词库应包含基础符号映射");
+        let (eng, sym) = load_auxiliary_managers();
+        assert!(!eng.is_empty(), "辅助词库应包含基础英文词条");
+        assert!(!sym.is_empty(), "辅助词库应包含基础符号映射");
 
         let opencc = load_opencc_dict();
         assert!(!opencc.chars.is_empty(), "简繁词库应包含基础字符映射");
