@@ -328,13 +328,7 @@ impl ImeCoreSession {
                     (None, Some(s)) => s,
                     (None, None) => String::new(),
                 };
-                if !raw_before_commit.is_empty() && !final_text.is_empty() {
-                    self.last_commit_undo = Some(super::LastCommitUndoState {
-                        raw_pinyin: raw_before_commit,
-                        committed_text: final_text.clone(),
-                        committed_at: now,
-                    });
-                }
+                self.record_undo_snapshot(raw_before_commit, final_text.clone(), now);
                 ImeOutputAction::Commit(final_text)
             }
             ImeOutputAction::CommitPartial {
