@@ -7,17 +7,14 @@
 
 use crate::decoder::{
     DatPhraseMatcher, DecodeResult, LatticeOptions, MatcherOptions, PrismFsa, SyllableLattice,
-    score_phrase_match, to_positive_score,
+    score_phrase_match, to_positive_score_with_offset,
 };
 use crate::engine::AlgoEngine;
 use crate::pipeline::is_rare_ext_char_with_freq;
 use crate::types::{AlgoCandidate, CandidateTier, FuzzyConfig};
 use waylan_core::TypoCorrectionRules;
 
-/// 未开启模糊音时，模糊整词需领先当前精确最高分至少该阈值才触发兜底
-const FUZZY_FALLBACK_LEAD: i64 = 6_000;
-/// 模糊音兜底整词的最低静态词频门槛
-const FUZZY_FALLBACK_MIN_FREQ: u32 = 500;
+use crate::ranking_weights::RecallWeights;
 
 impl AlgoEngine {
     /// 纯简拼缩写与单声母/首音节单字兜底补全
@@ -135,12 +132,17 @@ impl AlgoEngine {
 
         let mut matches =
             DatPhraseMatcher::match_from(&fuzzy_lattice, 0, &self.resources.table, &matcher_opts);
+        let recall_weights: RecallWeights = self.config.ranking_weights.recall;
+        let offset = self
+            .config
+            .effective_decoder_weights()
+            .positive_score_offset;
         matches.retain(|m| {
             m.end == raw_input.len()
                 && m.syllable_count >= 2
                 && !m.is_exact_all
                 && !m.has_partial_tail
-                && m.freq >= FUZZY_FALLBACK_MIN_FREQ
+                && m.freq >= recall_weights.fuzzy_fallback_min_freq
         });
         if matches.is_empty() {
             return;
@@ -169,7 +171,7 @@ impl AlgoEngine {
         for m in matches {
             let m_score = score_phrase_match(&m, &self.config.scoring_weights);
             if let Some(exact_score) = best_exact_score
-                && m_score < exact_score.saturating_add(FUZZY_FALLBACK_LEAD)
+                && m_score < exact_score.saturating_add(recall_weights.fuzzy_fallback_lead)
             {
                 continue;
             }
@@ -179,7 +181,7 @@ impl AlgoEngine {
             out.push(AlgoCandidate {
                 text: m.word,
                 pinyin: m.matched_key.to_string(),
-                score: to_positive_score(m_score),
+                score: to_positive_score_with_offset(m_score, offset),
                 comment: Some(format!("({})", m.matched_key)),
                 tier: CandidateTier::RuleNormalization,
                 is_expandable: false,

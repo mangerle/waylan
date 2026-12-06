@@ -7,8 +7,7 @@
 //! - **核心优势**：排序逻辑可量化、可解释且支持基于 `eval_bench` 评测样本离线校准权重。
 //! - **代价与局限**：线性模型无法直接表达特征高阶交叉项，复杂语义仍依赖前端解码与 NNLM 重排。
 
-use serde::{Deserialize, Serialize};
-
+use crate::ranking_weights::RerankWeights;
 use crate::types::{AlgoCandidate, CandidateTier};
 
 /// 候选词 16 维重排特征向量
@@ -121,37 +120,6 @@ fn flag(cond: bool) -> f64 {
     if cond { 1.0 } else { 0.0 }
 }
 
-/// 16 维线性重排权重参数（支持序列化持久化与 Pairwise 训练校准）
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RerankWeights {
-    pub weights: [f64; 16],
-}
-
-impl Default for RerankWeights {
-    fn default() -> Self {
-        Self {
-            weights: [
-                2.5,  // coverage_ratio
-                3.0,  // is_full_coverage
-                6.0,  // is_exact_word
-                5.5,  // is_user_history
-                4.0,  // is_rule_norm
-                3.5,  // is_sentence
-                1.5,  // is_acronym
-                0.8,  // is_typo
-                -1.5, // is_partial
-                1.2,  // char_len_norm
-                1.8,  // base_score_norm
-                1.0,  // is_multi_char_phrase
-                0.4,  // has_english_mix
-                -0.6, // is_single_char
-                -1.2, // has_typo_comment
-                -0.8, // has_mixed_comment
-            ],
-        }
-    }
-}
-
 impl RerankWeights {
     /// 计算特征向量的线性综合得分
     #[inline]
@@ -195,15 +163,6 @@ impl RerankWeights {
 pub struct CandidateReranker;
 
 impl CandidateReranker {
-    /// 使用默认线性特征权重对非专名候选词执行综合评分校准
-    ///
-    /// 保留 `ProtectedEntity` 专名置顶与各档位原始语义标签，
-    /// 仅对普通候选在同一档位及全覆盖排序边界内注入多维线性特征增益。
-    pub fn rerank_with_default(raw_input: &str, candidates: &mut [AlgoCandidate]) {
-        let weights = RerankWeights::default();
-        Self::rerank_with_weights(raw_input, candidates, &weights);
-    }
-
     /// 使用指定线性权重校准候选词综合得分
     pub fn rerank_with_weights(
         raw_input: &str,
@@ -220,7 +179,7 @@ impl CandidateReranker {
             let feat = RerankFeatures::extract(raw_input, cand);
             let linear_score = weights.score(&feat);
             // 将线性特征分映射为温和但可区分的正向校准分，叠加到基础分之上
-            let scaled = (linear_score * 500.0).round() as i64;
+            let scaled = (linear_score * weights.score_scale).round() as i64;
             let adjusted = (cand.score as i64).saturating_add(scaled).max(1);
             cand.score = (adjusted as u64).min(u32::MAX as u64 / 4) as u32;
         }

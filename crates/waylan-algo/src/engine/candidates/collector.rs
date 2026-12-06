@@ -12,7 +12,7 @@ mod reranker;
 use crate::decoder::alias::is_habitual_alias_key;
 use crate::decoder::{
     BigramLanguageModel, DecodeResult, PhraseMatch, SyllableLattice, score_phrase_match,
-    to_positive_score,
+    to_positive_score_with_offset,
 };
 use crate::engine::AlgoEngine;
 use crate::pipeline::is_rare_ext_char_with_freq;
@@ -82,7 +82,11 @@ impl AlgoEngine {
         self.apply_user_and_context_boost(all_candidates);
 
         // 7. 基于多维特征线性重排器统一校准候选得分
-        reranker::CandidateReranker::rerank_with_default(raw_input, all_candidates);
+        reranker::CandidateReranker::rerank_with_weights(
+            raw_input,
+            all_candidates,
+            &self.config.ranking_weights.rerank,
+        );
     }
 
     /// 收集覆盖全输入的整词候选（精确整词、混简拼整词、半成品整词、容错整词）
@@ -124,7 +128,9 @@ impl AlgoEngine {
         raw_input: &str,
     ) -> Option<AlgoCandidate> {
         let (has_exact_anchor, has_positive_typo_word) = anchor_flags;
-        let mut weighted = score_phrase_match(pm, &self.config.scoring_weights);
+        let decoder_weights = self.config.effective_decoder_weights();
+        let recall_weights = &self.config.ranking_weights.recall;
+        let mut weighted = score_phrase_match(pm, &decoder_weights.to_scoring_weights());
         if let Some(prev) = self.composition.last_commit_context() {
             let bigram_bonus = self
                 .resources
@@ -133,7 +139,7 @@ impl AlgoEngine {
                 .unwrap_or_else(|| BigramLanguageModel::estimate_bigram_affinity(prev, &pm.word));
             weighted = weighted.saturating_add(bigram_bonus);
         }
-        let score = to_positive_score(weighted);
+        let score = to_positive_score_with_offset(weighted, decoder_weights.positive_score_offset);
 
         let (tier, comment) = if pm.is_exact_all {
             (CandidateTier::ExactWord, None)
@@ -141,7 +147,10 @@ impl AlgoEngine {
             // 物理按键纠错：使用空字符串标记延迟格式化，避免在 Top-N 截断前分配大量注音字符串
             (CandidateTier::TypoCorrection, Some(String::new()))
         } else if pm.has_initial {
-            let tier = if pm.has_partial_tail && has_positive_typo_word && score <= 100 {
+            let tier = if pm.has_partial_tail
+                && has_positive_typo_word
+                && score <= recall_weights.weak_score_threshold
+            {
                 CandidateTier::PrefixPartial
             } else {
                 CandidateTier::SentenceViterbi
@@ -154,9 +163,10 @@ impl AlgoEngine {
             };
             (tier, comment)
         } else if pm.has_partial_tail {
-            // 同时包含半成品补全与模糊音/规则归一等额外非精确转换（edge_cost > 110）的复合猜测路径降档处理，
+            // 同时包含半成品补全与模糊音/规则归一等额外非精确转换的复合猜测路径降档处理，
             // 避免类似 zhe'g 下“责怪”压过精确全覆盖简拼词“这跟/这根”。
-            let tier = if has_exact_anchor || pm.edge_cost > 110 {
+            let tier = if has_exact_anchor || pm.edge_cost > recall_weights.high_edge_cost_threshold
+            {
                 CandidateTier::PrefixPartial
             } else {
                 CandidateTier::SentenceViterbi
@@ -199,17 +209,22 @@ impl AlgoEngine {
             .whole_words
             .iter()
             .any(|m| m.typo_count > 0 && score_phrase_match(m, &self.config.scoring_weights) > 0);
+        let offset = self
+            .config
+            .effective_decoder_weights()
+            .positive_score_offset;
+        let weak_threshold = self.config.ranking_weights.recall.weak_score_threshold;
         for sent in &decode.sentences {
             if sent.typo_count > 0 && has_clean_anchor {
                 continue;
             }
-            let base_score = to_positive_score(sent.score);
+            let base_score = to_positive_score_with_offset(sent.score, offset);
             let tier = if sent.typo_count > 0 {
                 CandidateTier::TypoCorrection
             } else if sent.has_initial
                 && sent.has_partial_tail
                 && has_positive_typo_word
-                && base_score <= 100
+                && base_score <= weak_threshold
             {
                 CandidateTier::PrefixPartial
             } else {
@@ -245,7 +260,7 @@ impl AlgoEngine {
                 continue;
             }
             // 句首词段属于部分覆盖候选，统一归入 PrefixPartial，由管线在全覆盖排序后进行第 2 位结构化编排
-            let head_score = to_positive_score(head.score);
+            let head_score = to_positive_score_with_offset(head.score, offset);
             let head_slice = raw_input.get(..head.consumed_len).unwrap_or(raw_input);
             let comment = if is_pinyin_different_from_raw(&head.pinyin, head_slice) {
                 Some(format!("({})", head.pinyin))
@@ -306,7 +321,16 @@ impl AlgoEngine {
         let prev_ctx = self.composition.last_commit_context();
         let active_app = self.active_app.as_deref();
         let raw_input = self.composition.as_str();
-        let scale = self.config.scoring_weights.user_boost_scale_permille as u64;
+        let scale = self
+            .config
+            .effective_decoder_weights()
+            .user_boost_scale_permille as u64;
+        let non_exact_divisor = self
+            .config
+            .ranking_weights
+            .recall
+            .non_exact_user_boost_divisor
+            .max(1);
 
         for cand in candidates.iter_mut() {
             let before = cand.score;
@@ -320,7 +344,7 @@ impl AlgoEngine {
                     CandidateTier::Acronym | CandidateTier::TypoCorrection
                 )
             {
-                scaled_delta /= 4;
+                scaled_delta /= non_exact_divisor;
             }
             cand.score = before.saturating_add(scaled_delta);
             if scaled_delta > 0

@@ -411,7 +411,7 @@ fn advance_beam(
                 start_pos: pos,
                 table: ctx.table,
                 options: &ctx.options.matcher_options,
-                weights: &ctx.options.weights,
+                weights: &ctx.options.decoder_weights,
                 keep_start_extras: pos == ctx.start_pos,
             });
         ws.pos_max_reach[pos] = reach;
@@ -431,7 +431,7 @@ fn advance_beam(
 
         if pos == ctx.start_pos && !fallback_mode {
             collect_start_matches(&matches, len, whole_words, prefix_word_matches, true);
-            rank_and_truncate_matches(&mut matches, &ctx.options.weights);
+            rank_and_truncate_matches(&mut matches, &ctx.options.decoder_weights);
         }
 
         ws.spans_by_pos[pos] = matches;

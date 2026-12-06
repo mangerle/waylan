@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::matcher::{MatcherOptions, PhraseMatch};
 use super::weights::ScoringWeights;
+use crate::ranking_weights::DecoderWeights;
 
 /// 束搜索逐位置剪枝零分配复用缓冲区（跨位置清零复用容量，避免每次位置剪枝产生堆分配）
 #[derive(Debug, Default)]
@@ -101,8 +102,10 @@ pub struct BeamDecodeOptions<'a> {
     pub max_sentences: usize,
     /// DAT 词组匹配选项
     pub matcher_options: MatcherOptions,
-    /// 评分权重
+    /// 评分权重（5 维可训练超参，向后兼容字段）
     pub weights: ScoringWeights,
+    /// 阶段一完整解码权重（由引擎通过 `effective_decoder_weights` 注入）
+    pub decoder_weights: DecoderWeights,
     /// 当前评估时间戳（秒），用于词对时间衰减计算
     pub eval_ts: u64,
     /// 上一轮上屏历史词（为句首第一个词提供 Bigram 与用户词对上下文）
@@ -123,6 +126,7 @@ impl Default for BeamDecodeOptions<'_> {
             max_sentences: 8,
             matcher_options: MatcherOptions::default(),
             weights: ScoringWeights::default(),
+            decoder_weights: DecoderWeights::default(),
             eval_ts: 0,
             last_commit_context: None,
             active_app: None,

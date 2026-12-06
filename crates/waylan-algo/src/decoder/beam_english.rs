@@ -18,8 +18,7 @@ use crate::syllables::{
     is_valid_syllable,
 };
 
-/// 词典中判定为高频技术词的最低词频阈值（由 `aux.dict.bin` 词频数据驱动）
-const TECH_WORD_MIN_FREQ: u32 = 70_000;
+use crate::ranking_weights::DecoderWeights;
 
 /// 连续 ASCII 字母段的全拼可切分性与双向音节边界预计算缓存
 ///
@@ -266,12 +265,13 @@ pub(super) fn append_english_lexicon_edges(
     if eng.is_empty() {
         return;
     }
+    let tech_word_min_freq = DecoderWeights::default().tech_word_min_freq;
     eng.for_each_exact_prefix(
         &lattice.raw[pos..],
         2,
         24,
         |orig_word, eng_freq, byte_len| {
-            let is_tech = eng_freq >= TECH_WORD_MIN_FREQ;
+            let is_tech = eng_freq >= tech_word_min_freq;
             if byte_len < 3 && !is_tech {
                 return;
             }

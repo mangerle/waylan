@@ -9,7 +9,8 @@ use super::beam::{BeamWorkspace, InitContext, collect_start_matches};
 use super::beam_cache::{IncrementalBeamCache, MAX_PHRASE_SPAN_BYTES, merge_crossing_matches};
 use super::beam_english::{AlphaRunPinyinCache, append_english_lexicon_edges};
 use super::beam_scoring::{
-    compute_edge_penalty, fnv1a_word_hash, mix_hash, rank_and_truncate_matches, unigram_log_score,
+    compute_edge_penalty, fnv1a_word_hash, mix_hash, rank_and_truncate_matches,
+    unigram_log_score_with_scale,
 };
 use super::beam_types::{ArenaNode, BeamDecodeOptions, BeamState};
 use super::language_model::BigramLanguageModel;
@@ -17,9 +18,6 @@ use super::matcher::{DatPhraseMatcher, PhraseMatch, RankedMatchParams};
 use crate::custom_phrase::EnglishSuggestionManager;
 use crate::table::LexiconTable;
 use crate::user_adaptive::UserAdaptiveModel;
-
-/// 无分隔符连续英文拆分惩罚（防止 `cloudflare`、`github`、`swiftui` 等被拆成多个短英文词）
-const CONSECUTIVE_ENGLISH_SPLIT_PENALTY: i64 = 18_000;
 
 /// 单位置束搜索状态扩展上下文
 pub(super) struct ExpandContext<'a> {
@@ -117,7 +115,7 @@ fn replay_bridge_position(
                 start_pos: pos,
                 table: env.ctx.table,
                 options: &env.ctx.options.matcher_options,
-                weights: &env.ctx.options.weights,
+                weights: &env.ctx.options.decoder_weights,
                 keep_start_extras: pos == env.ctx.start_pos,
             });
         ws.pos_max_reach[pos] = reach;
@@ -130,7 +128,7 @@ fn replay_bridge_position(
         );
         if pos == env.ctx.start_pos {
             collect_start_matches(&fresh, len, whole_words, prefix_word_matches, true);
-            rank_and_truncate_matches(&mut fresh, &env.ctx.options.weights);
+            rank_and_truncate_matches(&mut fresh, &env.ctx.options.decoder_weights);
         }
         merge_crossing_matches(&mut ws.spans_by_pos[pos], fresh, env.freeze_pos);
     } else if pos == env.ctx.start_pos {
@@ -263,7 +261,7 @@ fn compute_transition_score(
         (last_word, state.last_word_id),
         (&pm.word, pm.word_id, char_len),
         edge.curr_unigram,
-        (ctx.table, &ctx.options.weights),
+        (ctx.table, &ctx.options.decoder_weights),
     );
     let pair_boost = ctx
         .adaptive
@@ -278,7 +276,7 @@ fn compute_transition_score(
         && next_has_initial
         && !(pm.typo_count > 0 && pm.has_initial)
     {
-        super::beam_scoring::TYPO_INITIAL_COMPOUND_PENALTY
+        ctx.options.decoder_weights.typo_initial_compound_penalty
     } else {
         0
     };
@@ -287,13 +285,15 @@ fn compute_transition_score(
     let edge_multi_units = pm.typo_count.saturating_sub(1) as i64;
     let next_multi_units = next_typo.saturating_sub(1) as i64;
     let delta_multi_units = (next_multi_units - prev_multi_units - edge_multi_units).max(0);
-    let multi_typo_penalty = delta_multi_units * super::beam_scoring::MULTI_TYPO_PENALTY;
+    let multi_typo_penalty = delta_multi_units * ctx.options.decoder_weights.multi_typo_penalty;
     let split_eng_penalty = if state.last_was_english
         && pm.is_english
         && pos > 0
         && ctx.raw_input.as_bytes().get(pos - 1) != Some(&b'\'')
     {
-        CONSECUTIVE_ENGLISH_SPLIT_PENALTY
+        ctx.options
+            .decoder_weights
+            .consecutive_english_split_penalty
     } else {
         0
     };
@@ -400,10 +400,13 @@ fn precompute_position_edges(
             .map(|m| UserAdaptiveModel::app_affinity_boost_in_map(m, &pm.word, ctx.options.eval_ts))
             .unwrap_or(0);
         edges.push(Some(PrecomputedEdge {
-            curr_unigram: unigram_log_score(pm.freq),
+            curr_unigram: unigram_log_score_with_scale(
+                pm.freq,
+                ctx.options.decoder_weights.unigram_log_scale,
+            ),
             app_boost,
             neg_penalty: compute_adaptive_neg_penalty(ctx, pos, pm.end, pm),
-            edge_penalty: compute_edge_penalty(pm, &ctx.options.weights),
+            edge_penalty: compute_edge_penalty(pm, &ctx.options.decoder_weights),
             ctx_extras: compute_context_extras(pos, pm, ctx),
             domain_english_bias: if pm.is_english { domain_eng_bias } else { 0 },
             word_hash: fnv1a_word_hash(&pm.word),

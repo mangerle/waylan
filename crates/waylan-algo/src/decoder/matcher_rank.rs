@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::beam_scoring::{RawScoreParams, compute_raw_match_score};
-use super::weights::ScoringWeights;
+use crate::ranking_weights::DecoderWeights;
 use crate::table::CompactMmapLexicon;
 
 /// 词组匹配结果边（供束搜索解码器消费）
@@ -82,7 +82,7 @@ pub(super) struct RawPhraseMatch {
 }
 
 #[inline]
-pub(super) fn score_raw_match(m: &RawPhraseMatch, weights: &ScoringWeights) -> i64 {
+pub(super) fn score_raw_match(m: &RawPhraseMatch, weights: &DecoderWeights) -> i64 {
     compute_raw_match_score(
         RawScoreParams {
             freq: m.freq,
@@ -101,7 +101,7 @@ pub(super) fn filter_and_truncate_raw_matches(
     raw: &mut Vec<RawPhraseMatch>,
     start_pos: usize,
     target_len: usize,
-    weights: &ScoringWeights,
+    weights: &DecoderWeights,
     keep_start_extras: bool,
 ) {
     // 常规输入（<= 63 字节）使用栈上 u64 位图完成 O(1) 零堆分配判定；超长输入回退布尔表

@@ -14,9 +14,9 @@ pub use super::matcher_rank::{MatcherOptions, PhraseMatch};
 use super::matcher_rank::{
     RawPhraseMatch, filter_and_truncate_raw_matches, materialize_raw_matches,
 };
-use super::weights::ScoringWeights;
 use crate::dat::{DatCursor, DatReader, InlineBranchSyllable};
 use crate::pipeline::is_rare_ext_char_with_freq;
+use crate::ranking_weights::DecoderWeights;
 use crate::table::{CompactMmapLexicon, LexiconTable};
 
 /// 基于 DAT 与内存词表的统一词组匹配器
@@ -55,7 +55,7 @@ pub(super) struct RankedMatchParams<'a> {
     pub(super) start_pos: usize,
     pub(super) table: &'a LexiconTable,
     pub(super) options: &'a MatcherOptions,
-    pub(super) weights: &'a ScoringWeights,
+    pub(super) weights: &'a DecoderWeights,
     pub(super) keep_start_extras: bool,
 }
 

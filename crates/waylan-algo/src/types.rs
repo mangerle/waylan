@@ -1,4 +1,5 @@
 use crate::decoder::ScoringWeights;
+use crate::ranking_weights::{DecoderWeights, RankingWeightsProfile};
 use serde::{Deserialize, Serialize};
 use waylan_core::{FuzzyPinyinRules, TypoCorrectionRules};
 
@@ -11,7 +12,7 @@ pub type FuzzyConfig = FuzzyPinyinRules;
 /// - **实现初衷**：采用参数对象模式统一收敛算法核心的各项开关与阈值，防止多参数平铺。
 /// - **核心优势**：字段明确，具备标准 Default 实现，支持序列化并与配置文件无缝对接。
 /// - **代价与局限**：新增细分配置项需扩展结构体，需保持与外层 config.toml 映射一致。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AlgoConfig {
     /// 单页候选词数量（默认 7）
@@ -43,6 +44,9 @@ pub struct AlgoConfig {
     /// 可训练的语言模型与排序特征权重参数
     #[serde(default)]
     pub scoring_weights: ScoringWeights,
+    /// 四阶段候选排序统一权重配置全集
+    #[serde(default)]
+    pub ranking_weights: RankingWeightsProfile,
     /// 模糊音配置
     pub fuzzy: FuzzyConfig,
     /// 拼音纠错规则配置
@@ -74,11 +78,23 @@ impl Default for AlgoConfig {
             enable_acronym: true,
             enable_emoji_suggest: true,
             scoring_weights: ScoringWeights::default(),
+            ranking_weights: RankingWeightsProfile::default(),
             fuzzy: FuzzyConfig::default(),
             typo_rules: TypoCorrectionRules::default(),
             auto_pangu_spacing: false,
             pangu_digit_spacing: waylan_core::DigitCjkSpacing::default(),
         }
+    }
+}
+
+impl AlgoConfig {
+    /// 获取生效的阶段一解码权重（兼容外部通过 `scoring_weights` 注入的 5 维训练超参）
+    pub fn effective_decoder_weights(&self) -> DecoderWeights {
+        let mut dw = self.ranking_weights.decoder;
+        if self.scoring_weights != ScoringWeights::default() {
+            dw.apply_scoring_weights(&self.scoring_weights);
+        }
+        dw
     }
 }
 

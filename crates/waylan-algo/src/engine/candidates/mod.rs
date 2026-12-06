@@ -109,6 +109,7 @@ impl AlgoEngine {
                 filter_rare_ext_chars: self.config.filter_rare_ext_chars,
             },
             weights: self.config.scoring_weights,
+            decoder_weights: self.config.effective_decoder_weights(),
             eval_ts: self.adaptive.last_timestamp,
             last_commit_context: self
                 .composition

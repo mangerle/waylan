@@ -45,7 +45,12 @@ impl AlgoEngine {
             && let Some(emoji_cand) =
                 suggest_emoji_candidate(raw_input, candidates, &self.resources.symbol_suggester)
         {
-            let insert_pos = 2.min(candidates.len());
+            let insert_pos = self
+                .config
+                .ranking_weights
+                .pipeline
+                .emoji_slot_index
+                .min(candidates.len());
             candidates.insert(insert_pos, emoji_cand);
         }
     }
@@ -140,6 +145,7 @@ impl AlgoEngine {
         candidates: &mut Vec<AlgoCandidate>,
         prefix_items: Vec<AlgoCandidate>,
         total_syls: usize,
+        full_word_keep: usize,
     ) {
         let full_len_count = candidates
             .iter()
@@ -147,7 +153,9 @@ impl AlgoEngine {
                 c.tier != CandidateTier::PrefixPartial && c.text.chars().count() >= total_syls
             })
             .count();
-        let keep_count = full_len_count.clamp(3, 3).min(candidates.len());
+        let keep_count = full_len_count
+            .clamp(full_word_keep, full_word_keep)
+            .min(candidates.len());
 
         let mut injected = Vec::with_capacity(candidates.len() + prefix_items.len());
         injected.extend(candidates.drain(..keep_count));
@@ -185,7 +193,15 @@ impl AlgoEngine {
         prefix_items.extend(self.extract_prefix_2_candidates(raw_input, best_units));
 
         if !prefix_items.is_empty() {
-            Self::blend_prefix_candidates(candidates, prefix_items, best_units.len());
+            Self::blend_prefix_candidates(
+                candidates,
+                prefix_items,
+                best_units.len(),
+                self.config
+                    .ranking_weights
+                    .pipeline
+                    .prefix_blend_full_word_keep,
+            );
         }
     }
 

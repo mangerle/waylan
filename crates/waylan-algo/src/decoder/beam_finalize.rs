@@ -6,13 +6,13 @@
 //! - **核心优势**：结果汇总与句首词段构造职责内聚，便于独立调整排序与去重策略。
 //! - **代价与局限**：依赖 `ArenaNode` 与 `spans_by_pos` 引用切片完成路径重建。
 
-use super::beam_scoring::score_phrase_match;
+use super::beam_scoring::score_phrase_match_with_decoder;
 use super::beam_types::{
     ArenaNode, BeamDecodeOptions, BeamState, DecodeResult, DecodedSentence, SentenceHeadSegment,
 };
 use super::lattice::SyllableLattice;
 use super::matcher::PhraseMatch;
-use super::weights::ScoringWeights;
+use crate::ranking_weights::DecoderWeights;
 
 /// 解码终态汇总上下文
 pub(super) struct FinalizeContext<'a> {
@@ -35,23 +35,26 @@ pub(super) fn finalize_decode_result(
     mut matches: StartEdgeMatches,
 ) -> DecodeResult {
     let sentences = collect_decoded_sentences(ctx);
-    let weights = &ctx.options.weights;
+    let weights = &ctx.options.decoder_weights;
 
     matches.whole_words.sort_by(|a, b| {
         b.is_exact_all
             .cmp(&a.is_exact_all)
             .then_with(|| a.typo_count.cmp(&b.typo_count))
             .then_with(|| a.has_initial.cmp(&b.has_initial))
-            .then_with(|| score_phrase_match(b, weights).cmp(&score_phrase_match(a, weights)))
+            .then_with(|| {
+                score_phrase_match_with_decoder(b, weights)
+                    .cmp(&score_phrase_match_with_decoder(a, weights))
+            })
     });
     dedup_phrase_matches(&mut matches.whole_words);
     matches
         .whole_words
-        .sort_by_key(|a| std::cmp::Reverse(score_phrase_match(a, weights)));
+        .sort_by_key(|a| std::cmp::Reverse(score_phrase_match_with_decoder(a, weights)));
 
     matches
         .prefix_word_matches
-        .sort_by_key(|a| std::cmp::Reverse(score_phrase_match(a, weights)));
+        .sort_by_key(|a| std::cmp::Reverse(score_phrase_match_with_decoder(a, weights)));
     let prefix_heads = build_prefix_heads(&sentences, &matches.prefix_word_matches, weights);
 
     // 预编辑文本属于用户输入击键序列的视觉切分回显，唯一且排他性地由音节格依据原始按键切分产出，
@@ -135,7 +138,7 @@ fn collect_decoded_sentences(ctx: &FinalizeContext<'_>) -> Vec<DecodedSentence> 
 fn build_prefix_heads(
     sentences: &[DecodedSentence],
     prefix_word_matches: &[PhraseMatch],
-    weights: &ScoringWeights,
+    weights: &DecoderWeights,
 ) -> Vec<SentenceHeadSegment> {
     let mut heads = Vec::with_capacity(4);
     if let Some(best) = sentences.first()
@@ -157,7 +160,7 @@ fn build_prefix_heads(
             text: pm.word.clone(),
             pinyin: pm.matched_key.to_string(),
             consumed_len: pm.end,
-            score: score_phrase_match(pm, weights),
+            score: score_phrase_match_with_decoder(pm, weights),
         });
         if heads.len() >= 3 {
             break;

@@ -32,7 +32,9 @@ pub use beam::{
     BeamDecodeOptions, DecodeResult, DecodedSentence, PositionalBeamDecoder, SentenceHeadSegment,
 };
 pub use beam_cache::{IncrementalBeamCache, compute_decode_config_sig};
-pub use beam_scoring::{score_phrase_match, to_positive_score, unigram_log_score};
+pub use beam_scoring::{
+    score_phrase_match, to_positive_score, to_positive_score_with_offset, unigram_log_score,
+};
 pub use fsa::PrismFsa;
 pub use fuzzy::PrismFuzzy;
 pub use language_model::BigramLanguageModel;

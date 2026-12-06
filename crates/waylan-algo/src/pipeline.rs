@@ -48,7 +48,13 @@ pub fn has_illegal_syllable(input: &str) -> bool {
 /// 2. 候选列表中必须实际存在混拼候选（`SentenceViterbi` 且非纠错、带有非一致拼音注音）；
 /// 3. 候选列表中必须存在单次纠错候选（`TypoCorrection` 且 `typo_count == 1`）；
 /// 4. 单次纠错候选的最佳得分必须高于混拼候选的最佳得分。
-fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str>) -> bool {
+use crate::ranking_weights::PipelineWeights;
+
+fn should_boost_single_typo(
+    candidates: &[AlgoCandidate],
+    raw_input: Option<&str>,
+    weights: &PipelineWeights,
+) -> bool {
     let Some(input) = raw_input else {
         return false;
     };
@@ -78,12 +84,13 @@ fn should_boost_single_typo(candidates: &[AlgoCandidate], raw_input: Option<&str
     };
 
     if has_illegal_syllable(input) {
-        // 要求至少领先 1,000 分，避免中英混输合法句（如含 review）被 170 分误差的中文纠错抢位
-        typo_score > mixed_score.saturating_add(1_000)
+        // 要求至少领先阈值，避免中英混输合法句（如含 review）被微小误差的中文纠错抢位
+        typo_score > mixed_score.saturating_add(weights.single_typo_lead_threshold)
     } else {
         // 合法全拼（如 nihaao -> ni'ha'ao 或 yingai -> yin'gai）下，若不存在精确整词且 1-edit 纠错
-        // 显著碾压低分拆字/模糊句 20,000+ 分（如 你好 vs 你哈奥、应该 vs 因该），同样允许提权
-        !has_exact_word && typo_score >= mixed_score.saturating_add(20_000)
+        // 显著碾压低分拆字/模糊句（默认 20,000+ 分），同样允许提权
+        !has_exact_word
+            && typo_score >= mixed_score.saturating_add(weights.single_typo_override_threshold)
     }
 }
 
@@ -292,7 +299,8 @@ impl CandidatePipeline {
         //    先以 O(N) 部分选择保留前 160 条高价值候选，避免对全部长尾候选执行 O(N log N) 全量排序
         const MAX_PRE_OPENCC_CANDIDATES: usize = 160;
         const MAX_PUBLISHED_CANDIDATES: usize = 120;
-        let enable_typo_boost = should_boost_single_typo(&candidates, raw_input);
+        let enable_typo_boost =
+            should_boost_single_typo(&candidates, raw_input, &config.ranking_weights.pipeline);
         CandidateRanker::partial_select_top(
             &mut candidates,
             enable_typo_boost,
