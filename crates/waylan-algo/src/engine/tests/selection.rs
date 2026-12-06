@@ -81,10 +81,17 @@ fn test_compute_consumed_len_mismatch_break() {
 
 #[test]
 fn test_custom_phrase_traditional_conversion() {
+    let mut builder = crate::opencc::OpenCcDictBuilder::new();
+    builder.insert_char_mapping('测', vec!['測']);
+    builder.insert_char_mapping('试', vec!['試']);
+    builder.insert_char_mapping('语', vec!['語']);
+    let opencc_dict = std::sync::Arc::new(builder.build());
+
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig {
         traditional_chinese: true,
         ..Default::default()
     });
+    engine.resources.set_opencc_dict(opencc_dict);
     engine
         .resources
         .custom_phrases

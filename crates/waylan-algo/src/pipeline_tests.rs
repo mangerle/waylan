@@ -17,6 +17,14 @@ fn test_deduplicate() {
 
 #[test]
 fn test_traditional_conversion() {
+    let mut builder = crate::opencc::OpenCcDictBuilder::new();
+    builder.insert_char_mapping('国', vec!['國']);
+    builder.insert_char_mapping('发', vec!['發', '髮']);
+    builder.insert_phrase_mapping("头发".to_string(), "頭髮".to_string());
+    builder.insert_phrase_mapping("发展".to_string(), "發展".to_string());
+    builder.insert_phrase_mapping("皇后".to_string(), "皇后".to_string());
+    let dict = builder.build();
+
     let raw = vec![
         AlgoCandidate::new("中国", "zhong'guo", 10_000),
         AlgoCandidate::new("头发", "tou'fa", 9_000),
@@ -29,7 +37,7 @@ fn test_traditional_conversion() {
         ..Default::default()
     };
 
-    let result = CandidatePipeline::process(raw, &config, 0);
+    let result = CandidatePipeline::process_with_opencc(raw, &config, 0, Some(&dict));
     assert_eq!(result[0].text, "中國");
     assert_eq!(result[1].text, "頭髮");
     assert_eq!(result[2].text, "發展");

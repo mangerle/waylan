@@ -80,11 +80,11 @@ impl LexiconResources {
         self.opencc_dict = Some(dict);
     }
 
-    /// 获取简繁转换词典（优先返回已显式注入的实例，否则回退至全局默认词典）
+    /// 获取简繁转换词典（优先返回已显式注入的实例，否则回退至静态空词典）
     pub fn opencc_dict(&self) -> &OpenCcDict {
         match &self.opencc_dict {
             Some(dict) => dict.as_ref(),
-            None => OpenCcDict::global_ref(),
+            None => OpenCcDict::empty_ref(),
         }
     }
 

@@ -308,12 +308,10 @@ impl CandidatePipeline {
         );
 
         // 3. 简繁体转换（基于 STPhrases 正向最大匹配 FMM + STCharacters 单字表及一简多繁展开）
-        if config.traditional_chinese {
-            if let Some(dict) = opencc {
-                dict.convert_candidates(&mut candidates);
-            } else {
-                OpenCcDict::global().convert_candidates(&mut candidates);
-            }
+        if config.traditional_chinese
+            && let Some(dict) = opencc
+        {
+            dict.convert_candidates(&mut candidates);
         }
         CandidateRanker::rank(&mut candidates, enable_typo_boost);
 

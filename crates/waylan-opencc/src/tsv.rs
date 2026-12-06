@@ -1,4 +1,4 @@
-use super::OpenCcDict;
+use super::{OpenCcDict, OpenCcDictBuilder};
 use crate::error::OpenCcError;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,14 +30,14 @@ impl OpenCcTsvParser {
                 source: e,
             })?;
 
-        let mut dict = OpenCcDict::new();
-        Self::parse_characters_tsv(&mut dict, &chars_content);
-        Self::parse_phrases_tsv(&mut dict, &phrases_content);
-        Ok(dict)
+        let mut builder = OpenCcDictBuilder::new();
+        Self::parse_characters_tsv(&mut builder, &chars_content);
+        Self::parse_phrases_tsv(&mut builder, &phrases_content);
+        Ok(builder.build())
     }
 
     /// 解析 `STCharacters.txt` 格式内容（每行：`简体字\t繁体1 [繁体2 ...]`）
-    pub fn parse_characters_tsv(dict: &mut OpenCcDict, content: &str) {
+    pub fn parse_characters_tsv(builder: &mut OpenCcDictBuilder, content: &str) {
         for line in content.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -64,12 +64,12 @@ impl OpenCcTsvParser {
                     trad_list.push(tc);
                 }
             }
-            dict.insert_char_mapping(simp_ch, trad_list);
+            builder.insert_char_mapping(simp_ch, trad_list);
         }
     }
 
     /// 解析 `STPhrases.txt` 格式内容（每行：`简体短语\t繁体短语1 [繁体短语2 ...]`）
-    pub fn parse_phrases_tsv(dict: &mut OpenCcDict, content: &str) {
+    pub fn parse_phrases_tsv(builder: &mut OpenCcDictBuilder, content: &str) {
         for line in content.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -83,7 +83,7 @@ impl OpenCcTsvParser {
                 continue;
             };
             if !simp.is_empty() && !first_trad.is_empty() {
-                dict.insert_phrase_mapping(simp.to_string(), first_trad.to_string());
+                builder.insert_phrase_mapping(simp.to_string(), first_trad.to_string());
             }
         }
     }

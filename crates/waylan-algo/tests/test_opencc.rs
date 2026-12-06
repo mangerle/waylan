@@ -1,10 +1,20 @@
-use std::fs;
+use std::path::Path;
 use waylan_algo::types::AlgoCandidate;
-use waylan_opencc::OpenCcDict;
+use waylan_opencc::{OpenCcDict, OpenCcDictBuilder};
+
+fn load_workspace_opencc_dict() -> OpenCcDict {
+    let dir = if Path::new("../../data/dicts/8_opencc").exists() {
+        Path::new("../../data/dicts/8_opencc")
+    } else {
+        Path::new("data/dicts/8_opencc")
+    };
+    OpenCcDict::from_tsv_files(dir.join("STCharacters.txt"), dir.join("STPhrases.txt"))
+        .expect("应能从工作区 TSV 源文件加载 OpenCC 词库")
+}
 
 #[test]
 fn test_fmm_disambiguation_phrases_and_chars() {
-    let dict = OpenCcDict::global();
+    let dict = load_workspace_opencc_dict();
 
     // 一简对多繁词组消歧验证
     assert_eq!(dict.convert_text("头发"), "頭髮");
@@ -21,7 +31,7 @@ fn test_fmm_disambiguation_phrases_and_chars() {
 
 #[test]
 fn test_single_char_multi_traditional_expansion() {
-    let dict = OpenCcDict::global();
+    let dict = load_workspace_opencc_dict();
     let mut cands = vec![
         AlgoCandidate::new("头发", "tou'fa", 1000),
         AlgoCandidate::new("发", "fa", 800),
@@ -39,21 +49,22 @@ fn test_single_char_multi_traditional_expansion() {
 
 #[test]
 fn test_opencc_binary_save_and_load_roundtrip() {
-    let mut dict = OpenCcDict::new();
-    dict.insert_char_mapping('发', vec!['發', '髮']);
-    dict.insert_char_mapping('和', vec!['和']);
-    dict.insert_char_mapping('的', vec!['的']);
-    dict.insert_phrase_mapping("头发".to_string(), "頭髮".to_string());
-    dict.insert_phrase_mapping("牛肉面".to_string(), "牛肉麪".to_string());
-    dict.insert_phrase_mapping("皇后".to_string(), "皇后".to_string());
-    dict.insert_phrase_mapping("手表".to_string(), "手錶".to_string());
-    let temp_path = std::env::temp_dir().join("waylan_test_opencc.dict.bin");
+    let mut builder = OpenCcDictBuilder::new();
+    builder.insert_char_mapping('发', vec!['發', '髮']);
+    builder.insert_char_mapping('和', vec!['和']);
+    builder.insert_char_mapping('的', vec!['的']);
+    builder.insert_phrase_mapping("头发".to_string(), "頭髮".to_string());
+    builder.insert_phrase_mapping("牛肉面".to_string(), "牛肉麪".to_string());
+    builder.insert_phrase_mapping("皇后".to_string(), "皇后".to_string());
+    builder.insert_phrase_mapping("手表".to_string(), "手錶".to_string());
+    let dict = builder.build();
+
+    let dir = tempfile::tempdir().expect("创建临时测试目录失败");
+    let temp_path = dir.path().join("waylan_test_opencc.dict.bin");
     dict.save_to_file(&temp_path)
         .expect("保存简繁二进制词库应成功");
 
     let loaded = OpenCcDict::load_from_file(&temp_path).expect("加载简繁二进制词库应成功");
     assert_eq!(loaded.convert_text("头发和牛肉面"), "頭髮和牛肉麪");
     assert_eq!(loaded.convert_text("皇后的手表"), "皇后的手錶");
-
-    let _ = fs::remove_file(&temp_path);
 }

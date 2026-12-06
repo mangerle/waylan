@@ -105,6 +105,27 @@ struct OpenccPhraseParseParams<'a> {
     path_ref: &'a Path,
 }
 
+/// 从构建期短语映射表编译生成紧凑有序短语表
+pub(super) fn build_compact_phrase_table(phrases: &HashMap<String, String>) -> CompactPhraseTable {
+    if phrases.is_empty() {
+        return CompactPhraseTable::default();
+    }
+    let mut sorted_phrases: Vec<(&String, &String)> = phrases.iter().collect();
+    sorted_phrases.sort_by(|a, b| a.0.cmp(b.0));
+
+    let mut pool = OpenCcStringPool::default();
+    let mut records = Vec::with_capacity(sorted_phrases.len());
+    for (simp, trad) in sorted_phrases {
+        let (s_off, s_len) = pool.intern(simp);
+        let (t_off, t_len) = pool.intern(trad);
+        records.push((s_off, s_len, t_off, t_len));
+    }
+    CompactPhraseTable {
+        records,
+        pool: pool.pool,
+    }
+}
+
 impl OpenCcDict {
     /// 整理有序单字记录条目
     fn build_char_records(&self, pool: &mut OpenCcStringPool) -> Vec<(u32, u32, u16)> {
@@ -123,25 +144,13 @@ impl OpenCcDict {
 
     /// 整理有序短语记录条目
     fn build_phrase_records(&self, pool: &mut OpenCcStringPool) -> Vec<(u32, u16, u32, u16)> {
-        let mut phrase_records = Vec::new();
-        if !self.phrases.is_empty() {
-            let mut sorted_phrases: Vec<(&String, &String)> = self.phrases.iter().collect();
-            sorted_phrases.sort_by(|a, b| a.0.cmp(b.0));
-            phrase_records.reserve(sorted_phrases.len());
-            for (simp, trad) in sorted_phrases {
-                let (s_off, s_len) = pool.intern(simp);
-                let (t_off, t_len) = pool.intern(trad);
-                phrase_records.push((s_off, s_len, t_off, t_len));
-            }
-        } else if let Some(ref compact) = self.compact_phrases {
-            phrase_records.reserve(compact.records.len());
-            for &(s_off, s_len, t_off, t_len) in &compact.records {
-                let s_str = compact.resolve_str(s_off, s_len);
-                let t_str = compact.resolve_str(t_off, t_len);
-                let (ns_off, ns_len) = pool.intern(s_str);
-                let (nt_off, nt_len) = pool.intern(t_str);
-                phrase_records.push((ns_off, ns_len, nt_off, nt_len));
-            }
+        let mut phrase_records = Vec::with_capacity(self.compact_phrases.records.len());
+        for &(s_off, s_len, t_off, t_len) in &self.compact_phrases.records {
+            let s_str = self.compact_phrases.resolve_str(s_off, s_len);
+            let t_str = self.compact_phrases.resolve_str(t_off, t_len);
+            let (ns_off, ns_len) = pool.intern(s_str);
+            let (nt_off, nt_len) = pool.intern(t_str);
+            phrase_records.push((ns_off, ns_len, nt_off, nt_len));
         }
         phrase_records
     }
@@ -193,8 +202,7 @@ impl OpenCcDict {
 
         let mut dict = Self {
             chars: HashMap::with_capacity(char_count),
-            phrases: HashMap::new(),
-            compact_phrases: None,
+            compact_phrases: CompactPhraseTable::default(),
             first_char_max_len: HashMap::new(),
         };
 
@@ -317,7 +325,9 @@ fn parse_char_records(params: OpenccCharParseParams<'_>) -> Result<usize, OpenCc
         if let Some(simp_ch) = char::from_u32(code) {
             let trad_str = read_pool_str(pool, t_off, t_len, path_ref)?;
             let trads: Vec<char> = trad_str.chars().collect();
-            dict.insert_char_mapping(simp_ch, trads);
+            if !trads.is_empty() {
+                dict.chars.insert(simp_ch, trads);
+            }
         }
     }
     Ok(cursor)
@@ -355,10 +365,10 @@ fn parse_phrase_records(params: OpenccPhraseParseParams<'_>) -> Result<(), OpenC
         }
     }
 
-    dict.compact_phrases = Some(CompactPhraseTable {
+    dict.compact_phrases = CompactPhraseTable {
         records: phrase_records,
         pool: pool.to_vec(),
-    });
+    };
 
     Ok(())
 }

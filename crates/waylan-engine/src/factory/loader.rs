@@ -85,5 +85,6 @@ pub fn load_lexicon_table() -> LexiconTable {
 
 /// 按照多级搜索策略加载简繁转换两级词库
 pub fn load_opencc_dict() -> Arc<OpenCcDict> {
-    OpenCcDict::global()
+    let search_paths = AppConfig::opencc_dict_search_paths();
+    Arc::new(OpenCcDict::load_from_search_paths(&search_paths))
 }
