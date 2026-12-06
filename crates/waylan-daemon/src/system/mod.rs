@@ -160,7 +160,7 @@ pub fn determine_tray_should_spawn(cfg: &AppConfig, use_ibus_backend: bool) -> b
     }
 }
 
-pub use waylan_desktop::effective_exclusive_source;
+pub use waylan_config::effective_exclusive_source;
 
 /// 自重启看门狗子进程使用的固定 Shell 脚本模板
 ///

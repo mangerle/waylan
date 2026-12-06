@@ -6,8 +6,8 @@ license.workspace = true
 description = "微澜 (WayLan) Linux 桌面环境集成模块（GNOME Shell 扩展、gsettings 与输入源同步）"
 
 [dependencies]
+waylan-core = { path = "../waylan-core" }
 waylan-sys = { path = "../waylan-sys" }
-waylan-config = { path = "../waylan-config" }
 log.workspace = true
 
 [dev-dependencies]

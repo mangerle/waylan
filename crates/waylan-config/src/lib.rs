@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 pub use voice_provider::{ConfigurableVoiceProvider, VoiceProvider};
 
 pub use waylan_core::{
-    CandidateIndexStyle, FuzzyPinyinRules, KeyModifiers, ParsedShortcut, TypoCorrectionRules,
-    VoiceVisualEffect, format_key_combination,
+    CandidateIndexStyle, FuzzyPinyinRules, GnomeExtensionIntent, KeyModifiers, ParsedShortcut,
+    TypoCorrectionRules, VoiceVisualEffect, format_key_combination,
 };
 
 /// 微澜输入法全局分层配置
@@ -125,6 +125,27 @@ impl AppConfig {
         } else {
             let _ = Self::default().save_to_file(path);
         }
+    }
+}
+
+/// 解析生效的独占输入源意图：配置项与运维环境变量强制位取或
+///
+/// 环境变量通道供无人值守部署与故障排查使用，必须同时作用于托盘形态与 GNOME 扩展决策，
+/// 否则会出现“环境变量已置位但扩展状态未对齐”的分裂。
+#[must_use]
+pub fn effective_exclusive_source(cfg: &AppConfig) -> bool {
+    cfg.desktop.exclusive_input_source
+        || env_var_non_empty("WAYLAN_EXCLUSIVE_INPUT_SOURCE")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false)
+}
+
+/// 由应用配置解析 GNOME Shell 扩展启用意图
+#[must_use]
+pub fn gnome_extension_intent(cfg: &AppConfig) -> GnomeExtensionIntent {
+    GnomeExtensionIntent {
+        hide_indicator: effective_exclusive_source(cfg),
+        custom_candidate_view: cfg.uses_custom_candidate_view(),
     }
 }
 
@@ -314,5 +335,35 @@ slash_to_dunhao = false
         assert!(!cfg.pinyin.slash_to_dunhao);
         assert!(cfg.pinyin.v_mode); // 默认值应补齐
         assert_eq!(cfg.desktop.enable_tray, TrayDisplayMode::Auto); // desktop 默认值应补齐
+    }
+
+    #[test]
+    fn test_intent_requires_extension_for_custom_candidate_view() {
+        let cfg = AppConfig::default();
+        let intent = gnome_extension_intent(&cfg);
+        assert!(intent.custom_candidate_view);
+        assert!(
+            intent.should_enable(),
+            "默认配置为微澜自定义候选框，扩展必须处于加载状态"
+        );
+    }
+
+    #[test]
+    fn test_intent_disables_extension_when_both_duties_off() {
+        let mut cfg = AppConfig::default();
+        cfg.desktop.exclusive_input_source = false;
+        cfg.ui.candidate_window_mode = CandidateWindowMode::Native;
+        assert!(
+            !gnome_extension_intent(&cfg).should_enable(),
+            "两职责皆关时不应加载扩展"
+        );
+    }
+
+    #[test]
+    fn test_intent_keeps_indicator_hidden_only_when_exclusive() {
+        let mut cfg = AppConfig::default();
+        cfg.desktop.exclusive_input_source = true;
+        let intent = gnome_extension_intent(&cfg);
+        assert!(intent.hide_indicator, "独占模式才允许隐藏顶栏指示器");
     }
 }

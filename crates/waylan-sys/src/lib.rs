@@ -32,3 +32,12 @@ pub use process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, safe_gsettings_get, safe_gsettings_set,
     safe_gsettings_set_async, spawn_command_detached,
 };
+
+/// 读取非空环境变量（自动过滤空白字符串与未设置变量）
+#[must_use]
+pub fn env_var_non_empty(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}

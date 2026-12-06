@@ -6161,7 +6161,7 @@ version = "1.5.2"
 dependencies = [
  "log",
  "tempfile",
- "waylan-config",
+ "waylan-core",
  "waylan-sys",
 ]
 

@@ -14,13 +14,13 @@ pub use wayland_dispatcher::{WaylandDispatchOptions, dispatch_wayland_session};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use waylan_config::{AppConfig, ConfigurableVoiceProvider};
+use waylan_config::{AppConfig, ConfigurableVoiceProvider, gnome_extension_intent};
 
 use crate::system::ShutdownCoordinator;
 use crate::tray::TraySyncHandle;
 use waylan_desktop::{
-    GnomeExtensionIntent, ensure_gnome_input_source_registered, gnome_extension_intent,
-    sync_gnome_extension_state_async, sync_gnome_hide_indicator_extension,
+    GnomeExtensionIntent, ensure_gnome_input_source_registered, sync_gnome_extension_state_async,
+    sync_gnome_hide_indicator_extension,
 };
 
 /// 构建双后端共用的统一语音交互适配器

@@ -16,7 +16,7 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread;
 
 use log::warn;
-use waylan_config::{AppConfig, env_var_non_empty};
+pub use waylan_core::GnomeExtensionIntent;
 use waylan_sys::process::{DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout};
 
 pub use extension::{ensure_gnome_extension_files, set_gnome_extension_enabled};
@@ -32,27 +32,6 @@ pub const WAYLAN_IBUS_SOURCE_ENTRY: &str = "('ibus', 'waylan')";
 
 /// 微澜在 IBus 守护进程中的引擎名称
 pub const WAYLAN_IBUS_ENGINE_NAME: &str = "waylan";
-
-/// 微澜 GNOME Shell 扩展启用意图
-///
-/// # 设计原理
-/// - **实现初衷**：配套 GNOME 扩展同时承担“隐藏顶栏原生输入源指示器”与“接管渲染微澜自定义候选框”两项职责，
-///   任一职责启用即须加载扩展，两项设置互不蕴含、互不牵连。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct GnomeExtensionIntent {
-    /// 是否需要隐藏顶栏原生输入源指示器（对应独占输入源模式）
-    pub hide_indicator: bool,
-    /// 是否需要由扩展渲染微澜自定义候选框（对应候选框模式为微澜专属）
-    pub custom_candidate_view: bool,
-}
-
-impl GnomeExtensionIntent {
-    /// 扩展是否应当处于加载状态：两职任一需要即须加载
-    #[must_use]
-    pub fn should_enable(self) -> bool {
-        self.hide_indicator || self.custom_candidate_view
-    }
-}
 
 /// 桌面后台串行任务类型
 type DesktopTask = Box<dyn FnOnce() + Send + 'static>;
@@ -116,27 +95,6 @@ const EXTENSION_ASSETS_SUBDIR: &str = "gnome-extension";
 /// 默认兜底 XKB 输入源条目
 const FALLBACK_XKB_ENTRY: &str = "('xkb', 'us')";
 
-/// 解析生效的独占输入源意图：配置项与运维环境变量强制位取或
-///
-/// 环境变量通道供无人值守部署与故障排查使用，必须同时作用于托盘形态与 GNOME 扩展决策，
-/// 否则会出现“环境变量已置位但扩展状态未对齐”的分裂。
-#[must_use]
-pub fn effective_exclusive_source(cfg: &AppConfig) -> bool {
-    cfg.desktop.exclusive_input_source
-        || env_var_non_empty("WAYLAN_EXCLUSIVE_INPUT_SOURCE")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false)
-}
-
-/// 由应用配置解析 GNOME Shell 扩展启用意图
-#[must_use]
-pub fn gnome_extension_intent(cfg: &AppConfig) -> GnomeExtensionIntent {
-    GnomeExtensionIntent {
-        hide_indicator: effective_exclusive_source(cfg),
-        custom_candidate_view: cfg.uses_custom_candidate_view(),
-    }
-}
-
 /// 检查并在 GNOME `org.gnome.desktop.input-sources` 中将微澜注册并置顶为首选输入源
 pub fn ensure_gnome_input_source_registered(exclusive: bool) {
     ensure_input_source_prioritized(WAYLAN_IBUS_SOURCE_ENTRY, FALLBACK_XKB_ENTRY, exclusive);
@@ -175,13 +133,13 @@ pub fn sync_gnome_indicator_mode(intent: GnomeExtensionIntent) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_config::CandidateWindowMode;
 
     #[test]
     fn test_intent_requires_extension_for_custom_candidate_view() {
-        let cfg = AppConfig::default();
-        let intent = gnome_extension_intent(&cfg);
-        assert!(intent.custom_candidate_view);
+        let intent = GnomeExtensionIntent {
+            hide_indicator: false,
+            custom_candidate_view: true,
+        };
         assert!(
             intent.should_enable(),
             "默认配置为微澜自定义候选框，扩展必须处于加载状态"
@@ -190,20 +148,7 @@ mod tests {
 
     #[test]
     fn test_intent_disables_extension_when_both_duties_off() {
-        let mut cfg = AppConfig::default();
-        cfg.desktop.exclusive_input_source = false;
-        cfg.ui.candidate_window_mode = CandidateWindowMode::Native;
-        assert!(
-            !gnome_extension_intent(&cfg).should_enable(),
-            "两职责皆关时不应加载扩展"
-        );
-    }
-
-    #[test]
-    fn test_intent_keeps_indicator_hidden_only_when_exclusive() {
-        let mut cfg = AppConfig::default();
-        cfg.desktop.exclusive_input_source = true;
-        let intent = gnome_extension_intent(&cfg);
-        assert!(intent.hide_indicator, "独占模式才允许隐藏顶栏指示器");
+        let intent = GnomeExtensionIntent::default();
+        assert!(!intent.should_enable(), "两职责皆关时不应加载扩展");
     }
 }

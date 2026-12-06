@@ -11,7 +11,7 @@ pub use candidate::{
     VoiceVisualEffect, format_candidate_display, format_candidate_index,
 };
 pub use input::*;
-pub use state::{InputStateSnapshot, SharedInputFlags};
+pub use state::{GnomeExtensionIntent, InputStateSnapshot, SharedInputFlags};
 pub use text::pangu::{
     DigitCjkSpacing, PanguSpacing, apply_pangu_spacing, apply_pangu_spacing_with_policy,
     should_insert_pangu_space, should_insert_pangu_space_with_policy,

@@ -22,6 +22,27 @@ pub const FLAG_FULL_WIDTH_PUNCT: u8 = 1 << 3;
 /// 全角字符状态位 (bit 4)
 pub const FLAG_FULL_WIDTH_CHAR: u8 = 1 << 4;
 
+/// 微澜 GNOME Shell 扩展启用意图
+///
+/// # 设计原理
+/// - **实现初衷**：配套 GNOME 扩展同时承担“隐藏顶栏原生输入源指示器”与“接管渲染微澜自定义候选框”两项职责，
+///   任一职责启用即须加载扩展，两项设置互不蕴含、互不牵连。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GnomeExtensionIntent {
+    /// 是否需要隐藏顶栏原生输入源指示器（对应独占输入源模式）
+    pub hide_indicator: bool,
+    /// 是否需要由扩展渲染微澜自定义候选框（对应候选框模式为微澜专属）
+    pub custom_candidate_view: bool,
+}
+
+impl GnomeExtensionIntent {
+    /// 扩展是否应当处于加载状态：两职任一需要即须加载
+    #[must_use]
+    pub fn should_enable(self) -> bool {
+        self.hide_indicator || self.custom_candidate_view
+    }
+}
+
 /// 共享输入状态快照（不可变只读值对象）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputStateSnapshot {
