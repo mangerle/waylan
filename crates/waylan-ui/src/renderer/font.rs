@@ -1,5 +1,6 @@
-use cosmic_text::FontSystem;
+use cosmic_text::{FontSystem, fontdb};
 use log::{debug, info};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// 系统字体加载与探测模块
@@ -18,8 +19,17 @@ impl FontManager {
         font_system
     }
 
-    /// 确保字体数据库中补充加载了可用的 CJK 中文字体
+    /// 确保字体数据库中补充加载了可用的 CJK 中文字体（跳过 `FontSystem::new()` 已加载的路径）
     fn ensure_cjk_fonts(font_system: &mut FontSystem) {
+        let loaded_paths: HashSet<PathBuf> = font_system
+            .db()
+            .faces()
+            .filter_map(|face| match &face.source {
+                fontdb::Source::File(path) => Some(path.clone()),
+                _ => None,
+            })
+            .collect();
+
         let candidates = [
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
@@ -33,15 +43,16 @@ impl FontManager {
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         ];
 
-        for path in candidates {
-            if Path::new(path).exists() {
+        for path_str in candidates {
+            let path = Path::new(path_str);
+            if !loaded_paths.contains(path) && path.exists() {
                 if let Err(e) = font_system.db_mut().load_font_file(path) {
                     debug!(
                         "[cosmic-text 字体库] 补充加载字体文件失败: {}，原因: {}",
-                        path, e
+                        path_str, e
                     );
                 } else {
-                    info!("[cosmic-text 字体库] 成功补充加载中文字体: {}", path);
+                    info!("[cosmic-text 字体库] 成功补充加载中文字体: {}", path_str);
                 }
             }
         }
@@ -57,7 +68,7 @@ impl FontManager {
             .map(|base| base.join("waylan"));
         if let Some(data_dir) = user_data_dir {
             let user_noto = data_dir.join("fonts/NotoSansCJK-Regular.ttc");
-            if user_noto.exists() {
+            if !loaded_paths.contains(&user_noto) && user_noto.exists() {
                 let _ = font_system.db_mut().load_font_file(&user_noto);
             }
         }
