@@ -210,6 +210,7 @@ pub fn compute_decode_config_sig(
     options.weights.partial_extension_penalty.hash(&mut hasher);
     options.weights.typo_cost_penalty.hash(&mut hasher);
     options.weights.user_boost_scale_permille.hash(&mut hasher);
+    options.tech_scale.to_bits().hash(&mut hasher);
     options.active_app.hash(&mut hasher);
     hasher.finish()
 }
@@ -236,25 +237,32 @@ pub(super) fn merge_crossing_matches(
     new_matches: Vec<PhraseMatch>,
     freeze_pos: usize,
 ) {
-    // 将旧跨越边（end > freeze_pos）就地失效（end 置 0）而不移动任何元素下标，
-    // 保持 beam[0..=freeze_pos] 中 last_word_ref 的索引绝对有效，同时彻底清除幽灵边。
-    let mut reusable_slots = Vec::new();
-    for (idx, old) in slot.iter_mut().enumerate() {
+    // 将旧跨越边（end > freeze_pos）就地失效（end 置 0）而不移动前置元素下标，
+    // 保持 beam[0..=freeze_pos] 中 last_word_ref 的索引绝对有效，同时零堆分配原地覆写空槽。
+    for old in slot.iter_mut() {
         if old.end > freeze_pos {
             old.end = 0;
-            reusable_slots.push(idx);
         }
     }
-    let mut reuse_iter = reusable_slots.into_iter();
+    let mut scan_idx = 0usize;
     for m in new_matches {
         if m.end <= freeze_pos {
             continue;
         }
-        if let Some(idx) = reuse_iter.next() {
-            slot[idx] = m;
+        while scan_idx < slot.len() && slot[scan_idx].end != 0 {
+            scan_idx += 1;
+        }
+        if scan_idx < slot.len() {
+            slot[scan_idx] = m;
+            scan_idx += 1;
         } else {
             slot.push(m);
+            scan_idx = slot.len();
         }
+    }
+    // 仅裁剪尾部连续的失效僵尸边，绝不挪动任何仍在被 ArenaNode 引用的前置有效下标
+    while slot.last().is_some_and(|m| m.end == 0) {
+        slot.pop();
     }
 }
 

@@ -42,13 +42,14 @@ fn restore_cached_workspace(
     freeze_pos: usize,
 ) -> BeamWorkspace {
     let len = ctx.lattice.len;
-    let mut beam = vec![Vec::new(); len + 1];
-    for (slot, cached) in beam
-        .iter_mut()
-        .zip(c.beam_slots.iter_mut())
-        .take(freeze_pos + 1)
-    {
-        *slot = std::mem::take(cached);
+    let mut beam = std::mem::take(&mut c.beam_slots);
+    for slot in beam.iter_mut().skip(freeze_pos + 1) {
+        slot.clear();
+    }
+    if beam.len() < len + 1 {
+        beam.resize_with(len + 1, Vec::new);
+    } else {
+        beam.truncate(len + 1);
     }
 
     let mut node_arena = std::mem::take(&mut c.node_arena);
@@ -56,13 +57,14 @@ fn restore_cached_workspace(
     let mut arena_len_before_pos = vec![0usize; len];
     arena_len_before_pos[..freeze_pos].copy_from_slice(&c.arena_len_before_pos[..freeze_pos]);
 
-    let mut spans_by_pos = vec![Vec::new(); len];
-    for (slot, cached) in spans_by_pos
-        .iter_mut()
-        .zip(c.spans_by_pos.iter_mut())
-        .take(freeze_pos)
-    {
-        *slot = std::mem::take(cached);
+    let mut spans_by_pos = std::mem::take(&mut c.spans_by_pos);
+    for slot in spans_by_pos.iter_mut().skip(freeze_pos) {
+        slot.clear();
+    }
+    if spans_by_pos.len() < len {
+        spans_by_pos.resize_with(len, Vec::new);
+    } else {
+        spans_by_pos.truncate(len);
     }
 
     let mut pos_max_reach = vec![0usize; len];

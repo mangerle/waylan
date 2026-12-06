@@ -37,13 +37,17 @@ impl EnglishSuggestionManager {
             .map(|(orig, score)| (orig.as_str(), *score))
     }
 
-    /// 零堆分配检索文本前缀中精确命中的英文单词（仅扫描连续 ASCII 字母段）
-    pub fn match_exact_prefixes(
-        &self,
+    /// 零堆分配流式遍历文本前缀中精确命中的英文单词（仅扫描连续 ASCII 字母段）
+    pub fn for_each_exact_prefix<'a>(
+        &'a self,
         text: &str,
         min_len: usize,
         max_len: usize,
-    ) -> Vec<(&str, u32, usize)> {
+        mut f: impl FnMut(&'a str, u32, usize),
+    ) {
+        if self.exact_index.is_empty() {
+            return;
+        }
         let bytes = text.as_bytes();
         let cap = bytes.len().min(max_len).min(32);
         let mut lower_buf = [0u8; 32];
@@ -53,16 +57,28 @@ impl EnglishSuggestionManager {
             ascii_len += 1;
         }
         if ascii_len < min_len {
-            return Vec::new();
+            return;
         }
-        let mut matches = Vec::new();
         for len in min_len..=ascii_len {
             if let Ok(key) = std::str::from_utf8(&lower_buf[..len])
                 && let Some((orig, score)) = self.exact_index.get(key)
             {
-                matches.push((orig.as_str(), *score, len));
+                f(orig.as_str(), *score, len);
             }
         }
+    }
+
+    /// 检索文本前缀中精确命中的英文单词列表（仅扫描连续 ASCII 字母段）
+    pub fn match_exact_prefixes(
+        &self,
+        text: &str,
+        min_len: usize,
+        max_len: usize,
+    ) -> Vec<(&str, u32, usize)> {
+        let mut matches = Vec::new();
+        self.for_each_exact_prefix(text, min_len, max_len, |orig, score, len| {
+            matches.push((orig, score, len));
+        });
         matches
     }
 

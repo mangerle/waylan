@@ -192,6 +192,9 @@ pub(super) fn probe_english_typo_correction(
     raw_slice: &str,
     eng: &EnglishSuggestionManager,
 ) -> Option<(String, u32)> {
+    if eng.is_empty() {
+        return None;
+    }
     let bytes = raw_slice.as_bytes();
     let len = bytes.len();
     if !(4..=18).contains(&len)

@@ -263,56 +263,67 @@ pub(super) fn append_english_lexicon_edges(
     run_cache: &AlphaRunPinyinCache,
     matches: &mut Vec<PhraseMatch>,
 ) {
-    let hits = eng.match_exact_prefixes(&lattice.raw[pos..], 2, 24);
-    for (orig_word, eng_freq, byte_len) in hits {
-        let is_tech = eng_freq >= TECH_WORD_MIN_FREQ;
-        if byte_len < 3 && !is_tech {
-            continue;
-        }
-        let end = pos + byte_len;
-        let slice = &lattice.raw[pos..end];
-        // 仅依据用户输入切片是否包含大写字母判断“大写提示”，避免词典专有名词（如 Ian）在纯小写拼音流中绕过门控
-        let is_generic_lower = !is_tech && slice.bytes().all(|b| !b.is_ascii_uppercase());
-        let inside_pinyin_run = run_cache
-            .find_run(pos, end)
-            .is_some_and(|r| r.is_full_pinyin || r.is_pinyin_prefix_run);
-        if is_generic_lower
-            && !(pos == 0 && end == lattice.len)
-            && (slice.len() < 5 || inside_pinyin_run)
-        {
-            continue;
-        }
-        if is_valid_syllable(slice)
-            || run_cache.breaks_canonical_boundary(pos, end)
-            || (!is_tech && is_chinese_pinyin_hijack(&lattice.raw, pos, end, run_cache))
-            || (is_tech && is_tech_word_inside_pinyin_run(pos, end, run_cache))
-        {
-            continue;
-        }
-        // 若同跨度已存在无容错、无简拼的高频精确中文词（如 pinyin -> 拼音），禁止英文边截胡
-        let blocked_by_chinese = matches.iter().any(|m| {
-            m.end == end && m.is_exact_all && m.typo_count == 0 && !m.has_initial && m.freq >= 500
-        });
-        if blocked_by_chinese {
-            continue;
-        }
-        let freq = if is_tech {
-            (eng_freq / 2).clamp(25_000, 40_000)
-        } else {
-            eng_freq.max(10_000)
-        };
-        let edge_cost = if is_tech { 0 } else { 12 };
-        matches.push(build_synthetic_match(SyntheticMatchParams {
-            pos,
-            end,
-            word: orig_word.to_string(),
-            slice,
-            freq,
-            typo_count: 0,
-            edge_cost,
-            is_english: true,
-        }));
+    if eng.is_empty() {
+        return;
     }
+    eng.for_each_exact_prefix(
+        &lattice.raw[pos..],
+        2,
+        24,
+        |orig_word, eng_freq, byte_len| {
+            let is_tech = eng_freq >= TECH_WORD_MIN_FREQ;
+            if byte_len < 3 && !is_tech {
+                return;
+            }
+            let end = pos + byte_len;
+            let slice = &lattice.raw[pos..end];
+            // 仅依据用户输入切片是否包含大写字母判断“大写提示”，避免词典专有名词（如 Ian）在纯小写拼音流中绕过门控
+            let is_generic_lower = !is_tech && slice.bytes().all(|b| !b.is_ascii_uppercase());
+            let inside_pinyin_run = run_cache
+                .find_run(pos, end)
+                .is_some_and(|r| r.is_full_pinyin || r.is_pinyin_prefix_run);
+            if is_generic_lower
+                && !(pos == 0 && end == lattice.len)
+                && (slice.len() < 5 || inside_pinyin_run)
+            {
+                return;
+            }
+            if is_valid_syllable(slice)
+                || run_cache.breaks_canonical_boundary(pos, end)
+                || (!is_tech && is_chinese_pinyin_hijack(&lattice.raw, pos, end, run_cache))
+                || (is_tech && is_tech_word_inside_pinyin_run(pos, end, run_cache))
+            {
+                return;
+            }
+            // 若同跨度已存在无容错、无简拼的高频精确中文词（如 pinyin -> 拼音），禁止英文边截胡
+            let blocked_by_chinese = matches.iter().any(|m| {
+                m.end == end
+                    && m.is_exact_all
+                    && m.typo_count == 0
+                    && !m.has_initial
+                    && m.freq >= 500
+            });
+            if blocked_by_chinese {
+                return;
+            }
+            let freq = if is_tech {
+                (eng_freq / 2).clamp(25_000, 40_000)
+            } else {
+                eng_freq.max(10_000)
+            };
+            let edge_cost = if is_tech { 0 } else { 12 };
+            matches.push(build_synthetic_match(SyntheticMatchParams {
+                pos,
+                end,
+                word: orig_word.to_string(),
+                slice,
+                freq,
+                typo_count: 0,
+                edge_cost,
+                is_english: true,
+            }));
+        },
+    );
 
     append_english_typo_edges(lattice, pos, eng, run_cache, matches);
 }
