@@ -4,10 +4,12 @@
 
 pub mod cursor_rect;
 pub mod interaction;
+pub mod scale;
 pub mod shm_slot;
 pub mod state_builder;
 
 pub use cursor_rect::CursorRect;
+pub use scale::{CommitGeometry, compute_commit_geometry};
 pub(crate) use shm_slot::ShmSlot;
 pub use state_builder::*;
 
@@ -24,6 +26,7 @@ use wayland_client::protocol::{
     wl_surface::WlSurface,
 };
 use wayland_client::{Dispatch, QueueHandle};
+use wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport;
 
 /// 候选框透明悬浮图层管理器
 pub struct CandidateSurfaceManager {
@@ -49,6 +52,8 @@ pub struct CandidateSurfaceManager {
     pub screen_size: (i32, i32),
     /// 待合成器 release 的退役缓冲区列表（附带所属槽位索引，防止隐藏表面后 is_busy 永久锁死）
     pub(crate) pending_release_buffers: VecDeque<(usize, WlBuffer)>,
+    /// 可选的 `wp_viewport` 精确分数缩放代理（由全局绑定阶段按合成器支持情况注入）
+    pub(crate) viewport: Option<WpViewport>,
 }
 
 impl Default for CandidateSurfaceManager {
@@ -94,7 +99,20 @@ impl CandidateSurfaceManager {
             current_slot: 0,
             screen_size: (1920, 1080),
             pending_release_buffers: VecDeque::with_capacity(4),
+            viewport: None,
         }
+    }
+
+    /// 绑定 `wp_viewport` 代理并切换渲染器至当前精确分数缩放比例
+    pub fn set_viewport(&mut self, viewport: WpViewport) {
+        self.viewport = Some(viewport);
+        self.renderer.set_scale(self.fractional_scale);
+    }
+
+    /// 是否已绑定 `wp_viewport` 以支持精确分数缩放
+    #[inline]
+    pub fn has_viewport(&self) -> bool {
+        self.viewport.is_some()
     }
 
     /// 设置整数 HiDPI 缩放比例并同步更新矢量渲染器
@@ -107,10 +125,8 @@ impl CandidateSurfaceManager {
 
     /// 设置精确分数缩放比例（如 1.25、1.5、1.75）
     ///
-    /// # 设计原理
-    /// - 当前未启用 `wp_viewporter` 目标尺寸裁剪协议，Wayland 仅通过整数 `wl_surface.set_buffer_scale` 提交；
-    ///   因此渲染器必须与提交的整数缩放 `self.scale` 保持严格一致（超采样后由合成器等比缩放），
-    ///   否则会出现 1.25x 光栅化却按 2x 缩放提交导致候选框被缩小或裁边的错配。
+    /// - 已绑定 `wp_viewport` 时：直接按精确 `fractional_scale` 驱动矢量光栅化，提交时配合 `set_destination` 实现锐利分数缩放；
+    /// - 未绑定 `wp_viewport` 时：降级对齐至整数 `self.scale` 超采样并配合 `set_buffer_scale` 提交。
     pub fn set_fractional_scale(&mut self, scale: f32) {
         let clamped = if scale.is_finite() {
             scale.clamp(0.5, 4.0)
@@ -119,7 +135,12 @@ impl CandidateSurfaceManager {
         };
         self.fractional_scale = clamped;
         self.scale = clamped.ceil().max(1.0) as i32;
-        self.renderer.set_scale(self.scale as f32);
+        let render_scale = if self.viewport.is_some() {
+            clamped
+        } else {
+            self.scale as f32
+        };
+        self.renderer.set_scale(render_scale);
     }
 
     /// 按 `wp_fractional_scale_v1` 协议的 1/120 单位设置分数缩放（例如 150 表示 125%，180 表示 150%）
@@ -133,9 +154,13 @@ impl CandidateSurfaceManager {
     /// 计算当前候选框在当前有效缓冲缩放下的逻辑尺寸（供多屏边缘防出屏计算使用）
     #[inline]
     pub fn logical_size(&self) -> (u32, u32) {
-        let s = self.scale.max(1) as f32;
-        let w = ((self.current_size.0 as f32) / s).ceil().max(0.0) as u32;
-        let h = ((self.current_size.1 as f32) / s).ceil().max(0.0) as u32;
+        let s = if self.viewport.is_some() {
+            self.fractional_scale.max(0.5)
+        } else {
+            self.scale.max(1) as f32
+        };
+        let w = ((self.current_size.0 as f32) / s).round().max(0.0) as u32;
+        let h = ((self.current_size.1 as f32) / s).round().max(0.0) as u32;
         (w, h)
     }
 
@@ -302,28 +327,29 @@ impl CandidateSurfaceManager {
             return false;
         }
 
-        let scale = self.scale.max(1);
-        let scale_u = scale as u32;
+        let int_scale = self.scale.max(1);
+        let frac_scale = self.fractional_scale;
 
         if let (Some(shm), Some(surf), Some(qh)) = (shm, surface, qhandle) {
-            let (effective_scale, aligned_w, aligned_h) = if width >= scale_u && height >= scale_u {
-                (
-                    scale,
-                    (width / scale_u).saturating_mul(scale_u),
-                    (height / scale_u).saturating_mul(scale_u),
-                )
-            } else {
-                // 极端小尺寸无法按 scale_u 整除对齐时，回退 1x 提交以避免池尺寸越界
-                (1, width.max(1), height.max(1))
-            };
-            let effective_scale_u = effective_scale as u32;
+            let geom = compute_commit_geometry(
+                width,
+                height,
+                int_scale,
+                frac_scale,
+                self.viewport.is_some(),
+            );
             let stride = (width as i32).saturating_mul(4);
 
             let Some(ref mut slot) = self.shm_slots[self.current_slot] else {
                 return false;
             };
             let is_slot_busy = slot.is_busy;
-            let buffer = Self::acquire_slot_buffer(slot, shm, qh, (aligned_w, aligned_h, stride));
+            let buffer = Self::acquire_slot_buffer(
+                slot,
+                shm,
+                qh,
+                (geom.buffer_width, geom.buffer_height, stride),
+            );
             slot.is_busy = true;
 
             if let Some(old) = self.slot_buffers[self.current_slot].take() {
@@ -335,11 +361,12 @@ impl CandidateSurfaceManager {
             }
             self.slot_buffers[self.current_slot] = Some(buffer.clone());
 
-            surf.set_buffer_scale(effective_scale);
+            surf.set_buffer_scale(geom.buffer_scale);
+            if let Some(ref vp) = self.viewport {
+                vp.set_destination(geom.logical_width, geom.logical_height);
+            }
             surf.attach(Some(&buffer), 0, 0);
-            let logical_w = (aligned_w / effective_scale_u) as i32;
-            let logical_h = (aligned_h / effective_scale_u) as i32;
-            surf.damage(0, 0, logical_w, logical_h);
+            surf.damage(0, 0, geom.logical_width, geom.logical_height);
             surf.commit();
             *active_buffer = Some(buffer);
             return true;

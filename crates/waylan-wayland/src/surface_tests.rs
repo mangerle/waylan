@@ -209,3 +209,29 @@ fn test_abnormal_cursor_rect_sanitized_and_clamped() {
     assert_eq!(cx, 1920 - 320 - 4);
     assert!(cy < corner.y, "底部空间不足时应向上翻转至光标上方");
 }
+
+#[test]
+fn test_wp_viewporter_fractional_scale_geometry_and_fallback() {
+    use crate::surface::compute_commit_geometry;
+
+    // 1. 启用 wp_viewporter 时：buffer_scale=1，按 1.25x / 1.5x 精确计算逻辑尺寸
+    let g_125 = compute_commit_geometry(375, 100, 2, 1.25, true);
+    assert_eq!(g_125.buffer_width, 375);
+    assert_eq!(g_125.buffer_height, 100);
+    assert_eq!(g_125.buffer_scale, 1);
+    assert_eq!(g_125.logical_width, 300);
+    assert_eq!(g_125.logical_height, 80);
+
+    let g_150 = compute_commit_geometry(450, 90, 2, 1.5, true);
+    assert_eq!(g_150.buffer_scale, 1);
+    assert_eq!(g_150.logical_width, 300);
+    assert_eq!(g_150.logical_height, 60);
+
+    // 2. 无 wp_viewporter 时：安全降级至整数缩放（2x）与对齐宽高
+    let fallback = compute_commit_geometry(301, 75, 2, 1.25, false);
+    assert_eq!(fallback.buffer_scale, 2);
+    assert_eq!(fallback.buffer_width, 300);
+    assert_eq!(fallback.buffer_height, 74);
+    assert_eq!(fallback.logical_width, 150);
+    assert_eq!(fallback.logical_height, 37);
+}

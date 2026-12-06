@@ -7,6 +7,7 @@ use super::draw::{
     CardBackgroundParams, CollapseArrowParams, RoundedRectParams, ScrollbarParams,
     draw_card_background_at, draw_collapse_arrow, draw_rounded_rect, draw_scrollbar,
 };
+use super::grid_cache::{GridBaseCache, build_grid_cache_key};
 use super::grid_layout::{
     GRID_COLS, GridDimensions, GridScrollbarParams, MAX_GRID_CAPACITY, compute_grid_col_starts,
     compute_grid_dimensions, compute_grid_scrollbar,
@@ -49,7 +50,7 @@ struct GridCollapseButtonParams {
     scale: f32,
 }
 
-/// 渲染 5 行展开大候选词网格面板
+/// 渲染 5 行展开大候选词网格面板（支持静态底图分层缓存与增量高亮叠绘）
 pub fn render_grid_expanded_panel(
     renderer: &mut CandidateBoxRenderer,
     candidates: &[Candidate],
@@ -61,41 +62,124 @@ pub fn render_grid_expanded_panel(
         return None;
     }
 
-    let dims = compute_grid_dimensions(renderer, candidates, selected_index, s);
-    let align = (s.round() as u32).max(1);
-    let clamped_w = dims.total_width.ceil().clamp(1.0, 4096.0) as u32;
-    let clamped_h = dims.total_height.ceil().clamp(1.0, 2048.0) as u32;
-    let canvas_w = clamped_w.div_ceil(align).saturating_mul(align);
-    let canvas_h = clamped_h.div_ceil(align).saturating_mul(align);
-    let mut pixmap = renderer.allocate_pixmap(canvas_w, canvas_h)?;
+    let cache_key = build_grid_cache_key(renderer, candidates, selected_index);
+    let (mut pixmap, dims) = if let Some(cached) = renderer.grid_base_cache.take()
+        && cached.key == cache_key
+    {
+        let mut pixmap = renderer.allocate_pixmap(cached.canvas_w, cached.canvas_h)?;
+        pixmap.data_mut().copy_from_slice(&cached.base_pixels);
+        regions.extend_from_slice(&cached.base_regions);
+        let dims = cached.dims;
+        renderer.grid_base_cache = Some(cached);
+        (pixmap, dims)
+    } else {
+        let dims = compute_grid_dimensions(renderer, candidates, selected_index, s);
+        let align = (s.round() as u32).max(1);
+        let clamped_w = dims.total_width.ceil().clamp(1.0, 4096.0) as u32;
+        let clamped_h = dims.total_height.ceil().clamp(1.0, 2048.0) as u32;
+        let canvas_w = clamped_w.div_ceil(align).saturating_mul(align);
+        let canvas_h = clamped_h.div_ceil(align).saturating_mul(align);
+        let mut pixmap = renderer.allocate_pixmap(canvas_w, canvas_h)?;
 
-    // 绘制大面板圆角卡片背景
-    draw_card_background_at(
-        &mut pixmap,
-        &renderer.theme,
-        CardBackgroundParams {
-            x: 0.0,
-            y: 0.0,
-            width: canvas_w as f32,
-            height: canvas_h as f32,
-            radius: renderer.theme.corner_radius.max(6.0) * s,
-            stroke_width: 1.0 * s,
-        },
-    );
+        // 绘制大面板圆角卡片背景
+        draw_card_background_at(
+            &mut pixmap,
+            &renderer.theme,
+            CardBackgroundParams {
+                x: 0.0,
+                y: 0.0,
+                width: canvas_w as f32,
+                height: canvas_h as f32,
+                radius: renderer.theme.corner_radius.max(6.0) * s,
+                stroke_width: 1.0 * s,
+            },
+        );
 
-    render_grid_items(
-        renderer,
-        &mut pixmap,
-        GridRenderContext {
-            selected_index,
-            candidates,
-            dims: &dims,
-            regions,
-        },
-    );
-    render_grid_controls(renderer, &mut pixmap, &dims, regions);
+        let base_start = regions.len();
+        render_grid_items(
+            renderer,
+            &mut pixmap,
+            GridRenderContext {
+                selected_index: usize::MAX,
+                candidates,
+                dims: &dims,
+                regions,
+            },
+        );
+        render_grid_controls(renderer, &mut pixmap, &dims, regions);
 
+        renderer.grid_base_cache = Some(GridBaseCache {
+            key: cache_key,
+            dims,
+            canvas_w,
+            canvas_h,
+            base_pixels: pixmap.data().to_vec(),
+            base_regions: regions[base_start..].to_vec(),
+        });
+        (pixmap, dims)
+    };
+
+    draw_selected_grid_cell(renderer, &mut pixmap, candidates, selected_index, &dims);
     Some(pixmap)
+}
+
+/// 在静态底图之上叠绘当前选中单元格的高亮圆角背景与反白文字
+fn draw_selected_grid_cell(
+    renderer: &mut CandidateBoxRenderer,
+    pixmap: &mut Pixmap,
+    candidates: &[Candidate],
+    selected_index: usize,
+    dims: &GridDimensions,
+) {
+    let Some(cand) = candidates.get(selected_index) else {
+        return;
+    };
+    if selected_index >= MAX_GRID_CAPACITY {
+        return;
+    }
+    let s = dims.s;
+    let font_size = renderer.font_size * s;
+    let col_starts = compute_grid_col_starts(dims.padding_h, &dims.col_widths, 8.0 * s);
+    let row = selected_index / GRID_COLS;
+    let col = selected_index % GRID_COLS;
+    let item_x = col_starts[col];
+    let item_y = dims.padding_v + row as f32 * dims.row_height;
+    let item_w = dims.col_widths[col];
+    let item_h = dims.row_height;
+    let baseline_y = item_y + (item_h + font_size * 0.72) / 2.0;
+
+    // 若主题高亮底色存在半透明，先用背景色覆盖单元格，避免静态底图上的未选中文字透出重影
+    if renderer.theme.highlight_badge.a < 0.99 {
+        draw_rounded_rect(
+            pixmap,
+            RoundedRectParams {
+                x: item_x,
+                y: item_y + 2.0 * s,
+                w: item_w,
+                h: item_h - 4.0 * s,
+                r: 4.0 * s,
+            },
+            renderer.theme.background,
+        );
+    }
+
+    draw_grid_item(
+        renderer,
+        pixmap,
+        &GridItemDrawParams {
+            cand,
+            col,
+            item_x,
+            item_y,
+            item_w,
+            item_h,
+            baseline_y,
+            is_selected: true,
+            is_selected_row: row == dims.selected_row,
+            font_size,
+            scale: s,
+        },
+    );
 }
 
 /// 网格项渲染上下文参数对象
@@ -358,4 +442,46 @@ fn register_grid_scroll_regions(
         height: half_scroll_h,
         target: CandidateHitTarget::NextPage,
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_grid_base_cache_hit_and_invalidation() {
+        let mut renderer = CandidateBoxRenderer::new(UiTheme::light());
+        let candidates: Vec<Candidate> = (0..12)
+            .map(|i| Candidate::new(format!("词{i}"), "ci", 100 - i as u32))
+            .collect();
+
+        let mut regions1 = Vec::new();
+        let p1 = render_grid_expanded_panel(&mut renderer, &candidates, 0, &mut regions1).unwrap();
+        assert!(renderer.grid_base_cache.is_some());
+        let cached_ptr = renderer
+            .grid_base_cache
+            .as_ref()
+            .unwrap()
+            .base_pixels
+            .as_ptr();
+
+        // 同页同行内移动 selected_index (0 -> 2)，应命中同一份静态底图缓冲且高亮像素发生变化
+        let mut regions2 = Vec::new();
+        let p2 = render_grid_expanded_panel(&mut renderer, &candidates, 2, &mut regions2).unwrap();
+        assert_eq!(
+            renderer
+                .grid_base_cache
+                .as_ref()
+                .unwrap()
+                .base_pixels
+                .as_ptr(),
+            cached_ptr
+        );
+        assert_eq!(regions1.len(), regions2.len());
+        assert_ne!(p1.data(), p2.data(), "高亮单元格移动后像素应变化");
+
+        // 更改缩放应立即失效静态底图缓存
+        renderer.set_scale(1.5);
+        assert!(renderer.grid_base_cache.is_none());
+    }
 }

@@ -5,6 +5,7 @@ pub mod font;
 mod geometry;
 mod glyph_blend;
 pub mod grid;
+mod grid_cache;
 mod grid_layout;
 pub mod layout;
 pub mod measure_cache;
@@ -16,6 +17,7 @@ use cosmic_text::{Buffer, CacheKey, FontSystem, Metrics, SwashCache};
 use expanded::{ExpandedCardRenderParams, render_expanded_popup_card};
 use font::FontManager;
 use glyph_blend::blend_swash_image;
+use grid_cache::GridBaseCache;
 use layout::{CandidateHitTarget, HitRegion, format_candidate_text};
 use measure_cache::{TextMeasureCache, TextShapeParams};
 use snapshot::{LastRenderSnapshot, compute_state_fingerprint, compute_theme_hash};
@@ -65,6 +67,8 @@ pub struct CandidateBoxRenderer {
     scratch_pixmap_buf: Vec<u8>,
     /// 最近一次完整渲染快照（状态与样式均未变时直接复用缓冲，跳过重绘）
     last_render_snapshot: Option<LastRenderSnapshot>,
+    /// 5 行网格展开面板静态底图缓存（同页同行移动选中项时直接复用底图）
+    grid_base_cache: Option<GridBaseCache>,
 }
 
 impl CandidateBoxRenderer {
@@ -94,6 +98,7 @@ impl CandidateBoxRenderer {
             hit_regions: Vec::with_capacity(36),
             scratch_pixmap_buf: Vec::new(),
             last_render_snapshot: None,
+            grid_base_cache: None,
         }
     }
 
@@ -109,6 +114,7 @@ impl CandidateBoxRenderer {
             self.clear_glyph_cache();
         } else {
             self.last_render_snapshot = None;
+            self.grid_base_cache = None;
         }
     }
 
@@ -181,6 +187,7 @@ impl CandidateBoxRenderer {
         self.text_engine.swash_keys.clear();
         self.text_engine.measure_cache.clear();
         self.last_render_snapshot = None;
+        self.grid_base_cache = None;
     }
 
     /// 测量一段文字的排版宽度（基于 cosmic-text 高级塑形与布局，复用 Buffer 与直接映射缓存消除多余塑形）

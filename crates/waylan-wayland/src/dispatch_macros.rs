@@ -135,5 +135,39 @@ macro_rules! impl_common_wayland_dispatch {
             ) {
             }
         }
+
+        impl
+            wayland_client::Dispatch<
+                wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter,
+                (),
+            > for $session_type
+        {
+            fn event(
+                _state: &mut Self,
+                _proxy: &wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter,
+                _event: <wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter as wayland_client::Proxy>::Event,
+                _data: &(),
+                _conn: &wayland_client::Connection,
+                _qhandle: &wayland_client::QueueHandle<Self>,
+            ) {
+            }
+        }
+
+        impl
+            wayland_client::Dispatch<
+                wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport,
+                (),
+            > for $session_type
+        {
+            fn event(
+                _state: &mut Self,
+                _proxy: &wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport,
+                _event: <wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport as wayland_client::Proxy>::Event,
+                _data: &(),
+                _conn: &wayland_client::Connection,
+                _qhandle: &wayland_client::QueueHandle<Self>,
+            ) {
+            }
+        }
     };
 }

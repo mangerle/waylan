@@ -10,6 +10,7 @@ use log::{info, warn};
 use wayland_client::QueueHandle;
 use wayland_client::globals::{Global, GlobalList};
 use wayland_client::protocol::{wl_compositor::WlCompositor, wl_seat::WlSeat, wl_shm::WlShm};
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_manager_v2::ZwpInputMethodManagerV2;
 use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_v2::ZwpInputMethodV2;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
@@ -75,6 +76,11 @@ fn bind_v1_candidate_surface(
             );
         }
 
+        if let Ok(viewporter) = globals.bind::<WpViewporter, _, _>(qh, 1..=1, ()) {
+            let vp = viewporter.get_viewport(&wl_surface, qh, ());
+            session.surface.surface_manager.set_viewport(vp);
+            info!("[微澜 Wayland] 成功绑定 wp_viewporter，启用 V1 候选框精确分数缩放。");
+        }
         session.surface.popup_wl_surface = Some(wl_surface);
     }
 }
@@ -145,6 +151,11 @@ fn bind_v2_candidate_surface(
                 reason: e.to_string(),
             })?;
     let wl_surface = compositor.create_surface(qh, ());
+    if let Ok(viewporter) = globals.bind::<WpViewporter, _, _>(qh, 1..=1, ()) {
+        let vp = viewporter.get_viewport(&wl_surface, qh, ());
+        session.surface.surface_manager.set_viewport(vp);
+        info!("[微澜 Wayland] 成功绑定 wp_viewporter，启用 V2 候选框精确分数缩放。");
+    }
     let popup_surface = input_method.get_input_popup_surface(&wl_surface, qh, ());
     session.surface.popup_wl_surface = Some(wl_surface);
     session.protocol.popup_surface = Some(popup_surface);

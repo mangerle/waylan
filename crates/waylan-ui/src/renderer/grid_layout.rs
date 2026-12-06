@@ -15,6 +15,7 @@ pub(super) const GRID_COLS: usize = 6;
 pub(super) const MAX_GRID_CAPACITY: usize = GRID_ROWS * GRID_COLS;
 
 /// 5 行网格尺寸与度量结果
+#[derive(Clone, Copy)]
 pub(super) struct GridDimensions {
     pub(super) col_widths: [f32; GRID_COLS],
     pub(super) row_height: f32,
