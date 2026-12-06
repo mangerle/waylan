@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use thiserror::Error;
+use waylan_sys::FileSizeGuardError;
 
 /// 微澜词典与持久化领域强类型错误定义
 #[derive(Debug, Error)]
@@ -43,6 +44,23 @@ impl DictError {
         Self::DeserializeFailed {
             path: path.into(),
             reason: reason.into(),
+        }
+    }
+}
+
+impl From<FileSizeGuardError> for DictError {
+    fn from(err: FileSizeGuardError) -> Self {
+        match err {
+            FileSizeGuardError::MetadataIo { path, source } => Self::DictionaryIo { path, source },
+            FileSizeGuardError::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            } => Self::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            },
         }
     }
 }

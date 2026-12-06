@@ -12,6 +12,7 @@ dict-builder = []
 
 [dependencies]
 waylan-core = { path = "../waylan-core" }
+waylan-sys = { path = "../waylan-sys" }
 serde.workspace = true
 thiserror.workspace = true
 log.workspace = true

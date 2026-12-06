@@ -176,7 +176,7 @@ impl OpenCcDict {
     pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, OpenCcError> {
         let path_ref = path.as_ref();
         // 体积守卫必须先于整读：损坏或异常膨胀的词库文件不得被全量搬入内存
-        crate::fs_guard::ensure_within_limit(path_ref, 32 * 1024 * 1024)?;
+        waylan_sys::ensure_file_within_limit(path_ref, 32 * 1024 * 1024)?;
         let mut file = fs::File::open(path_ref).map_err(|e| OpenCcError::DictionaryIo {
             path: PathBuf::from(path_ref),
             source: e,

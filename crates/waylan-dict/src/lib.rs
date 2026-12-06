@@ -9,7 +9,6 @@ pub mod custom_phrase;
 pub mod dat;
 pub mod dat_builder;
 pub mod error;
-pub mod fs_guard;
 pub mod syllables;
 pub mod table;
 pub mod user_adaptive;

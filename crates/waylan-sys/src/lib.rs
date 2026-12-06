@@ -10,12 +10,14 @@
 //! - **代价与局限**：当前实现聚焦于现代 Linux 内核提供的系统原语。
 
 pub mod assets;
+pub mod fs_guard;
 pub mod fs_watcher;
 pub mod lock;
 pub mod loop_wakeup;
 pub mod process;
 
 pub use assets::{detect_default_assets_path, resolve_icon_path_or_name};
+pub use fs_guard::{FileSizeGuardError, ensure_file_within_limit};
 pub use fs_watcher::{
     DirEventFilter, FileSignature, InotifyWatcher, ReadFlags,
     check_reload_requested_or_files_changed, check_watched_paths_changed,

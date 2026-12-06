@@ -53,7 +53,7 @@ impl CustomPhraseManager {
     pub fn load_or_init(path: &Path) -> Self {
         let mut manager = Self::new();
         if path.exists() {
-            if let Err(e) = crate::fs_guard::ensure_within_limit(path, MAX_PHRASE_FILE_BYTES) {
+            if let Err(e) = waylan_sys::ensure_file_within_limit(path, MAX_PHRASE_FILE_BYTES) {
                 log::warn!("[算法引擎] 跳过加载异常体积的自定义短语文件: {}", e);
                 return manager;
             }

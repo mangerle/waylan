@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use thiserror::Error;
+use waylan_sys::FileSizeGuardError;
 
 /// 简繁转换词库加载、解析与持久化错误
 #[derive(Debug, Error)]
@@ -35,6 +36,23 @@ impl OpenCcError {
         Self::DeserializeFailed {
             path: path.into(),
             reason: reason.into(),
+        }
+    }
+}
+
+impl From<FileSizeGuardError> for OpenCcError {
+    fn from(err: FileSizeGuardError) -> Self {
+        match err {
+            FileSizeGuardError::MetadataIo { path, source } => Self::DictionaryIo { path, source },
+            FileSizeGuardError::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            } => Self::FileTooLarge {
+                path,
+                actual_bytes,
+                limit_bytes,
+            },
         }
     }
 }
