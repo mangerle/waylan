@@ -17,7 +17,7 @@ use log::{debug, warn};
 use std::collections::VecDeque;
 use std::fs::File;
 use std::os::fd::AsFd;
-use waylan_core::CandidateBoxState;
+use waylan_core::{CandidateBoxState, CandidateBoxView};
 use waylan_ui::{CandidateBoxRenderer, UiTheme};
 use wayland_client::protocol::{
     wl_buffer::WlBuffer,
@@ -310,7 +310,7 @@ impl CandidateSurfaceManager {
     where
         S: Dispatch<WlShmPool, ()> + Dispatch<WlBuffer, ()> + 'static,
     {
-        if !state.visible || state.candidates.is_empty() {
+        if matches!(state.view(), CandidateBoxView::Hidden) {
             self.hide_wayland_surface(surface, active_buffer);
             return false;
         }
@@ -457,7 +457,7 @@ impl CandidateSurfaceManager {
 
     /// 根据当前候选框状态渲染位图并复用共享内存槽位准备提交
     pub fn render_state(&mut self, state: &CandidateBoxState) -> Option<(u32, u32, &File)> {
-        if !state.visible || state.candidates.is_empty() {
+        if matches!(state.view(), CandidateBoxView::Hidden) {
             self.on_input_inactive();
             return None;
         }

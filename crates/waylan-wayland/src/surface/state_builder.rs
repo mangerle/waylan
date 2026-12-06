@@ -5,7 +5,7 @@
 //! - **核心优势**：消除 V1 和 V2 对 Candidate、ExpandedCardState 与 VoiceBoxState 的重复转换代码。
 //! - **代价与局限**：提供参数对象 CandidateSurfaceCommitParams 收敛 Wayland 渲染提交入参。
 
-use waylan_core::CandidateBoxState;
+use waylan_core::{CandidateBoxState, CandidateBoxView};
 use wayland_client::protocol::{
     wl_buffer::WlBuffer, wl_shm::WlShm, wl_shm_pool::WlShmPool, wl_surface::WlSurface,
 };
@@ -71,8 +71,7 @@ pub fn commit_v1_layer_surface<S>(
     let committed = commit_candidate_surface(surface_manager, box_state, commit_params);
 
     if committed
-        && box_state.visible
-        && !box_state.candidates.is_empty()
+        && !matches!(box_state.view(), CandidateBoxView::Hidden)
         && let Some(layer_surf) = params.layer_surface
     {
         let scale = surface_manager.scale.max(1) as u32;

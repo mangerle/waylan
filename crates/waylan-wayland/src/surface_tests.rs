@@ -235,3 +235,40 @@ fn test_wp_viewporter_fractional_scale_geometry_and_fallback() {
     assert_eq!(fallback.logical_width, 150);
     assert_eq!(fallback.logical_height, 37);
 }
+
+#[test]
+fn test_render_state_allows_grid_expansion_and_voice_capsule_with_empty_candidates() {
+    use waylan_core::{Candidate, CandidateExpansion, VoiceBoxState};
+
+    let mut manager = CandidateSurfaceManager::new();
+
+    // 1. 5 行大网格展开态：candidates 为空，实际候选词在 grid_candidates 中
+    let grid_state = CandidateBoxState {
+        visible: true,
+        preedit: "ce'shi".to_string(),
+        candidates: Vec::new(),
+        expansion: CandidateExpansion::Grid { selected_index: 0 },
+        grid_candidates: vec![Candidate::new("测试", "ce'shi", 100)],
+        ..CandidateBoxState::default()
+    };
+    assert!(
+        manager.render_state(&grid_state).is_some(),
+        "大网格展开态在 candidates 为空时仍应渲染位图而不应被误隐藏"
+    );
+
+    // 2. 纯波形语音胶囊态：candidates 为空，is_listening 为 true
+    let voice_state = CandidateBoxState {
+        visible: true,
+        candidates: Vec::new(),
+        voice: Some(VoiceBoxState {
+            is_listening: true,
+            waveform: "▁▃▅▇".to_string(),
+            ..VoiceBoxState::default()
+        }),
+        ..CandidateBoxState::default()
+    };
+    assert!(
+        manager.render_state(&voice_state).is_some(),
+        "纯波形语音胶囊态在 candidates 为空时仍应渲染位图而不应被误隐藏"
+    );
+}
