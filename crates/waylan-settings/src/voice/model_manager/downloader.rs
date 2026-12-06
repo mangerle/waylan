@@ -59,10 +59,13 @@ pub struct OnlineAsrModelMeta {
     pub model_type: OfflineModelType,
 }
 
+/// 默认预置离线语音识别模型 ID（单一事实源，防止界面同步与模型清单拼写漂移）
+pub const DEFAULT_PRESET_ASR_MODEL_ID: &str = "sensevoice";
+
 /// 预置的精选离线语音模型清单（按默认推荐顺序排列）
 pub static PRESET_ASR_MODELS: &[OnlineAsrModelMeta] = &[
     OnlineAsrModelMeta {
-        id: "sensevoice",
+        id: DEFAULT_PRESET_ASR_MODEL_ID,
         name: "SenseVoice-Small",
         badge: "极速推荐",
         size_desc: "下载 155MB · 解压约 230MB · 延迟 30-50ms",

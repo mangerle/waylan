@@ -6,8 +6,8 @@ use waylan_config::AppConfig;
 use waylan_voice::{NsEngineType, VadModelType, VoiceEngineType};
 
 use crate::voice::model_manager::{
-    ModelItem, PRESET_ASR_MODELS, get_preset_model_dest_dir, is_preset_model_installed,
-    list_asr_models, list_ns_models, list_vad_models,
+    DEFAULT_PRESET_ASR_MODEL_ID, ModelItem, PRESET_ASR_MODELS, get_preset_model_dest_dir,
+    is_preset_model_installed, list_asr_models, list_ns_models, list_vad_models,
 };
 use crate::{AsrModelCardItem, SettingsWindow};
 
@@ -114,7 +114,8 @@ impl AsrModelListBuilder {
                     .is_some_and(|name| name == meta.dir_name)
                     || dir.contains(meta.dir_name)
             } else {
-                cfg.voice.offline.model_type == meta.model_type && meta.id == "sensevoice-small"
+                cfg.voice.offline.model_type == meta.model_type
+                    && meta.id == DEFAULT_PRESET_ASR_MODEL_ID
             };
 
             let state = AsrCardState::from_preset(is_installed, is_configured);
@@ -340,5 +341,20 @@ fn update_ns_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
             Some("__gtcrn__") => NsEngineType::Gtcrn,
             _ => NsEngineType::Rnnoise,
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_default_preset_asr_model_id_matches_preset_table() {
+        assert!(
+            PRESET_ASR_MODELS
+                .iter()
+                .any(|meta| meta.id == DEFAULT_PRESET_ASR_MODEL_ID),
+            "默认预置模型 ID 必须在 PRESET_ASR_MODELS 中有精确匹配项"
+        );
     }
 }
