@@ -13,13 +13,29 @@ use log::{debug, info, warn};
 
 use super::model_cache::ModelPrepareState;
 use super::types::{
-    PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext, VoiceEvent,
-    WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext, clear_session_if_matches, send_critical_event,
+    PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext,
+    TRAILING_SPEECH_MARGIN_SAMPLES, VoiceEvent, WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext,
+    clear_session_if_matches, send_critical_event,
 };
 use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
 use crate::recognizer::VoiceRecognizer;
 use crate::ring_buffer::SpscConsumer;
+use crate::vad::calculate_rms;
+
+/// 无 VAD 起音触发时的最小短句兜底采样数（16kHz 下 150ms）
+const MIN_FALLBACK_SPEECH_SAMPLES: usize = 16_000 * 150 / 1000;
+/// 无 VAD 起音触发时的最小有效人声 RMS 能量门限，低于此值视为纯底噪/按键尾音
+const MIN_FALLBACK_SPEECH_RMS: f32 = 0.015;
+
+/// 校验缓冲样本是否满足最低语音时长与能量门限，防止纯底噪触发大模型英文幻觉
+fn has_valid_speech_energy(samples: &VecDeque<f32>) -> bool {
+    if samples.len() < MIN_FALLBACK_SPEECH_SAMPLES {
+        return false;
+    }
+    let slice: Vec<f32> = samples.iter().copied().collect();
+    calculate_rms(&slice) >= MIN_FALLBACK_SPEECH_RMS
+}
 
 /// 处理主动停止录音与优雅排空提交
 pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
@@ -28,13 +44,30 @@ pub(super) fn handle_stop_and_commit(mut ctx: StopCommitContext<'_>) {
     // 1. 排空麦克风硬件驱动与管道中的在途音频，并释放音频捕获硬件
     drain_pending_audio(&mut ctx);
 
-    // 2. 若此前尚未检测到人声起音（短句），将预存的静音缓冲倒出送入识别器
+    // 2. 防幻觉守门：若自会话/上次断句后 VAD 未检测到人声，且残留缓冲不满足短句能量门限，直接跳过推理
+    if !ctx.has_speech_in_segment && !has_valid_speech_energy(ctx.pre_speech_buffer) {
+        info!("[语音会话] 结算阶段未检测到有效人声（仅余极短底噪），跳过推理以防止幻觉输出");
+        ctx.pre_speech_buffer.clear();
+        let _ = send_critical_event(ctx.event_tx, VoiceEvent::FinalCommit(String::new()));
+        clear_session_if_matches(ctx.active_session_id, ctx.session_id);
+        return;
+    }
+
+    // 3. 注入起音/尾音缓冲：已说过话时仅保留 180ms 尾音安全余量，裁掉多余尾部死静音
     if !ctx.pre_speech_buffer.is_empty() {
-        let buffered: Vec<f32> = ctx.pre_speech_buffer.drain(..).collect();
+        let take_len = if ctx.has_speech_in_segment {
+            ctx.pre_speech_buffer
+                .len()
+                .min(TRAILING_SPEECH_MARGIN_SAMPLES)
+        } else {
+            ctx.pre_speech_buffer.len()
+        };
+        let buffered: Vec<f32> = ctx.pre_speech_buffer.drain(..take_len).collect();
+        ctx.pre_speech_buffer.clear();
         let _ = ctx.recognizer.feed_pcm(&buffered);
     }
 
-    // 3. 注入尾部静音并提取最终整句识别文字与标点预测
+    // 4. 注入尾部静音并提取最终整句识别文字与标点预测
     finalize_commit_after_drain(&mut ctx);
 }
 
@@ -79,22 +112,27 @@ fn drain_capture_with<F>(
 fn drain_pending_audio(ctx: &mut StopCommitContext<'_>) {
     let mut capture = ctx.capture.take();
     let real_time_preview = ctx.voice_config.interaction.real_time_preview;
+    let has_speech = ctx.has_speech_in_segment;
     let recognizer = &mut *ctx.recognizer;
     let pre_speech_buffer = &mut *ctx.pre_speech_buffer;
     let last_partial_text = &mut *ctx.last_partial_text;
     let event_tx = ctx.event_tx;
 
     drain_capture_with(&mut capture, ctx.pcm_rx, ctx.afe, |chunk| {
-        let _ = process_recognition_feed(
-            RecognitionFeedContext {
-                recognizer,
-                pre_speech_buffer,
-                last_partial_text,
-                event_tx,
-                real_time_preview,
-            },
-            chunk,
-        );
+        if has_speech {
+            let _ = process_recognition_feed(
+                RecognitionFeedContext {
+                    recognizer,
+                    pre_speech_buffer,
+                    last_partial_text,
+                    event_tx,
+                    real_time_preview,
+                },
+                chunk,
+            );
+        } else {
+            push_pre_speech_silence(pre_speech_buffer, chunk);
+        }
     });
 }
 
@@ -125,6 +163,14 @@ pub(super) fn handle_warmup_stop_and_commit(mut ctx: WarmupStopCommitContext<'_>
         drop(ctx.capture.take());
     }
 
+    if !has_valid_speech_energy(ctx.warmup_buffer) {
+        info!("[语音会话] 预热阶段提前停止且未检测到有效人声，跳过推理以防止幻觉输出");
+        ctx.warmup_buffer.clear();
+        let _ = send_critical_event(ctx.event_tx, VoiceEvent::FinalCommit(String::new()));
+        clear_session_if_matches(ctx.active_session_id, ctx.session_id);
+        return;
+    }
+
     if ctx.cache.wait_for_pending_models(ctx.shutdown_requested) != ModelPrepareState::Ready {
         let message = "语音识别模型未就绪，无法完成本次识别；请检查本地模型文件或云端 API Key 配置";
         warn!("[语音会话] {}", message);
@@ -152,6 +198,7 @@ pub(super) fn handle_warmup_stop_and_commit(mut ctx: WarmupStopCommitContext<'_>
         afe,
         pre_speech_buffer: &mut empty_pre,
         last_partial_text: &mut empty_partial,
+        has_speech_in_segment: true,
         voice_config: ctx.voice_config,
         event_tx: ctx.event_tx,
         active_session_id: ctx.active_session_id,

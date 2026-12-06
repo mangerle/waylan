@@ -14,7 +14,7 @@ pub(super) use super::commit::{
 use super::model_cache::ModelPrepareState;
 use super::types::{
     ActiveRecordingContext, PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext,
-    VoiceEvent, WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext, WorkerCommand,
+    VoiceCaptureMode, VoiceEvent, WARMUP_BUFFER_CAPACITY, WarmupStopCommitContext, WorkerCommand,
     clear_session_if_matches, send_critical_event,
 };
 use crate::capture::AudioCapture;
@@ -45,6 +45,8 @@ struct ActiveRecordingState {
     session_start_time: Instant,
     /// 已送入 VAD/识别器的累计 16kHz 采样点数（用于推进精确音频时间轴）
     processed_samples: u64,
+    /// 当前待提交段内是否检测到过有效人声（用于松手防幻觉守门）
+    has_speech_in_segment: bool,
     /// 起音前静音样本环形预缓冲区
     pre_speech_buffer: VecDeque<f32>,
     /// 模型冷启动预热期间的无损音频缓冲队列
@@ -66,6 +68,7 @@ impl ActiveRecordingState {
             last_partial_text: String::new(),
             session_start_time: Instant::now(),
             processed_samples: 0,
+            has_speech_in_segment: false,
             pre_speech_buffer: VecDeque::with_capacity(PRE_SPEECH_BUFFER_CAPACITY),
             warmup_buffer: VecDeque::with_capacity(if initial_ready {
                 0
@@ -256,6 +259,7 @@ fn dispatch_stop_and_commit(
             afe,
             pre_speech_buffer: &mut state.pre_speech_buffer,
             last_partial_text: &mut state.last_partial_text,
+            has_speech_in_segment: state.has_speech_in_segment,
             voice_config: ctx.voice_config,
             event_tx: ctx.event_tx,
             active_session_id: ctx.active_session_id,
@@ -349,6 +353,7 @@ fn feed_vad_and_recognition(
     let should_finish = vad.feed_chunk(samples, audio_now);
 
     if vad.is_speech_started() {
+        state.has_speech_in_segment = true;
         let feed_ctx = RecognitionFeedContext {
             recognizer,
             pre_speech_buffer: &mut state.pre_speech_buffer,
@@ -364,10 +369,20 @@ fn feed_vad_and_recognition(
         push_pre_speech_silence(&mut state.pre_speech_buffer, samples);
     }
 
-    // 录音开启前 500ms 内不触发 VAD 自动截断，防止环境初始微弱底噪导致瞬间误切
-    !(should_finish
+    // 录音开启前 500ms 内不触发 VAD 停顿处理，防止环境初始微弱底噪导致瞬间误切
+    if should_finish
         && audio_now.duration_since(state.session_start_time) >= Duration::from_millis(500)
-        && !handle_vad_segment(state, ctx))
+    {
+        match ctx.capture_mode {
+            VoiceCaptureMode::Continuous => return handle_vad_segment(state, ctx),
+            VoiceCaptureMode::PushToTalk => {
+                // 长按对讲机模式下不中途切分提交，仅重置 VAD 使后续长停顿死静音落入预缓冲裁剪，
+                // 保持整段话在同一个识别器中的完整上下文
+                vad.reset();
+            }
+        }
+    }
+    true
 }
 
 /// 处理接收到的单块 16kHz PCM 音频切片，返回是否继续录音
@@ -438,6 +453,7 @@ fn handle_vad_segment(
     afe.reset();
     state.pre_speech_buffer.clear();
     state.last_partial_text.clear();
+    state.has_speech_in_segment = false;
     true
 }
 

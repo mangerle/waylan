@@ -18,7 +18,7 @@ use log::{debug, error, info, warn};
 use waylan_config::{VoiceConfig, VoiceEngineType};
 use waylan_core::ParsedShortcut;
 
-use crate::session::{VoiceEvent, VoiceSessionController, VoiceSessionOptions};
+use crate::session::{VoiceCaptureMode, VoiceEvent, VoiceSessionController, VoiceSessionOptions};
 
 pub use types::{VoiceKeyAction, VoiceSessionState};
 
@@ -62,6 +62,7 @@ impl VoiceInteractionManager {
         if config.enabled && !matches!(config.engine_type, VoiceEngineType::Mock) {
             controller.prewarm(VoiceSessionOptions {
                 voice_config: config.clone(),
+                capture_mode: VoiceCaptureMode::default(),
             });
         }
         Self {
@@ -150,6 +151,7 @@ impl VoiceInteractionManager {
         } else if !matches!(self.config.engine_type, VoiceEngineType::Mock) {
             self.controller.prewarm(VoiceSessionOptions {
                 voice_config: self.config.clone(),
+                capture_mode: VoiceCaptureMode::default(),
             });
         }
     }
@@ -333,6 +335,11 @@ impl VoiceInteractionManager {
         let (tx, rx) = sync_channel(64);
         let opts = VoiceSessionOptions {
             voice_config: self.config.clone(),
+            capture_mode: if is_ptt {
+                VoiceCaptureMode::PushToTalk
+            } else {
+                VoiceCaptureMode::Continuous
+            },
         };
         if let Err(e) = self.controller.start(opts, tx) {
             warn!("[微澜语音] 启动语音录音失败: {}", e);

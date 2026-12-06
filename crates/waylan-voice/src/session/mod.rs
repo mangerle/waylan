@@ -12,7 +12,7 @@ mod pipeline;
 mod types;
 mod worker_loop;
 
-pub use types::{VoiceEvent, VoiceSessionOptions};
+pub use types::{VoiceCaptureMode, VoiceEvent, VoiceSessionOptions};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

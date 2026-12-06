@@ -151,6 +151,7 @@ fn test_handle_stop_and_commit_drains_audio_and_flushes_silence() {
         afe: &mut afe,
         pre_speech_buffer: &mut pre_speech,
         last_partial_text: &mut last_partial,
+        has_speech_in_segment: true,
         voice_config: &voice_cfg,
         event_tx: &event_tx,
         active_session_id: &active_session_id,
@@ -291,4 +292,45 @@ fn test_warmup_stop_and_commit_processes_buffered_audio_after_model_ready() {
         }
     }
     assert!(final_commit_received, "必须收到 FinalCommit 终态事件");
+}
+
+#[test]
+fn test_handle_stop_and_commit_skips_pure_noise_without_speech() {
+    let (mut pcm_tx, mut pcm_rx) = crate::ring_buffer::pcm_ring_buffer(8192);
+    // 模拟仅余极微弱底噪采样（未达到有效语音能量门限）
+    assert_eq!(pcm_tx.push_slice(&vec![0.0005; 1600]), 1600);
+    drop(pcm_tx);
+
+    let (event_tx, event_rx) = sync_channel::<VoiceEvent>(16);
+    let mut recognizer = MockVoiceRecognizer::new();
+    let voice_cfg = VoiceConfig::default();
+    let mut afe = AudioFrontEndPipeline::new(&voice_cfg.afe);
+    let mut pre_speech = VecDeque::from(vec![0.0005; 800]);
+    let mut last_partial = String::new();
+    let active_session_id = Arc::new(AtomicU64::new(11));
+
+    handle_stop_and_commit(StopCommitContext {
+        session_id: 11,
+        capture: None,
+        pcm_rx: &mut pcm_rx,
+        recognizer: &mut recognizer,
+        afe: &mut afe,
+        pre_speech_buffer: &mut pre_speech,
+        last_partial_text: &mut last_partial,
+        has_speech_in_segment: false,
+        voice_config: &voice_cfg,
+        event_tx: &event_tx,
+        active_session_id: &active_session_id,
+    });
+
+    assert!(pcm_rx.is_empty());
+    assert_eq!(active_session_id.load(Ordering::Acquire), 0);
+    let mut empty_commit_received = false;
+    while let Ok(evt) = event_rx.try_recv() {
+        if let VoiceEvent::FinalCommit(text) = evt {
+            assert!(text.is_empty(), "纯底噪应被防幻觉守门拦截并提交空文本");
+            empty_commit_received = true;
+        }
+    }
+    assert!(empty_commit_received, "应发送空 FinalCommit 结束会话");
 }

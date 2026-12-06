@@ -230,6 +230,7 @@ fn handle_start_command(
             visualizer: state.visualizer,
             cache: state.cache,
             voice_config: &options.voice_config,
+            capture_mode: options.capture_mode,
             active_session_id: state.active_session_id,
             shutdown_requested: state.shutdown_requested,
         },

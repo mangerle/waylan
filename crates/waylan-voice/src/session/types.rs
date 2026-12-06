@@ -44,11 +44,28 @@ pub enum VoiceEvent {
     Error(String),
 }
 
+/// 尾音安全余量（16kHz 单声道 180ms = 2880 采样点）
+/// 用于在 VAD 判定停顿后松手提交时仅保留紧邻人声的 180ms 尾音余量，裁掉多余尾部死静音
+pub const TRAILING_SPEECH_MARGIN_SAMPLES: usize = 16_000 * 180 / 1000;
+
+/// 语音采集交互模式（决定 VAD 在长按与连续听写下的断句策略）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VoiceCaptureMode {
+    /// 长按对讲机模式：VAD 仅负责裁剪首尾与句中长停顿死静音（保留安全余量），
+    /// 不在说话中途切碎句子，松手后整句一次性送入模型以发挥完整上下文纠错优势
+    #[default]
+    PushToTalk,
+    /// 连续听写模式：VAD 除裁剪静音外，在人声长停顿超时后自动分句上屏提交
+    Continuous,
+}
+
 /// 语音控制器配置选项
 #[derive(Debug, Clone, Default)]
 pub struct VoiceSessionOptions {
     /// 语音全局配置参数（包含 VAD 配置、离线模型配置与云端配置）
     pub voice_config: VoiceConfig,
+    /// 当前录音会话的交互采集模式
+    pub capture_mode: VoiceCaptureMode,
 }
 
 /// 后台常驻工作线程内部控制指令
@@ -115,6 +132,7 @@ pub(super) struct StopCommitContext<'a> {
     pub afe: &'a mut AudioFrontEndPipeline,
     pub pre_speech_buffer: &'a mut VecDeque<f32>,
     pub last_partial_text: &'a mut String,
+    pub has_speech_in_segment: bool,
     pub voice_config: &'a VoiceConfig,
     pub event_tx: &'a SyncSender<VoiceEvent>,
     pub active_session_id: &'a Arc<AtomicU64>,
@@ -143,6 +161,7 @@ pub(super) struct ActiveRecordingContext<'a> {
     pub visualizer: &'a mut WaveformVisualizer,
     pub cache: &'a mut WorkerModelCache,
     pub voice_config: &'a VoiceConfig,
+    pub capture_mode: VoiceCaptureMode,
     pub active_session_id: &'a Arc<AtomicU64>,
     pub shutdown_requested: &'a Arc<AtomicBool>,
 }
