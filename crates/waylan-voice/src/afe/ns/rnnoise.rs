@@ -25,16 +25,19 @@ pub struct RnnoiseSuppressor {
 }
 
 impl RnnoiseSuppressor {
-    /// 创建纯 Rust RNNoise 降噪器
-    pub fn new() -> Self {
+    /// 创建并预热 RNNoise 降噪器状态（丢弃首帧瞬态响应）
+    fn create_warmed_denoiser() -> Box<nnnoiseless::DenoiseState<'static>> {
         let mut denoiser = nnnoiseless::DenoiseState::new();
-        // 丢弃第一帧瞬态初始响应
         let dummy_in = [0.0f32; nnnoiseless::DenoiseState::FRAME_SIZE];
         let mut dummy_out = [0.0f32; nnnoiseless::DenoiseState::FRAME_SIZE];
         let _ = denoiser.process_frame(&mut dummy_out, &dummy_in);
+        denoiser
+    }
 
+    /// 创建纯 Rust RNNoise 降噪器
+    pub fn new() -> Self {
         Self {
-            denoiser,
+            denoiser: Self::create_warmed_denoiser(),
             last_16k_sample: 0.0,
             in_48k_buf: VecDeque::with_capacity(1024),
             out_16k_queue: VecDeque::with_capacity(1024),
@@ -116,7 +119,7 @@ impl NoiseSuppressor for RnnoiseSuppressor {
     }
 
     fn reset(&mut self) {
-        self.denoiser = nnnoiseless::DenoiseState::new();
+        self.denoiser = Self::create_warmed_denoiser();
         self.last_16k_sample = 0.0;
         self.in_48k_buf.clear();
         self.out_16k_queue.clear();

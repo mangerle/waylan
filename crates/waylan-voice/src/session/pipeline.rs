@@ -6,7 +6,6 @@ use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
-use waylan_core::VoiceConfig;
 
 pub(super) use super::commit::{
     extract_final_text, handle_stop_and_commit, process_recognition_feed, push_pre_speech_silence,
@@ -15,14 +14,11 @@ use super::types::{
     ActiveRecordingContext, PRE_SPEECH_BUFFER_CAPACITY, RecognitionFeedContext, StopCommitContext,
     VoiceEvent, WorkerCommand, clear_session_if_matches, send_critical_event,
 };
-use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
 use crate::vad::calculate_rms;
 
 /// 活跃录音主循环内部运行时状态缓存
 struct ActiveRecordingState {
-    /// 前端音频增强流水线（降噪/滤波/AGC）
-    afe: AudioFrontEndPipeline,
     /// 上次刷新波形可视化条的时间戳
     last_visual_time: Instant,
     /// 上次流式识别的部分文本缓存
@@ -35,9 +31,8 @@ struct ActiveRecordingState {
 
 impl ActiveRecordingState {
     /// 创建并初始化录音流水线状态
-    fn new(voice_config: &VoiceConfig) -> Self {
+    fn new() -> Self {
         Self {
-            afe: AudioFrontEndPipeline::new(&voice_config.afe),
             last_visual_time: Instant::now(),
             last_partial_text: String::new(),
             session_start_time: Instant::now(),
@@ -88,7 +83,7 @@ fn poll_pcm_chunk(ctx: &mut ActiveRecordingContext<'_>, state: &mut ActiveRecord
 
 /// 活跃录音与实时推理循环
 pub(super) fn active_recording_loop(mut ctx: ActiveRecordingContext<'_>) -> bool {
-    let mut state = ActiveRecordingState::new(ctx.voice_config);
+    let mut state = ActiveRecordingState::new();
     let mut is_shutdown = false;
 
     loop {
@@ -143,7 +138,7 @@ fn handle_recording_command(
                 capture: ctx.capture.take(),
                 pcm_rx: &ctx.pcm_rx,
                 recognizer: ctx.recognizer,
-                afe: &mut state.afe,
+                afe: ctx.afe,
                 pre_speech_buffer: &mut state.pre_speech_buffer,
                 last_partial_text: &mut state.last_partial_text,
                 voice_config: ctx.voice_config,
@@ -252,7 +247,7 @@ fn process_pcm_chunk(
     ctx: &mut ActiveRecordingContext<'_>,
 ) -> bool {
     // 执行前端音频增强流水线（80Hz高通滤波 + 人声智能降噪 + 动态数字AGC）
-    state.afe.process(&mut samples);
+    ctx.afe.process(&mut samples);
 
     let now = Instant::now();
     let rms = calculate_rms(&samples);
@@ -298,7 +293,7 @@ fn handle_vad_segment(
     }
     ctx.recognizer.reset();
     ctx.vad.reset();
-    state.afe.reset();
+    ctx.afe.reset();
     state.pre_speech_buffer.clear();
     state.last_partial_text.clear();
     true

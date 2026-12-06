@@ -70,8 +70,15 @@ impl NoiseSuppressor for DeepFilterSuppressor {
         if available_frames > 0 {
             let process_len = available_frames * FRAME_SIZE;
             let chunk = &self.in_buf.make_contiguous()[..process_len];
-            if let Ok(cleaned) = hush.enhance(chunk) {
-                self.out_queue.extend(cleaned);
+            match hush.enhance(chunk) {
+                Ok(cleaned) => self.out_queue.extend(cleaned),
+                Err(e) => {
+                    warn!(
+                        "[音频前端] DeepFilterNet3 帧增强失败，保留原始样本输出: {}",
+                        e
+                    );
+                    self.out_queue.extend(chunk.iter().copied());
+                }
             }
             self.in_buf.drain(..process_len);
         }

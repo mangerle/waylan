@@ -143,7 +143,7 @@ fn handle_start_command(
         return true;
     }
 
-    let Some((recognizer, vad)) = state.cache.prepare_models(&options.voice_config) else {
+    let Some((recognizer, vad, afe)) = state.cache.prepare_models(&options.voice_config) else {
         let message = "语音识别模型未就绪，已取消本次录音；请检查本地模型文件或云端 API Key 配置";
         warn!("[语音会话] {}", message);
         let _ = send_critical_event(&event_tx, VoiceEvent::Error(message.to_string()));
@@ -184,6 +184,7 @@ fn handle_start_command(
         visualizer: state.visualizer,
         vad,
         recognizer,
+        afe,
         voice_config: &options.voice_config,
         active_session_id: state.active_session_id,
         shutdown_requested: state.shutdown_requested,

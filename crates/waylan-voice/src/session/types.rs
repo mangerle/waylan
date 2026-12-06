@@ -123,6 +123,7 @@ pub(super) struct ActiveRecordingContext<'a> {
     pub visualizer: &'a mut WaveformVisualizer,
     pub vad: &'a mut dyn VadProcessor,
     pub recognizer: &'a mut dyn VoiceRecognizer,
+    pub afe: &'a mut AudioFrontEndPipeline,
     pub voice_config: &'a VoiceConfig,
     pub active_session_id: &'a Arc<AtomicU64>,
     pub shutdown_requested: &'a Arc<AtomicBool>,

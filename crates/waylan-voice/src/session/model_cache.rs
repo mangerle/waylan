@@ -9,10 +9,12 @@ use std::time::{Duration, Instant};
 
 use log::{info, warn};
 use waylan_core::{
-    CloudAsrConfig, OfflineAsrConfig, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
+    AudioFrontEndConfig, CloudAsrConfig, OfflineAsrConfig, VadConfig, VadModelType, VoiceConfig,
+    VoiceEngineType,
 };
 
 use super::types::IDLE_MODEL_UNLOAD_TIMEOUT;
+use crate::afe::AudioFrontEndPipeline;
 use crate::recognizer::{VoiceRecognizer, create_recognizer};
 use crate::vad::{VadProcessor, create_vad};
 
@@ -67,13 +69,20 @@ pub fn compute_vad_fingerprint(cfg: &VadConfig) -> VadFingerprint {
     }
 }
 
+/// 提取当前音频前端降噪管线配置指纹
+pub fn compute_afe_fingerprint(cfg: &AudioFrontEndConfig) -> AudioFrontEndConfig {
+    cfg.clone()
+}
+
 /// 语音会话工作线程常驻模型与指纹缓存容器
 #[derive(Default)]
 pub struct WorkerModelCache {
     recognizer: Option<Box<dyn VoiceRecognizer>>,
     vad: Option<Box<dyn VadProcessor>>,
+    afe: Option<AudioFrontEndPipeline>,
     last_asr_fingerprint: Option<AsrFingerprint>,
     last_vad_fingerprint: Option<VadFingerprint>,
+    last_afe_fingerprint: Option<AudioFrontEndConfig>,
 }
 
 impl WorkerModelCache {
@@ -81,23 +90,26 @@ impl WorkerModelCache {
     pub fn unload(&mut self) {
         self.recognizer = None;
         self.vad = None;
+        self.afe = None;
         self.last_asr_fingerprint = None;
         self.last_vad_fingerprint = None;
+        self.last_afe_fingerprint = None;
     }
 
     /// 查询是否有任何模型权重驻留在内存中
     #[inline]
     pub fn has_cached_models(&self) -> bool {
-        self.recognizer.is_some() || self.vad.is_some()
+        self.recognizer.is_some() || self.vad.is_some() || self.afe.is_some()
     }
 
-    /// 校验或按需初始化识别器与VAD模型实例
+    /// 校验或按需初始化识别器、VAD 与前端降噪管线实例
     pub fn prepare_models(
         &mut self,
         voice_config: &VoiceConfig,
     ) -> Option<(
         &mut (dyn VoiceRecognizer + 'static),
         &mut (dyn VadProcessor + 'static),
+        &mut AudioFrontEndPipeline,
     )> {
         let current_fingerprint = compute_asr_fingerprint(voice_config);
         if self.last_asr_fingerprint.as_ref() != Some(&current_fingerprint) {
@@ -126,12 +138,23 @@ impl WorkerModelCache {
             self.vad = Some(create_vad(&voice_config.vad));
         }
 
+        let current_afe_fp = compute_afe_fingerprint(&voice_config.afe);
+        if self.last_afe_fingerprint.as_ref() != Some(&current_afe_fp) {
+            self.afe = None;
+            self.last_afe_fingerprint = Some(current_afe_fp);
+        }
+        if self.afe.is_none() {
+            self.afe = Some(AudioFrontEndPipeline::new(&voice_config.afe));
+        }
+
         let recognizer = self.recognizer.as_mut()?;
         let vad = self.vad.as_mut()?;
+        let afe = self.afe.as_mut()?;
         recognizer.reset();
         vad.reset();
+        afe.reset();
 
-        Some((recognizer.as_mut(), vad.as_mut()))
+        Some((recognizer.as_mut(), vad.as_mut(), afe))
     }
 }
 
@@ -171,6 +194,7 @@ mod tests {
         assert!(cache.prepare_models(&cfg).is_some());
         let first_asr = cache.last_asr_fingerprint.clone();
         let first_vad = cache.last_vad_fingerprint.clone();
+        let first_afe = cache.last_afe_fingerprint.clone();
 
         // 变更离线架构、语言与线程数均应刷新 ASR 指纹
         cfg.offline.model_type = OfflineModelType::Qwen3Asr;
@@ -185,8 +209,15 @@ mod tests {
         assert!(cache.prepare_models(&cfg).is_some());
         assert_ne!(cache.last_vad_fingerprint, first_vad);
 
+        // 变更 AFE 参数应刷新 AFE 指纹
+        cfg.afe.noise_suppression = !cfg.afe.noise_suppression;
+        assert!(cache.prepare_models(&cfg).is_some());
+        assert_ne!(cache.last_afe_fingerprint, first_afe);
+
         cache.unload();
         assert!(cache.last_asr_fingerprint.is_none());
         assert!(cache.last_vad_fingerprint.is_none());
+        assert!(cache.last_afe_fingerprint.is_none());
+        assert!(!cache.has_cached_models());
     }
 }
