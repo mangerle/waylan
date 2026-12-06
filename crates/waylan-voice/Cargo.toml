@@ -5,17 +5,21 @@ edition.workspace = true
 license.workspace = true
 description = "微澜 (WayLan) 语音采集、静音端点检测与语音识别模块"
 
+[features]
+default = ["full-runtime"]
+full-runtime = ["dep:cpal", "dep:sherpa-onnx", "dep:nnnoiseless", "dep:hush-vani"]
+
 [dependencies]
-cpal.workspace = true
+cpal = { workspace = true, optional = true }
 log.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sherpa-onnx.workspace = true
+sherpa-onnx = { workspace = true, optional = true }
 ureq.workspace = true
 waylan-core = { path = "../waylan-core" }
-nnnoiseless = "0.5.2"
-hush-vani = { version = "0.1.1", default-features = false }
+nnnoiseless = { version = "0.5.2", optional = true }
+hush-vani = { version = "0.1.1", default-features = false, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

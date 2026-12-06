@@ -4,7 +4,7 @@ use super::UiIndexEnum;
 use super::voice_models::{sync_voice_models_to_window, update_voice_models_from_window};
 use crate::{CloudProfileItem, SettingsWindow};
 use waylan_config::AppConfig;
-use waylan_voice::VoiceVisualEffect;
+use waylan_core::VoiceVisualEffect;
 
 /// VAD 静音超时档位选项表（索引对应下拉选项，值为毫秒）
 const VAD_SILENCE_MS_TABLE: [u64; 4] = [400, 600, 800, 1000];

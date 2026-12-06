@@ -11,13 +11,16 @@ mod offline;
 mod traits;
 
 pub use cloud::{CloudVoiceRecognizer, encode_pcm_to_wav, test_cloud_profile_connection};
-pub use offline::is_offline_model_dir_complete;
-pub use offline::{OfflineVoiceRecognizer, infer_offline_model_type, resolve_asr_model_dir};
+#[cfg(feature = "full-runtime")]
+pub use offline::OfflineVoiceRecognizer;
+pub use offline::{infer_offline_model_type, is_offline_model_dir_complete, resolve_asr_model_dir};
 pub use traits::{MockVoiceRecognizer, VoiceRecognizer};
 
+#[cfg(feature = "full-runtime")]
 use waylan_core::{VoiceConfig, VoiceEngineType};
 
 /// 识别引擎工厂函数：根据系统配置动态构造对应的识别器后端
+#[cfg(feature = "full-runtime")]
 pub fn create_recognizer(config: &VoiceConfig) -> Box<dyn VoiceRecognizer> {
     if let Some(cloud_cfg) = config.resolve_active_cloud_config() {
         return Box::new(CloudVoiceRecognizer::new(cloud_cfg));
@@ -33,9 +36,7 @@ pub fn create_recognizer(config: &VoiceConfig) -> Box<dyn VoiceRecognizer> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_core::{
-        CloudAsrConfig, CloudProviderType, OfflineAsrConfig, OfflineModelType, VoiceEngineType,
-    };
+    use waylan_core::CloudAsrConfig;
 
     #[test]
     fn test_mock_recognizer_flow() {
@@ -49,8 +50,10 @@ mod tests {
         assert_eq!(finish_res, "微澜");
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_recognizer_factory_offline() {
+        use waylan_core::{VoiceConfig, VoiceEngineType};
         let cfg = VoiceConfig {
             engine_type: VoiceEngineType::Offline,
             ..Default::default()
@@ -72,15 +75,19 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_offline_recognizer_default_sensevoice() {
+        use waylan_core::{OfflineAsrConfig, OfflineModelType};
         let cfg = OfflineAsrConfig::default();
         let rec = OfflineVoiceRecognizer::new(cfg);
         assert_eq!(rec.model_type(), OfflineModelType::SenseVoice);
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_offline_recognizer_funasr_nano() {
+        use waylan_core::{OfflineAsrConfig, OfflineModelType};
         let cfg = OfflineAsrConfig {
             model_type: OfflineModelType::FunAsrNano,
             ..Default::default()
@@ -89,8 +96,10 @@ mod tests {
         assert_eq!(rec.model_type(), OfflineModelType::FunAsrNano);
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_offline_recognizer_qwen3_asr() {
+        use waylan_core::{OfflineAsrConfig, OfflineModelType};
         let cfg = OfflineAsrConfig {
             model_type: OfflineModelType::Qwen3Asr,
             ..Default::default()
@@ -99,8 +108,10 @@ mod tests {
         assert_eq!(rec.model_type(), OfflineModelType::Qwen3Asr);
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_offline_recognizer_firered_asr2() {
+        use waylan_core::{OfflineAsrConfig, OfflineModelType};
         let cfg = OfflineAsrConfig {
             model_type: OfflineModelType::FireRedAsr2,
             ..Default::default()
@@ -109,8 +120,10 @@ mod tests {
         assert_eq!(rec.model_type(), OfflineModelType::FireRedAsr2);
     }
 
+    #[cfg(feature = "full-runtime")]
     #[test]
     fn test_recognizer_factory_cloud_unconfigured() {
+        use waylan_core::{CloudProviderType, VoiceConfig, VoiceEngineType};
         let mut cfg = VoiceConfig {
             engine_type: VoiceEngineType::Cloud,
             ..Default::default()

@@ -14,7 +14,8 @@ use super::model_manager::ModelSubdirectory;
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
 use waylan_config::AppConfig;
-use waylan_voice::{VadModelType, VoiceEngineType, infer_offline_model_type};
+use waylan_core::{VadModelType, VoiceEngineType};
+use waylan_voice::infer_offline_model_type;
 
 use super::commit_config_transaction;
 use crate::SettingsWindow;

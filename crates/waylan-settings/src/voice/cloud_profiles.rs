@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::Mutex;
 use slint::{ComponentHandle, SharedString};
 use waylan_config::AppConfig;
-use waylan_voice::{CloudAsrConfig, CloudProfile, CloudProviderType, VoiceEngineType};
+use waylan_core::{CloudAsrConfig, CloudProfile, CloudProviderType, VoiceEngineType};
 
 use crate::SettingsWindow;
 use crate::callbacks::TaskRunningGuard;

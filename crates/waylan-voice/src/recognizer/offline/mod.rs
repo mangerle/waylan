@@ -1,19 +1,28 @@
 //! 本地端侧离线语音识别器（基于 sherpa-onnx 原生支持 SenseVoice-Small / Fun-ASR-Nano 权重）
 
+#[cfg(feature = "full-runtime")]
 mod builder;
 mod detector;
-#[cfg(test)]
+#[cfg(all(feature = "full-runtime", test))]
 mod tests;
 
+#[cfg(feature = "full-runtime")]
 use std::path::PathBuf;
 
+#[cfg(feature = "full-runtime")]
 use log::{info, warn};
+#[cfg(feature = "full-runtime")]
 use sherpa_onnx::OfflineRecognizer;
+#[cfg(feature = "full-runtime")]
 use waylan_core::{OfflineAsrConfig, OfflineModelType};
 
+#[cfg(feature = "full-runtime")]
 use super::traits::VoiceRecognizer;
+#[cfg(feature = "full-runtime")]
 use crate::error::VoiceError;
+#[cfg(feature = "full-runtime")]
 use builder::create_offline_recognizer;
+#[cfg(feature = "full-runtime")]
 use detector::detect_offline_files;
 
 pub use detector::{
@@ -21,9 +30,11 @@ pub use detector::{
 };
 
 /// 本地端侧离线语音识别器单次录音最大缓冲采样点数量（16kHz * 5分钟，与云端保持一致防止 OOM）
+#[cfg(feature = "full-runtime")]
 const MAX_OFFLINE_PCM_SAMPLES: usize = 16_000 * 60 * 5;
 
 /// 本地端侧离线语音识别器（基于 sherpa-onnx 原生支持 SenseVoice-Small / Fun-ASR-Nano 权重）
+#[cfg(feature = "full-runtime")]
 pub struct OfflineVoiceRecognizer {
     /// 配置参数
     config: OfflineAsrConfig,
@@ -37,6 +48,7 @@ pub struct OfflineVoiceRecognizer {
     accumulated_pcm: Vec<f32>,
 }
 
+#[cfg(feature = "full-runtime")]
 impl OfflineVoiceRecognizer {
     /// 创建本地离线识别器并校验模型权重完整性
     pub fn new(config: OfflineAsrConfig) -> Self {
@@ -123,6 +135,7 @@ impl OfflineVoiceRecognizer {
     }
 }
 
+#[cfg(feature = "full-runtime")]
 impl VoiceRecognizer for OfflineVoiceRecognizer {
     fn is_ready(&self) -> bool {
         self.recognizer.is_some()

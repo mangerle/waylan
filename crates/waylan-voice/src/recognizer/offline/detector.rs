@@ -91,6 +91,50 @@ pub(super) enum DetectedOfflineModel {
     },
 }
 
+impl DetectedOfflineModel {
+    /// 校验探测出的所有组件路径均为非空有效路径
+    fn has_valid_paths(&self) -> bool {
+        match self {
+            Self::SenseVoice { model, tokens } => {
+                !model.as_os_str().is_empty() && !tokens.as_os_str().is_empty()
+            }
+            Self::FunAsrNano {
+                encoder_adaptor,
+                llm,
+                embedding,
+                tokenizer,
+            } => {
+                !encoder_adaptor.as_os_str().is_empty()
+                    && !llm.as_os_str().is_empty()
+                    && !embedding.as_os_str().is_empty()
+                    && !tokenizer.as_os_str().is_empty()
+            }
+            Self::Qwen3Asr {
+                conv_frontend,
+                encoder,
+                decoder,
+                tokenizer,
+            } => {
+                !conv_frontend.as_os_str().is_empty()
+                    && !encoder.as_os_str().is_empty()
+                    && !decoder.as_os_str().is_empty()
+                    && !tokenizer.as_os_str().is_empty()
+            }
+            Self::FireRedAsr2 {
+                model,
+                encoder,
+                decoder,
+                tokens,
+            } => {
+                !tokens.as_os_str().is_empty()
+                    && (model.as_ref().is_some_and(|p| !p.as_os_str().is_empty())
+                        || (encoder.as_ref().is_some_and(|p| !p.as_os_str().is_empty())
+                            && decoder.as_ref().is_some_and(|p| !p.as_os_str().is_empty())))
+            }
+        }
+    }
+}
+
 /// 优先检查默认候选文件名中是否存在目标文件
 fn resolve_candidate_file(dir: &Path, defaults: &[&str]) -> Option<PathBuf> {
     defaults.iter().map(|f| dir.join(f)).find(|p| p.exists())
@@ -178,7 +222,7 @@ pub(super) fn detect_offline_files(
 /// - **核心优势**：保证安装状态判定与离线识别器真实可加载状态严格一致。
 /// - **代价与局限**：需对目录内候选文件名执行少量元数据 `exists()` 探测。
 pub fn is_offline_model_dir_complete(path: &Path, model_type: OfflineModelType) -> bool {
-    path.is_dir() && detect_offline_files(path, model_type).is_some()
+    path.is_dir() && detect_offline_files(path, model_type).is_some_and(|m| m.has_valid_paths())
 }
 
 /// 根据模型目录内部权重文件布局及目录命名自动推断离线 ASR 架构类型

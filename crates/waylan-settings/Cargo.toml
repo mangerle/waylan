@@ -16,7 +16,7 @@ waylan-config = { path = "../waylan-config" }
 waylan-desktop = { path = "../waylan-desktop" }
 waylan-algo = { path = "../waylan-algo" }
 waylan-importer = { path = "../waylan-importer" }
-waylan-voice = { path = "../waylan-voice" }
+waylan-voice = { path = "../waylan-voice", default-features = false }
 waylan-sys = { path = "../waylan-sys" }
 slint.workspace = true
 log.workspace = true
