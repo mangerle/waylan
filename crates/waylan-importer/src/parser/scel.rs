@@ -51,16 +51,16 @@ pub(super) fn parse_sogou_scel(data: &[u8]) -> Result<Vec<ImportedDictEntry>, Di
     }
 
     if truncated {
-        warn!(
-            "[微澜词库] 搜狗 .scel 词库在偏移 0x{:X} 处遇到截断或越界，已安全保留此前完整解析的 {} 条词目。",
-            cursor,
-            entries.len()
-        );
         if entries.is_empty() {
             return Err(DictImportError::ParseFailed {
                 reason: "搜狗细胞词库词条区损坏或截断，未解析出有效词目".to_string(),
             });
         }
+        warn!(
+            "[微澜词库] 搜狗 .scel 词库在偏移 0x{:X} 处遇到截断或越界，已安全保留此前完整解析的 {} 条词目。",
+            cursor,
+            entries.len()
+        );
     }
 
     Ok(entries)

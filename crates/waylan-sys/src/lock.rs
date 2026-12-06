@@ -16,7 +16,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process;
 
-use rustix::fs::{FlockOperation, flock};
+use rustix::fs::{FlockOperation, OFlags, flock};
 
 /// 单实例运行互斥锁守护对象 (RAII)
 pub struct SingleInstanceLock {
@@ -46,27 +46,25 @@ pub fn try_acquire_user_runtime_lock(app_name: &str) -> io::Result<Option<Single
     try_acquire_lock_at_path(&lock_path)
 }
 
+/// 在内核态使用 `O_NOFOLLOW` + `0600` 原子打开锁文件，彻底消除符号链接 TOCTOU 竞态
+fn open_lock_file_nofollow(lock_path: &Path) -> io::Result<File> {
+    let mut opts = OpenOptions::new();
+    opts.read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600);
+    #[cfg(unix)]
+    opts.custom_flags(OFlags::NOFOLLOW.bits() as i32);
+    opts.open(lock_path)
+}
+
 /// 在指定路径尝试获取非阻塞排他文件锁（供生产入口与单元测试复用）
 ///
 /// # Errors
 /// 当目标路径为符号链接、文件打开失败或 `flock` 返回非 `WOULDBLOCK` 异常时返回 I/O 错误。
 pub fn try_acquire_lock_at_path(lock_path: &Path) -> io::Result<Option<SingleInstanceLock>> {
-    if let Ok(meta) = fs::symlink_metadata(lock_path)
-        && meta.file_type().is_symlink()
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!("拒绝在符号链接路径上获取单实例锁: {:?}", lock_path),
-        ));
-    }
-
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .open(lock_path)?;
+    let file = open_lock_file_nofollow(lock_path)?;
 
     match flock(&file, FlockOperation::NonBlockingLockExclusive) {
         Ok(()) => {
@@ -103,13 +101,7 @@ impl ProcessFileLock {
         {
             fs::create_dir_all(parent)?;
         }
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(&lock_path)?;
+        let file = open_lock_file_nofollow(&lock_path)?;
         flock(&file, op)?;
         Ok(Self { file })
     }
@@ -160,7 +152,12 @@ mod tests {
         let err = try_acquire_lock_at_path(&link_path)
             .err()
             .expect("符号链接锁文件必须被拒绝");
-        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        assert!(
+            err.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error())
+                || err.kind() == io::ErrorKind::PermissionDenied,
+            "O_NOFOLLOW 必须拒绝符号链接并预期返回 ELOOP，实际: {:?}",
+            err
+        );
     }
 
     #[test]

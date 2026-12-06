@@ -4,7 +4,8 @@
 //! - **实现初衷**：为输入法提供坚如磐石的配置持久化，消除手动操作 `toml::Table` 字典树的复杂性与安全隐患。
 //! - **核心优势**：利用 serde 强类型派生默认值（`#[serde(default)]`）实现声明式容错；自动补齐未声明段落的默认配置。
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,15 +25,31 @@ impl AppConfig {
         Ok(cfg)
     }
 
-    /// 尝试从同目录下的最新历史损坏备份文件恢复用户配置
-    pub(crate) fn try_rescue_from_broken_backups(config_path: &Path) -> Option<Self> {
-        let parent = config_path.parent()?;
+    /// 在打开的文件句柄上执行有界限量读取（`take(max_bytes + 1)`），彻底消除 TOCTOU 竞态
+    fn read_bounded_utf8(path: &Path, max_bytes: u64) -> io::Result<Option<String>> {
+        let file = File::open(path)?;
+        let mut buf = Vec::new();
+        file.take(max_bytes.saturating_add(1))
+            .read_to_end(&mut buf)?;
+        if buf.len() as u64 > max_bytes {
+            return Ok(None);
+        }
+        String::from_utf8(buf)
+            .map(Some)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+
+    /// 扫描并尝试从历史损坏备份 (`<config>.broken.<ts>`) 中救援最新一份有效用户配置
+    pub(crate) fn try_rescue_from_broken_backups(target_path: &Path) -> Option<Self> {
+        let parent = target_path.parent()?;
+        let base_name = target_path.file_name().and_then(|n| n.to_str())?;
+        let broken_prefix = format!("{}.broken.", base_name);
         let entries = fs::read_dir(parent).ok()?;
         let mut broken_files = Vec::new();
         for entry in entries.flatten() {
             let path = entry.path();
             if let Some(file_name) = path.file_name().and_then(|n| n.to_str())
-                && file_name.starts_with("config.toml.broken.")
+                && file_name.starts_with(&broken_prefix)
             {
                 broken_files.push(path);
             }
@@ -40,29 +57,25 @@ impl AppConfig {
         broken_files.sort();
         // 取最新的一份备份尝试拯救
         for broken_path in broken_files.into_iter().rev() {
-            // 备份文件同样是非受信任的历史磁盘数据，必须沿用同一体积护盾，
-            // 否则超限主配置被改名备份后仍会在救援阶段被全量读入，守卫形同虚设。
-            let within_limit = broken_path
-                .metadata()
-                .map(|meta| meta.len() <= crate::constants::MAX_CONFIG_FILE_BYTES)
-                .unwrap_or(false);
-            if !within_limit {
-                log::warn!(
-                    "[配置系统] 历史备份文件 {:?} 体积超过安全上限，跳过该备份的救援尝试。",
-                    broken_path
-                );
-                continue;
-            }
-            if let Ok(content) = fs::read_to_string(&broken_path)
-                && let Ok(rescued_cfg) = Self::parse_tolerant(&content)
-            {
-                log::info!(
-                    "[配置系统] 检测到历史备份文件 {:?}，已成功恢复用户的历史个性化设置！",
-                    broken_path
-                );
-                let restored_path = broken_path.with_extension("restored");
-                let _ = fs::rename(&broken_path, &restored_path);
-                return Some(rescued_cfg);
+            match Self::read_bounded_utf8(&broken_path, crate::constants::MAX_CONFIG_FILE_BYTES) {
+                Ok(None) => {
+                    log::warn!(
+                        "[配置系统] 历史备份文件 {:?} 体积超过安全上限，跳过该备份的救援尝试。",
+                        broken_path
+                    );
+                }
+                Ok(Some(content)) => {
+                    if let Ok(rescued_cfg) = Self::parse_tolerant(&content) {
+                        log::info!(
+                            "[配置系统] 检测到历史备份文件 {:?}，已成功恢复用户的历史个性化设置！",
+                            broken_path
+                        );
+                        let restored_path = broken_path.with_extension("restored");
+                        let _ = fs::rename(&broken_path, &restored_path);
+                        return Some(rescued_cfg);
+                    }
+                }
+                Err(_) => {}
             }
         }
         None
@@ -86,17 +99,9 @@ impl AppConfig {
     /// 设计意图：将「体积守卫 -> 读取 -> 宽容解析 -> 损坏备份 -> 历史救援」这条容错链与主加载流程分离，
     /// 使主流程仅保留分支判定，容错细节的演进不影响调用方契约。
     fn load_existing_config(path: &Path) -> Self {
-        // 体积守卫必须先于整读：异常膨胀的配置文件不得被全量读入内存
-        let oversized = path
-            .metadata()
-            .map(|meta| meta.len() > crate::constants::MAX_CONFIG_FILE_BYTES)
-            .unwrap_or(false);
-        if oversized {
-            return Self::recover_broken_config(path, "配置文件体积超过安全上限");
-        }
-
-        match fs::read_to_string(path) {
-            Ok(content) => match Self::parse_tolerant(&content) {
+        match Self::read_bounded_utf8(path, crate::constants::MAX_CONFIG_FILE_BYTES) {
+            Ok(None) => Self::recover_broken_config(path, "配置文件体积超过安全上限"),
+            Ok(Some(content)) => match Self::parse_tolerant(&content) {
                 Ok(cfg) => cfg,
                 Err(e) => Self::recover_broken_config(path, &format!("严重解析错误 ({})", e)),
             },
@@ -174,7 +179,10 @@ impl AppConfig {
                 use std::os::unix::fs::DirBuilderExt;
                 let mut builder = fs::DirBuilder::new();
                 builder.recursive(true).mode(0o700);
-                let _ = builder.create(parent);
+                builder.create(parent).map_err(|e| ConfigError::Io {
+                    path: parent.to_path_buf(),
+                    source: e,
+                })?;
             }
             #[cfg(not(unix))]
             {

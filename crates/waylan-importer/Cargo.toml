@@ -9,6 +9,7 @@ description = "微澜 (WayLan) 外部词库解析、增量合入与词库概况�
 waylan-algo = { path = "../waylan-algo" }
 waylan-config = { path = "../waylan-config" }
 log.workspace = true
+parking_lot.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

@@ -45,9 +45,19 @@ pub fn detect_default_assets_path() -> Option<String> {
     None
 }
 
+/// 校验图标基础名称是否为单一安全文件名（禁止路径分隔符与 `..` 穿越）
+#[inline]
+fn is_safe_icon_name(base_name: &str) -> bool {
+    !base_name.is_empty()
+        && base_name != "."
+        && !base_name.contains('/')
+        && !base_name.contains('\\')
+        && !base_name.contains("..")
+}
+
 /// 解析图标目标：若在指定目录存在该名称对应文件（或附带 .svg/.png），则优先返回规范绝对路径以保证系统各托盘直接加载；否则回退为图标名
 pub fn resolve_icon_path_or_name(theme_dir: &str, base_name: &str) -> String {
-    if !theme_dir.is_empty() {
+    if !theme_dir.is_empty() && is_safe_icon_name(base_name) {
         let dir = Path::new(theme_dir);
         let direct = dir.join(base_name);
         if direct.is_file() {
@@ -75,4 +85,21 @@ pub fn resolve_icon_path_or_name(theme_dir: &str, base_name: &str) -> String {
         }
     }
     base_name.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_resolve_icon_path_blocks_traversal() {
+        assert!(!is_safe_icon_name("../secret"));
+        assert!(!is_safe_icon_name("/etc/passwd"));
+        assert!(!is_safe_icon_name("sub/icon"));
+        assert!(is_safe_icon_name("waylan-zh"));
+        assert_eq!(
+            resolve_icon_path_or_name("/usr/share", "../etc/passwd"),
+            "../etc/passwd"
+        );
+    }
 }

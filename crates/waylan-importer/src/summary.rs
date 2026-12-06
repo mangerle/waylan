@@ -1,8 +1,8 @@
 //! 词库概况与统计查询服务门面
 
+use parking_lot::Mutex;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::{Instant, SystemTime};
 
 use log::{info, warn};
@@ -54,21 +54,21 @@ impl LexiconSummaryService {
         let len = meta.len();
         let modified = meta.modified().ok();
 
-        if let Ok(guard) = self.user_dict_count_cache.lock()
-            && let Some((ref cached_path, cached_len, cached_mod, cached_count)) = *guard
-            && cached_path == &user_dict_path
-            && cached_len == len
-            && cached_mod == modified
         {
-            return cached_count;
+            let guard = self.user_dict_count_cache.lock();
+            if let Some((ref cached_path, cached_len, cached_mod, cached_count)) = *guard
+                && cached_path == &user_dict_path
+                && cached_len == len
+                && cached_mod == modified
+            {
+                return cached_count;
+            }
         }
 
         let count = UserAdaptiveModel::load_or_replay_wal(&user_dict_path)
             .map(|m| m.total_entries())
             .unwrap_or(0);
-        if let Ok(mut guard) = self.user_dict_count_cache.lock() {
-            *guard = Some((user_dict_path, len, modified, count));
-        }
+        *self.user_dict_count_cache.lock() = Some((user_dict_path, len, modified, count));
         count
     }
 
