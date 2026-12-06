@@ -16,7 +16,7 @@ use waylan_config::AppConfig;
 use waylan_ibus::keys::IbusSessionCore;
 use waylan_ibus::{
     IbusConfigReloader, IbusMenuActionHandler, IbusSessionOptions, IbusShutdownCoordinator,
-    run_ibus_session,
+    PreparedIbusReload, run_ibus_session,
 };
 
 use super::{HostReloadBridge, HostReloadBridgeOptions, build_voice_provider};
@@ -73,20 +73,15 @@ struct DaemonIbusConfigReloader {
     bridge: HostReloadBridge,
 }
 
-struct PreparedIbusReload {
-    new_cfg: AppConfig,
-    prepared_engine: waylan_engine::PreparedEngineResources,
-}
-
 impl IbusConfigReloader for DaemonIbusConfigReloader {
-    fn prepare_reload(&self) -> Option<Box<dyn std::any::Any + Send>> {
+    fn prepare_reload(&self) -> Option<PreparedIbusReload> {
         let mut new_cfg = AppConfig::load_or_create();
         waylan_config::resolve_voice_models(&mut new_cfg.voice);
         let prepared_engine = waylan_engine::prepare_engine_resources(&new_cfg);
-        Some(Box::new(PreparedIbusReload {
+        Some(PreparedIbusReload {
             new_cfg,
             prepared_engine,
-        }))
+        })
     }
 
     fn reload(&self, core: &mut IbusSessionCore) -> bool {
@@ -102,16 +97,16 @@ impl IbusConfigReloader for DaemonIbusConfigReloader {
     fn reload_with_prepared(
         &self,
         core: &mut IbusSessionCore,
-        prepared: Option<Box<dyn std::any::Any + Send>>,
+        prepared: Option<PreparedIbusReload>,
     ) -> bool {
-        let Some(boxed) = prepared.and_then(|b| b.downcast::<PreparedIbusReload>().ok()) else {
+        let Some(prepared) = prepared else {
             return self.reload(core);
         };
-        if self.bridge.handle_reload(&boxed.new_cfg, false, false) {
+        if self.bridge.handle_reload(&prepared.new_cfg, false, false) {
             return true;
         }
         core.runtime_mut()
-            .apply_prepared_config(&boxed.new_cfg, boxed.prepared_engine);
+            .apply_prepared_config(&prepared.new_cfg, prepared.prepared_engine);
         false
     }
 

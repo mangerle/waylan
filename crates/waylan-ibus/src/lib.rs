@@ -43,10 +43,16 @@ pub trait IbusMenuActionHandler: Send + Sync {
     fn quit(&self);
 }
 
+/// 锁外预加载的 IBus 热重载配置与引擎资源包
+pub struct PreparedIbusReload {
+    pub new_cfg: waylan_config::AppConfig,
+    pub prepared_engine: waylan_engine::PreparedEngineResources,
+}
+
 /// IBus 词库与运行配置热重载驱动接口
 pub trait IbusConfigReloader: Send + Sync {
     /// 在获取核心互斥锁之前执行耗时的磁盘配置读取与词库预加载（绝不阻塞输入法按键）
-    fn prepare_reload(&self) -> Option<Box<dyn std::any::Any + Send>> {
+    fn prepare_reload(&self) -> Option<PreparedIbusReload> {
         None
     }
 
@@ -58,7 +64,7 @@ pub trait IbusConfigReloader: Send + Sync {
     fn reload_with_prepared(
         &self,
         core: &mut keys::IbusSessionCore,
-        _prepared: Option<Box<dyn std::any::Any + Send>>,
+        _prepared: Option<PreparedIbusReload>,
     ) -> bool {
         self.reload(core)
     }
