@@ -90,15 +90,6 @@ pub(crate) fn register_model_import_callbacks(
         |win, cb| win.on_import_vad_model(cb),
     );
 
-    let window_weak = window.as_weak();
-    window.on_import_ns_model(move || {
-        if let Some(win) = window_weak.upgrade() {
-            win.set_global_status(SharedString::from(
-                "系统已内置 RNNoise、DeepFilterNet3 与 GTCRN 三大优质降噪引擎，无需手动导入",
-            ));
-        }
-    });
-
     window.on_open_models_directory(move || {
         crate::voice::model_manager::open_user_models_directory();
     });

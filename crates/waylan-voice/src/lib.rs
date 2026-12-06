@@ -23,9 +23,7 @@ pub mod session;
 pub mod vad;
 
 #[cfg(feature = "full-runtime")]
-pub use afe::{
-    AudioFrontEndPipeline, DigitalAgc, HighPassFilter, NoiseSuppressor, create_noise_suppressor,
-};
+pub use afe::{AudioFrontEndPipeline, DigitalAgc, HighPassFilter};
 #[cfg(feature = "full-runtime")]
 pub use capture::{AudioCapture, LinearResampler, TARGET_SAMPLE_RATE};
 pub use error::VoiceError;
@@ -53,8 +51,8 @@ pub use vad::{
 };
 
 pub use waylan_config::{
-    AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, NsEngineType,
-    OfflineAsrConfig, OfflineModelType, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
+    AudioFrontEndConfig, CloudAsrConfig, CloudProfile, CloudProviderType, OfflineAsrConfig,
+    OfflineModelType, VadConfig, VadModelType, VoiceConfig, VoiceEngineType,
     VoiceInteractionConfig, VoiceItnConfig,
 };
 pub use waylan_core::VoiceVisualEffect;

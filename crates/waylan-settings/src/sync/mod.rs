@@ -202,7 +202,6 @@ mod tests {
         voice_pipeline_cfg.voice.afe.enabled = true;
         voice_pipeline_cfg.voice.afe.high_pass_filter = false;
         use waylan_config::{CloudProfile, CloudProviderType, VoiceEngineType};
-        voice_pipeline_cfg.voice.afe.noise_suppression = true;
         voice_pipeline_cfg.voice.afe.auto_gain_control = false;
         voice_pipeline_cfg.voice.vad.silence_timeout_ms = 800;
         voice_pipeline_cfg.voice.auto_punctuation = false;
@@ -222,7 +221,6 @@ mod tests {
         // 验证初始同步到窗口属性
         assert!(window.get_afe_enabled());
         assert!(!window.get_high_pass_filter());
-        assert!(window.get_noise_suppression());
         assert!(!window.get_auto_gain_control());
         assert_eq!(window.get_vad_silence_delay_index(), 2); // 800ms 对应索引 2
         assert!(!window.get_auto_punctuation());
@@ -233,8 +231,9 @@ mod tests {
         assert!(window.get_voice_real_time_preview());
         assert!(window.get_voice_show_floating_bar());
 
-        // 模拟用户在流水线界面修改：开启自动增益、切换 400ms 停顿、开启标点、切回本地 ASR (索引 0)、关闭语气词过滤、关闭波形条
+        // 模拟用户在流水线界面修改：开启自动增益、开启高通滤波、切换 400ms 停顿、开启标点、切回本地 ASR (索引 0)、关闭语气词过滤、关闭波形条
         window.set_auto_gain_control(true);
+        window.set_high_pass_filter(true);
         window.set_vad_silence_delay_index(0); // 400ms
         window.set_auto_punctuation(true);
         window.set_asr_model_index(0); // 本地模型
@@ -245,6 +244,7 @@ mod tests {
         update_config_from_window(&window, &mut roundtrip_cfg);
 
         // 验证回写持久化配置
+        assert!(roundtrip_cfg.voice.afe.high_pass_filter);
         assert!(roundtrip_cfg.voice.afe.auto_gain_control);
         assert_eq!(roundtrip_cfg.voice.vad.silence_timeout_ms, 400);
         assert!(roundtrip_cfg.voice.auto_punctuation);

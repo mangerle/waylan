@@ -172,29 +172,3 @@ pub fn list_vad_models() -> Vec<ModelItem> {
 
     items
 }
-
-/// 扫描并列出所有可用的人声智能降噪 (NS) 模型
-pub fn list_ns_models() -> Vec<ModelItem> {
-    vec![
-        // 1. 纯代码轻量内置引擎（纯 Rust，零模型文件依赖）
-        ModelItem {
-            display_name: "[内置] RNNoise 智能降噪 (轻量日常，0文件开销)".to_string(),
-            path: Some("__rnnoise__".to_string()),
-        },
-        // 2. 高阶深度消音（强力消除机械键盘打字声）
-        ModelItem {
-            display_name: "[深度] DeepFilterNet3 (强力消除机械键盘)".to_string(),
-            path: Some("__deepfilternet__".to_string()),
-        },
-        // 3. 新一代 SOTA 神经网络深度降噪 (523KB 极速)
-        ModelItem {
-            display_name: "[SOTA] GTCRN 深度降噪 (523KB 极速)".to_string(),
-            path: Some("__gtcrn__".to_string()),
-        },
-        // 4. 直通透传项（关闭降噪）
-        ModelItem {
-            display_name: "[直通] 关闭人声降噪 (Bypass)".to_string(),
-            path: Some("__bypass__".to_string()),
-        },
-    ]
-}

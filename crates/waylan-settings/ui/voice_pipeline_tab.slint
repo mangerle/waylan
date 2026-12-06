@@ -15,9 +15,6 @@ export component VoicePipelineTab inherits VerticalLayout {
     // 阶段一：AFE 前端增强
     in-out property <bool> afe_enabled: true;
     in-out property <bool> high_pass_filter: true;
-    in-out property <bool> noise_suppression: true;
-    in property <[string]> ns_model_names: ["[内置] RNNoise 智能降噪 (轻量日常)", "[深度] DeepFilterNet3 (强力消除机械键盘)", "[SOTA] GTCRN 深度降噪 (523KB 极速)"];
-    in-out property <int> ns_model_index: 0;
     in-out property <bool> auto_gain_control: true;
 
     // 阶段二：VAD 端点检测
@@ -50,7 +47,6 @@ export component VoicePipelineTab inherits VerticalLayout {
     callback switch_to_cloud_tab();
     callback import_asr_model();
     callback import_vad_model();
-    callback import_ns_model();
     callback open_models_directory();
     callback download_asr_model(string);
     callback activate_asr_model(string);
@@ -202,65 +198,7 @@ export component VoicePipelineTab inherits VerticalLayout {
 
             Rectangle { height: 1px; background: #f1f5f9; }
 
-            // 顺序 2：人声智能降噪
-            VerticalLayout {
-                spacing: 8px;
-                opacity: root.afe_enabled ? 1.0 : 0.4;
-
-                HorizontalLayout {
-                    spacing: 16px;
-                    alignment: space-between;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 2px;
-                        alignment: center;
-                        Text { text: "2. 人声智能降噪 (Noise Suppression)"; font-size: 13px; font-weight: 600; color: #0f172a; }
-                        Text {
-                            text: "开启后可实时过滤机械键盘敲击、鼠标连击与机箱风扇白噪音";
-                            font-size: 12px;
-                            color: #64748b;
-                            wrap: word-wrap;
-                        }
-                    }
-                    HorizontalLayout {
-                        horizontal-stretch: 0;
-                        alignment: end;
-                        AppSwitch {
-                            enabled: root.afe_enabled;
-                            checked <=> root.noise_suppression;
-                            text: root.noise_suppression ? "已开启" : "已关闭";
-                        }
-                    }
-                }
-
-                // 降噪模型选择栏
-                HorizontalLayout {
-                    spacing: 12px;
-                    alignment: space-between;
-                    opacity: (root.afe_enabled && root.noise_suppression) ? 1.0 : 0.4;
-                    VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: "选用降噪算法引擎:";
-                            font-size: 12px;
-                            color: #475569;
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        ComboBox {
-                            enabled: root.afe_enabled && root.noise_suppression;
-                            model: root.ns_model_names;
-                            current-index <=> root.ns_model_index;
-                            width: 320px;
-                        }
-                    }
-                }
-            }
-
-            Rectangle { height: 1px; background: #f1f5f9; }
-
-            // 顺序 3：动态数字自动增益控制 (AGC)
+            // 顺序 2：动态数字自动增益控制 (AGC)
             HorizontalLayout {
                 spacing: 16px;
                 alignment: space-between;
@@ -269,7 +207,7 @@ export component VoicePipelineTab inherits VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 2px;
                     alignment: center;
-                    Text { text: "3. 动态数字自动增益控制 (AGC - 平衡远近场音量)"; font-size: 13px; font-weight: 600; color: #0f172a; }
+                    Text { text: "2. 动态数字自动增益控制 (AGC - 平衡远近场音量)"; font-size: 13px; font-weight: 600; color: #0f172a; }
                     Text {
                         text: "将人声音量平滑自适应拉升至最佳识别电平 (-16 dBFS)，静音防抽吸";
                         font-size: 12px;

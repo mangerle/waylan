@@ -15,7 +15,7 @@ pub use asr::{
     VoiceEngineType,
 };
 pub use interaction::VoiceInteractionConfig;
-pub use pipeline::{AudioFrontEndConfig, NsEngineType, VadConfig, VadModelType, VoiceItnConfig};
+pub use pipeline::{AudioFrontEndConfig, VadConfig, VadModelType, VoiceItnConfig};
 
 use serde::{Deserialize, Serialize};
 use waylan_core::ParsedShortcut;
@@ -44,7 +44,7 @@ pub struct VoiceConfig {
     pub cloud: CloudAsrConfig,
     /// 3.1 线上云端多服务配置列表（支持配置多个独立的 Whisper 兼容服务）
     pub cloud_profiles: Vec<CloudProfile>,
-    /// 4. 音频前端预处理与降噪配置 (HPF + NS + AGC)
+    /// 4. 音频前端预处理配置 (80Hz HPF + AGC)
     pub afe: AudioFrontEndConfig,
     /// 5. 文本规整与语气词过滤配置 (ITN)
     pub itn: VoiceItnConfig,
@@ -168,9 +168,8 @@ mod tests {
     #[test]
     fn test_audio_front_end_config_defaults_and_serde() {
         let default_afe = AudioFrontEndConfig::default();
+        assert!(default_afe.enabled);
         assert!(default_afe.high_pass_filter);
-        assert!(default_afe.noise_suppression);
-        assert_eq!(default_afe.ns_engine, NsEngineType::Rnnoise);
         assert!(default_afe.auto_gain_control);
 
         // 验证空 JSON 反序列化可自动使用全量默认值

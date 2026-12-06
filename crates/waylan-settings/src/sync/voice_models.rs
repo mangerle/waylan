@@ -1,12 +1,11 @@
-//! 语音模型列表（ASR / VAD / NS 降噪）与 Slint 界面的双向同步映射
+//! 语音模型列表（ASR / VAD）与 Slint 界面的双向同步映射
 
-use super::UiIndexEnum;
 use slint::Model;
-use waylan_config::{AppConfig, NsEngineType, VadModelType, VoiceEngineType};
+use waylan_config::{AppConfig, VadModelType, VoiceEngineType};
 
 use crate::voice::model_manager::{
     DEFAULT_PRESET_ASR_MODEL_ID, ModelItem, PRESET_ASR_MODELS, get_preset_model_dest_dir,
-    is_preset_model_installed, list_asr_models, list_ns_models, list_vad_models,
+    is_preset_model_installed, list_asr_models, list_vad_models,
 };
 use crate::{AsrModelCardItem, SettingsWindow};
 
@@ -265,33 +264,16 @@ fn sync_vad_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
     window.set_vad_model_index(vad_idx as i32);
 }
 
-/// 同步人声智能降噪 (NS) 模型下拉列表与选中索引
-fn sync_ns_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
-    let ns_models = list_ns_models();
-    let ns_names: Vec<slint::SharedString> = ns_models
-        .iter()
-        .filter(|m| m.path.as_deref() != Some("__bypass__"))
-        .map(|m| slint::SharedString::from(&m.display_name))
-        .collect();
-    let ns_idx = cfg.voice.afe.ns_engine.as_ui_index();
-    window.set_ns_model_names(slint::ModelRc::from(std::rc::Rc::new(
-        slint::VecModel::from(ns_names),
-    )));
-    window.set_ns_model_index(ns_idx);
-}
-
-/// 同步语音三大模型（ASR / VAD / NS 降噪）列表与当前选中项至界面
+/// 同步语音模型（ASR / VAD）列表与当前选中项至界面
 pub(super) fn sync_voice_models_to_window(window: &SettingsWindow, cfg: &AppConfig) {
     sync_asr_models_to_window(window, cfg);
     sync_vad_models_to_window(window, cfg);
-    sync_ns_models_to_window(window, cfg);
 }
 
 /// 从 Slint 界面属性读取模型选择并持久化至配置
 pub(super) fn update_voice_models_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
     update_asr_model_from_window(window, cfg);
     update_vad_model_from_window(window, cfg);
-    update_ns_model_from_window(window, cfg);
 }
 
 /// 依据界面统一模型列表中的当前索引同步 ASR 识别引擎配置
@@ -321,25 +303,6 @@ fn update_vad_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
             cfg.voice.vad.vad_type = VadModelType::SileroOnnx;
             cfg.voice.vad.model_path = m.path.clone();
         }
-    }
-}
-
-/// 依据界面下拉索引同步人声智能降噪 (NS) 引擎类型
-fn update_ns_model_from_window(window: &SettingsWindow, cfg: &mut AppConfig) {
-    let ns_models = list_ns_models();
-    let ns_filtered: Vec<_> = ns_models
-        .into_iter()
-        .filter(|m| m.path.as_deref() != Some("__bypass__"))
-        .collect();
-    let Ok(ns_idx) = usize::try_from(window.get_ns_model_index()) else {
-        return;
-    };
-    if let Some(m) = ns_filtered.get(ns_idx) {
-        cfg.voice.afe.ns_engine = match m.path.as_deref() {
-            Some("__deepfilternet__") => NsEngineType::DeepFilterNet,
-            Some("__gtcrn__") => NsEngineType::Gtcrn,
-            _ => NsEngineType::Rnnoise,
-        };
     }
 }
 

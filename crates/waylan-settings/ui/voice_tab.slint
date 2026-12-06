@@ -19,9 +19,6 @@ export component VoiceTab inherits VerticalLayout {
     // 阶段一：AFE 前端增强
     in-out property <bool> afe_enabled: true;
     in-out property <bool> high_pass_filter: true;
-    in-out property <bool> noise_suppression: true;
-    in property <[string]> ns_model_names: ["[内置] RNNoise 智能降噪 (轻量日常)", "[深度] DeepFilterNet3 (强力消除机械键盘)", "[SOTA] GTCRN 深度降噪 (523KB 极速)"];
-    in-out property <int> ns_model_index: 0;
     in-out property <bool> auto_gain_control: true;
 
     // 阶段二：VAD 端点检测
@@ -61,7 +58,6 @@ export component VoiceTab inherits VerticalLayout {
     // 回调事件
     callback import_asr_model();
     callback import_vad_model();
-    callback import_ns_model();
     callback open_models_directory();
     callback download_asr_model(string);
     callback activate_asr_model(string);
@@ -159,9 +155,6 @@ export component VoiceTab inherits VerticalLayout {
 
         afe_enabled <=> root.afe_enabled;
         high_pass_filter <=> root.high_pass_filter;
-        noise_suppression <=> root.noise_suppression;
-        ns_model_names: root.ns_model_names;
-        ns_model_index <=> root.ns_model_index;
         auto_gain_control <=> root.auto_gain_control;
 
         vad_silence_delay_index <=> root.vad_silence_delay_index;
@@ -188,7 +181,6 @@ export component VoiceTab inherits VerticalLayout {
         switch_to_cloud_tab => { root.active_sub_tab = 1; }
         import_asr_model => { root.import_asr_model(); }
         import_vad_model => { root.import_vad_model(); }
-        import_ns_model => { root.import_ns_model(); }
         open_models_directory => { root.open_models_directory(); }
         download_asr_model(id) => { root.download_asr_model(id); }
         activate_asr_model(id) => { root.activate_asr_model(id); }

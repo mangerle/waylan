@@ -7,7 +7,7 @@
 
 use waylan_config::{
     CandidateDensity, CandidateIndexStyle, CandidateOrientation, CandidateThemePreset,
-    CandidateWindowMode, NsEngineType, SwitchKey, VoiceVisualEffect,
+    CandidateWindowMode, SwitchKey, VoiceVisualEffect,
 };
 
 /// 绑定 GUI 下拉框索引的配置枚举双向转换契约
@@ -83,26 +83,6 @@ impl_ui_index_enum!(VoiceVisualEffect, default: VoiceVisualEffect::DynamicWavefo
     VoiceVisualEffect::BreathingPulse => 1,
     VoiceVisualEffect::ClassicText => 2,
 });
-
-impl UiIndexEnum for NsEngineType {
-    #[inline]
-    fn as_ui_index(&self) -> i32 {
-        match self {
-            Self::Rnnoise | Self::Bypass => 0,
-            Self::DeepFilterNet => 1,
-            Self::Gtcrn => 2,
-        }
-    }
-
-    #[inline]
-    fn from_ui_index(index: i32) -> Self {
-        match index {
-            1 => Self::DeepFilterNet,
-            2 => Self::Gtcrn,
-            _ => Self::Rnnoise,
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {

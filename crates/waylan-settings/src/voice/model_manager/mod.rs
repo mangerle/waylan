@@ -19,7 +19,7 @@ pub use importer::{
     builtin_models_dir, ensure_user_models_dirs, import_asr_model_from_dir,
     import_onnx_model_from_file, open_user_models_directory, user_models_dir,
 };
-pub use scanner::{list_asr_models, list_ns_models, list_vad_models};
+pub use scanner::{list_asr_models, list_vad_models};
 
 /// 可供用户选择的模型项描述
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,27 +78,6 @@ mod tests {
                 .iter()
                 .any(|m| m.path.as_deref() == Some("__energy__")),
             "VAD 必须包含纯能量门限算法项"
-        );
-    }
-
-    #[test]
-    fn test_list_ns_models_dynamic_scan() {
-        let models = list_ns_models();
-        assert!(
-            models.len() >= 3,
-            "NS 必须包含深度消音、RNNoise轻量与直通模式"
-        );
-        assert!(
-            models
-                .iter()
-                .any(|m| m.path.as_deref() == Some("__rnnoise__")),
-            "NS 必须包含 RNNoise 纯代码轻量项"
-        );
-        assert!(
-            models
-                .iter()
-                .any(|m| m.path.as_deref() == Some("__bypass__")),
-            "NS 必须包含直通透传项"
         );
     }
 

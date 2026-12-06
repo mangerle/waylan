@@ -50,7 +50,6 @@ fn sync_voice_switches_to_window(window: &SettingsWindow, cfg: &AppConfig) {
     // 阶段一 AFE 前端增强
     window.set_afe_enabled(cfg.voice.afe.enabled);
     window.set_high_pass_filter(cfg.voice.afe.high_pass_filter);
-    window.set_noise_suppression(cfg.voice.afe.noise_suppression);
     window.set_auto_gain_control(cfg.voice.afe.auto_gain_control);
 
     // 阶段二 VAD 端点截断
@@ -120,7 +119,6 @@ pub(super) fn update_voice_from_window(window: &SettingsWindow, cfg: &mut AppCon
     // 阶段一 AFE 前端增强
     cfg.voice.afe.enabled = window.get_afe_enabled();
     cfg.voice.afe.high_pass_filter = window.get_high_pass_filter();
-    cfg.voice.afe.noise_suppression = window.get_noise_suppression();
     cfg.voice.afe.auto_gain_control = window.get_auto_gain_control();
 
     // 阶段二 VAD 端点检测截断时间

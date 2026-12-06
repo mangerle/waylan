@@ -210,7 +210,7 @@ mod tests {
         assert_ne!(cache.last_vad_fingerprint, first_vad);
 
         // 变更 AFE 参数应刷新 AFE 指纹
-        cfg.afe.noise_suppression = !cfg.afe.noise_suppression;
+        cfg.afe.high_pass_filter = !cfg.afe.high_pass_filter;
         assert!(cache.prepare_models(&cfg).is_some());
         assert_ne!(cache.last_afe_fingerprint, first_afe);
 

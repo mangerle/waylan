@@ -1,4 +1,4 @@
-//! 语音音频处理流水线（VAD 端点检测、AFE 前端降噪增强与 ITN 文本规整）配置模型
+//! 语音音频处理流水线（VAD 端点检测、AFE 前端高通滤波与 ITN 文本规整）配置模型
 
 use serde::{Deserialize, Serialize};
 
@@ -37,21 +37,7 @@ impl Default for VadConfig {
     }
 }
 
-/// 智能降噪引擎类型
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub enum NsEngineType {
-    /// 内置极轻量 RNNoise (纯 Rust 静态集成，零外部依赖)
-    #[default]
-    Rnnoise,
-    /// 深度滤波 DeepFilterNet (超强消除机械键盘敲击声)
-    DeepFilterNet,
-    /// 新一代 GTCRN 深度神经网络降噪 (523KB SOTA 极轻量)
-    Gtcrn,
-    /// 直通禁用降噪
-    Bypass,
-}
-
-/// 音频前端预处理与降噪配置
+/// 音频前端预处理配置
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioFrontEndConfig {
@@ -59,15 +45,8 @@ pub struct AudioFrontEndConfig {
     pub enabled: bool,
     /// 是否开启 80Hz 高通滤波（切除机械低频底噪与电磁交流声）
     pub high_pass_filter: bool,
-    /// 是否开启人声智能降噪
-    pub noise_suppression: bool,
-    /// 智能降噪引擎模式（轻量 RNNoise 或深度 DeepFilterNet）
-    pub ns_engine: NsEngineType,
-    /// 是否开启数字自动增益控制 (AGC)
+    /// 是否开启动态数字自动增益控制 (AGC)
     pub auto_gain_control: bool,
-    /// 可选降噪模型路径（由上层配置解析后注入，不参与默认持久化）
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ns_model_path: Option<String>,
 }
 
 impl Default for AudioFrontEndConfig {
@@ -75,10 +54,7 @@ impl Default for AudioFrontEndConfig {
         Self {
             enabled: true,
             high_pass_filter: true,
-            noise_suppression: true,
-            ns_engine: NsEngineType::default(),
             auto_gain_control: true,
-            ns_model_path: None,
         }
     }
 }

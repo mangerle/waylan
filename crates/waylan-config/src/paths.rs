@@ -223,11 +223,11 @@ pub fn opencc_dict_search_paths() -> Vec<PathBuf> {
     data_file_search_paths(Some("WAYLAN_OPENCC_DICT_PATH"), "opencc.dict.bin")
 }
 
-/// 为语音配置解析并填充本地 ASR、VAD 与降噪模型的实际磁盘路径
+/// 为语音配置解析并填充本地 ASR 与 VAD 模型的实际磁盘路径
 ///
 /// 由上层配置系统集中解析 XDG / 系统共享目录，避免 `waylan-voice` 反向依赖配置与环境探测。
 pub fn resolve_voice_models(voice: &mut crate::VoiceConfig) {
-    use crate::{NsEngineType, OfflineModelType, VadModelType, VoiceEngineType};
+    use crate::{OfflineModelType, VadModelType, VoiceEngineType};
 
     if voice.engine_type == VoiceEngineType::Offline {
         let subnames: &[&str] = match voice.offline.model_type {
@@ -284,26 +284,6 @@ pub fn resolve_voice_models(voice: &mut crate::VoiceConfig) {
             .map(Path::new);
         if let Some(resolved) = resolve_model_path(custom, &["vad/silero_vad.onnx"]) {
             voice.vad.model_path = Some(resolved.to_string_lossy().into_owned());
-        }
-    }
-
-    if voice.afe.enabled && voice.afe.noise_suppression {
-        let custom = voice
-            .afe
-            .ns_model_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(Path::new);
-        let subnames: &[&str] = match voice.afe.ns_engine {
-            NsEngineType::DeepFilterNet => &["ns/deepfilternet3"],
-            NsEngineType::Gtcrn => &["ns/gtcrn/gtcrn_simple.onnx"],
-            NsEngineType::Rnnoise | NsEngineType::Bypass => &[],
-        };
-        if !subnames.is_empty()
-            && let Some(resolved) = resolve_model_path(custom, subnames)
-        {
-            voice.afe.ns_model_path = Some(resolved.to_string_lossy().into_owned());
         }
     }
 }
