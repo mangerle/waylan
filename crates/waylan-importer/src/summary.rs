@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
 use log::{info, warn};
-use waylan_algo::custom_phrase::AuxiliaryDict;
-use waylan_algo::table::CompactMmapLexicon;
-use waylan_algo::user_adaptive::UserAdaptiveModel;
 use waylan_config::AppConfig;
+use waylan_dict::custom_phrase::AuxiliaryDict;
+use waylan_dict::table::CompactMmapLexicon;
+use waylan_dict::user_adaptive::UserAdaptiveModel;
 
 /// 用户词库条目数缓存签名 `(路径, 文件字节数, 最近修改时间, 条目数)`
 type UserDictCountCache = (PathBuf, u64, Option<SystemTime>, usize);

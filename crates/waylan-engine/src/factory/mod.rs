@@ -12,10 +12,10 @@ mod wal_writer;
 
 use std::sync::Arc;
 
-use waylan_algo::custom_phrase::{
+use waylan_config::AppConfig;
+use waylan_dict::custom_phrase::{
     EnglishSuggestionManager, SymbolSuggestionManager, load_auxiliary_managers_from_paths,
 };
-use waylan_config::AppConfig;
 
 pub use builder::{
     PreparedEngineResources, algo_config_from_app, apply_default_engine_reload,
@@ -24,7 +24,7 @@ pub use builder::{
 };
 pub use loader::{ensure_user_dictionaries_linked, load_lexicon_table, load_opencc_dict};
 pub use wal_writer::AsyncWalWriter;
-pub use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
+pub use waylan_dict::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
 
 /// 按照多级搜索策略加载并构建辅助与混输词库管理器
 pub fn load_auxiliary_managers() -> (Arc<EnglishSuggestionManager>, Arc<SymbolSuggestionManager>) {
@@ -35,9 +35,9 @@ pub fn load_auxiliary_managers() -> (Arc<EnglishSuggestionManager>, Arc<SymbolSu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_algo::table::LexiconTable;
     use waylan_algo::{AlgoConfig, AlgoEngine};
     use waylan_config::AppConfig;
+    use waylan_dict::table::LexiconTable;
 
     #[test]
     fn test_create_engine_with_sample_table() {

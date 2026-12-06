@@ -1,4 +1,4 @@
-use waylan_algo::custom_phrase::{
+use waylan_dict::custom_phrase::{
     AuxiliaryDict, CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
 };
 

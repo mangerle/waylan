@@ -279,7 +279,7 @@ fn test_engine_long_typo_and_english_fallback_connectivity() {
 fn test_engine_mixed_english_and_erhua_and_reranker() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
     engine.resources_mut().english_suggester = std::sync::Arc::new(
-        waylan_algo::custom_phrase::EnglishSuggestionManager::from_words(vec![(
+        waylan_dict::custom_phrase::EnglishSuggestionManager::from_words(vec![(
             "Google".to_string(),
             100_000,
         )]),
@@ -344,7 +344,7 @@ fn test_engine_mixed_english_and_erhua_and_reranker() {
 fn test_engine_mixed_english_guard_pinyin_and_boost_bug() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
     engine.resources_mut().english_suggester = std::sync::Arc::new(
-        waylan_algo::custom_phrase::EnglishSuggestionManager::from_words(vec![
+        waylan_dict::custom_phrase::EnglishSuggestionManager::from_words(vec![
             ("bug".to_string(), 90_000),
             ("pinyin".to_string(), 50_000),
         ]),

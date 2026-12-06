@@ -15,8 +15,8 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use waylan_algo::custom_phrase::AuxiliaryDict;
-use waylan_algo::user_adaptive::UserAdaptiveModel;
+use waylan_dict::custom_phrase::AuxiliaryDict;
+use waylan_dict::user_adaptive::UserAdaptiveModel;
 
 use crate::error::DictImportError;
 use crate::parser::DictImporter;

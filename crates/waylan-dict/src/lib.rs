@@ -26,3 +26,16 @@ pub use table::{
 };
 pub use user_adaptive::{UserAdaptiveModel, UserAdaptiveWal};
 pub use vocab::Vocabulary;
+
+use serde::{Deserialize, Serialize};
+
+/// 外部词库导入条目数据契约 (文本, 拼音序列, 基础频次权重)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedDictEntry {
+    /// 词条文本内容
+    pub text: String,
+    /// 拼音序列（如 `"ni'hao"`）
+    pub pinyin: String,
+    /// 基础频次权重
+    pub weight: u32,
+}

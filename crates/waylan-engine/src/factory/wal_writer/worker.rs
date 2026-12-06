@@ -7,9 +7,9 @@ use std::sync::mpsc::{Receiver, SyncSender};
 
 use log::warn;
 use parking_lot::Mutex;
-use waylan_algo::DictError;
-use waylan_algo::user_adaptive::UserAdaptiveModel;
-use waylan_algo::user_adaptive::wal::{
+use waylan_dict::DictError;
+use waylan_dict::user_adaptive::UserAdaptiveModel;
+use waylan_dict::user_adaptive::wal::{
     UserAdaptiveWal, UserDictAppendParams, UserDictForgetParams, UserDictPairParams,
     WalPrefixedFrameParams,
 };

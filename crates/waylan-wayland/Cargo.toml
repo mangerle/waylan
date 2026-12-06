@@ -25,4 +25,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 signal-hook.workspace = true
+waylan-dict = { path = "../waylan-dict" }
 

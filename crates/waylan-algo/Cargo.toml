@@ -6,10 +6,6 @@ authors.workspace = true
 license.workspace = true
 description = "微澜 (WayLan) - 纯 Rust 现代中文拼音输入核心算法库"
 
-[features]
-default = []
-dict-builder = ["waylan-dict/dict-builder"]
-
 [dependencies]
 waylan-core = { path = "../waylan-core" }
 waylan-dict = { path = "../waylan-dict" }
@@ -21,3 +17,5 @@ pinyin.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+waylan-dict = { path = "../waylan-dict" }
+waylan-opencc = { path = "../waylan-opencc" }

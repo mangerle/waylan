@@ -6,15 +6,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use log::info;
-use waylan_algo::custom_phrase::{
-    CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
-};
-use waylan_algo::opencc::OpenCcDict;
-use waylan_algo::table::LexiconTable;
-use waylan_algo::user_adaptive::{WalLockProvider, register_wal_lock_provider};
 use waylan_algo::{AlgoConfig, AlgoEngine};
 use waylan_config::{AppConfig, user_phrases_path};
 use waylan_core::FuzzyPinyinRules;
+use waylan_dict::custom_phrase::{
+    CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
+};
+use waylan_dict::table::LexiconTable;
+use waylan_dict::user_adaptive::{WalLockProvider, register_wal_lock_provider};
+use waylan_opencc::OpenCcDict;
 
 use super::loader::load_lexicon_table;
 use super::wal_writer::AsyncWalWriter;
@@ -73,7 +73,7 @@ pub fn algo_config_from_app(cfg: &AppConfig) -> AlgoConfig {
 fn attach_auxiliary_suggesters(engine: &mut AlgoEngine) {
     let aux_paths = AppConfig::aux_dict_search_paths();
     let (english_suggester, symbol_suggester) =
-        waylan_algo::load_auxiliary_managers_from_paths(&aux_paths);
+        waylan_dict::load_auxiliary_managers_from_paths(&aux_paths);
     engine.resources_mut().english_suggester = english_suggester;
     engine.resources_mut().symbol_suggester = symbol_suggester;
 }
@@ -140,7 +140,7 @@ pub fn prepare_engine_resources(cfg: &AppConfig) -> PreparedEngineResources {
 
     let aux_paths = AppConfig::aux_dict_search_paths();
     let (english_suggester, symbol_suggester) =
-        waylan_algo::load_auxiliary_managers_from_paths(&aux_paths);
+        waylan_dict::load_auxiliary_managers_from_paths(&aux_paths);
 
     let opencc_paths = AppConfig::opencc_dict_search_paths();
     let opencc_dict = Arc::new(OpenCcDict::load_from_search_paths(&opencc_paths));

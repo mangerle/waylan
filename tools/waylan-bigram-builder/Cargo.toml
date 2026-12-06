@@ -7,7 +7,7 @@ license.workspace = true
 description = "微澜 (WayLan) 离线语料切分与 Bigram CSR 语言模型压缩构建工具"
 
 [dependencies]
-waylan-algo = { path = "../../crates/waylan-algo" }
+waylan-dict = { path = "../../crates/waylan-dict" }
 jieba-rs.workspace = true
 rayon.workspace = true
 regex.workspace = true

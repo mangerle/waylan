@@ -12,8 +12,8 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 use std::time::Instant;
 
-use waylan_algo::bigram::{BIGRAM_HEADER_SIZE, BIGRAM_MAGIC, CODEBOOK_SIZE};
-use waylan_algo::table::CompactMmapLexicon;
+use waylan_dict::bigram::{BIGRAM_HEADER_SIZE, BIGRAM_MAGIC, CODEBOOK_SIZE};
+use waylan_dict::table::CompactMmapLexicon;
 
 /// 绝对折扣因子
 const DISCOUNT: f64 = 0.75;

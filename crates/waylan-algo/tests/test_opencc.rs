@@ -1,6 +1,6 @@
 use std::fs;
-use waylan_algo::opencc::OpenCcDict;
 use waylan_algo::types::AlgoCandidate;
+use waylan_opencc::OpenCcDict;
 
 #[test]
 fn test_fmm_disambiguation_phrases_and_chars() {

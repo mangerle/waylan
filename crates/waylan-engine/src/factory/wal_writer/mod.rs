@@ -19,9 +19,9 @@ use std::thread::{self, JoinHandle};
 use log::{error, warn};
 use parking_lot::Mutex;
 
-use waylan_algo::DictError;
-use waylan_algo::user_adaptive::wal::{UserAdaptiveWal, WAL_APP_PREFIX, WAL_NEG_PREFIX};
-use waylan_algo::user_adaptive::{UserAdaptiveModel, WalAppender};
+use waylan_dict::DictError;
+use waylan_dict::user_adaptive::wal::{UserAdaptiveWal, WAL_APP_PREFIX, WAL_NEG_PREFIX};
+use waylan_dict::user_adaptive::{UserAdaptiveModel, WalAppender};
 
 /// 异步 WAL 通道容量上限（严禁无界通道，防止磁盘极端卡顿时内存无限积压）
 const ASYNC_WAL_QUEUE_CAPACITY: usize = 256;

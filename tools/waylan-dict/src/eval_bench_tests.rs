@@ -1,6 +1,6 @@
 use super::*;
-use waylan_algo::table::LexiconTable;
 use waylan_algo::types::AlgoConfig;
+use waylan_dict::table::LexiconTable;
 
 #[test]
 fn test_parse_eval_tsv_and_run_eval() {

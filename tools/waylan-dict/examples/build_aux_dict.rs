@@ -1,5 +1,5 @@
 use std::time::Instant;
-use waylan_algo::builder::DictBuilder;
+use waylan_dict::builder::DictBuilder;
 
 fn main() {
     println!("=== 正在编译全量辅助与混输二进制词库 (aux.dict.bin) ===");

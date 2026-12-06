@@ -3,7 +3,7 @@
 use std::io::{BufRead, Cursor};
 use std::path::Path;
 
-use waylan_algo::types::ImportedDictEntry;
+use waylan_dict::ImportedDictEntry;
 
 use super::DictImporter;
 use crate::error::DictImportError;

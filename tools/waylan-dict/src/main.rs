@@ -8,11 +8,11 @@ use std::path::Path;
 use std::process;
 
 use thiserror::Error;
-use waylan_algo::builder::DictBuilder;
 use waylan_algo::error::AlgoError;
-use waylan_algo::opencc::OpenCcDict;
-use waylan_algo::{DictError, OpenCcError};
+use waylan_dict::DictError;
+use waylan_dict::builder::DictBuilder;
 use waylan_importer::{DictImportError, DictImportService};
+use waylan_opencc::{OpenCcDict, OpenCcError};
 
 /// 词库管理工具错误
 #[derive(Debug, Error)]

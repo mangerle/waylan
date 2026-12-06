@@ -14,7 +14,7 @@ path = "src/main.rs"
 waylan-core = { path = "../waylan-core" }
 waylan-config = { path = "../waylan-config" }
 waylan-desktop = { path = "../waylan-desktop" }
-waylan-algo = { path = "../waylan-algo" }
+waylan-dict = { path = "../waylan-dict" }
 waylan-importer = { path = "../waylan-importer" }
 waylan-voice = { path = "../waylan-voice", default-features = false }
 waylan-sys = { path = "../waylan-sys" }

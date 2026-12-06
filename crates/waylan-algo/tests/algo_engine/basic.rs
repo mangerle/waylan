@@ -71,17 +71,17 @@ fn test_engine_acronym_matching() {
 #[test]
 fn test_engine_custom_phrase_and_english_and_symbol() {
     let mut engine = AlgoEngine::with_sample_data(AlgoConfig::default());
-    let mut aux = waylan_algo::custom_phrase::AuxiliaryDict::with_default_data();
+    let mut aux = waylan_dict::custom_phrase::AuxiliaryDict::with_default_data();
     aux.symbols.push((
         "dianzan".to_string(),
         "\u{1F44D}".to_string(),
         "点赞".to_string(),
     ));
     engine.resources_mut().english_suggester = std::sync::Arc::new(
-        waylan_algo::custom_phrase::EnglishSuggestionManager::from_words(aux.english_words),
+        waylan_dict::custom_phrase::EnglishSuggestionManager::from_words(aux.english_words),
     );
     engine.resources_mut().symbol_suggester = std::sync::Arc::new(
-        waylan_algo::custom_phrase::SymbolSuggestionManager::from_symbols(aux.symbols),
+        waylan_dict::custom_phrase::SymbolSuggestionManager::from_symbols(aux.symbols),
     );
     engine
         .resources_mut()

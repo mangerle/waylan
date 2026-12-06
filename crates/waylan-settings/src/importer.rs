@@ -12,9 +12,9 @@
 //!   模块依赖 `waylan-importer` 提供的错误模型契约。
 
 use std::path::Path;
-use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_config::AppConfig;
 pub use waylan_config::MAX_IMPORT_FILE_BYTES;
+use waylan_dict::custom_phrase::AuxiliaryDict;
 pub use waylan_importer::DictImportError as ImportError;
 use waylan_importer::DictImportService;
 

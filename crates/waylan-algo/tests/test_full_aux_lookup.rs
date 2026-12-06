@@ -1,5 +1,5 @@
 use std::path::Path;
-use waylan_algo::custom_phrase::{
+use waylan_dict::custom_phrase::{
     AuxiliaryDict, EnglishSuggestionManager, SymbolSuggestionManager,
 };
 

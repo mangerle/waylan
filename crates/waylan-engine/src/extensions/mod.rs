@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use waylan_algo::{
     AlgoCandidate, AlgoConfig, AlgoEngine, CandidateExtensionProvider, ExtensionContext,
-    PhraseMacroExpander, SpecialModeDispatcher,
+    SpecialModeDispatcher,
 };
+use waylan_dict::PhraseMacroExpander;
 
 pub use dispatcher::ModeDispatcher;
 pub use dynamic_macro::expand_dynamic_macros;

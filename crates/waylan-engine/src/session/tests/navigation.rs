@@ -1,7 +1,7 @@
 use super::super::*;
-use waylan_algo::table::LexiconTable;
 use waylan_algo::types::AlgoConfig;
 use waylan_core::CandidateExpansion;
+use waylan_dict::table::LexiconTable;
 
 #[test]
 fn test_ime_core_session_grid_navigation_and_selection() {

@@ -15,4 +15,4 @@ pub use error::DictImportError;
 pub use parser::DictImporter;
 pub use service::{AuxImportReport, DictImportReport, DictImportService};
 pub use summary::{LexiconSummaryService, load_auxiliary_dict};
-pub use waylan_algo::types::ImportedDictEntry;
+pub use waylan_dict::ImportedDictEntry;

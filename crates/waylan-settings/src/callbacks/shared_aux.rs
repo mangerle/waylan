@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use parking_lot::RwLock;
-use waylan_algo::custom_phrase::AuxiliaryDict;
+use waylan_dict::custom_phrase::AuxiliaryDict;
 
 /// 线程安全的辅助词典共享句柄（支持无阻塞读快照与锁外增量更新）
 #[derive(Clone, Default)]

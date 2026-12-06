@@ -1,5 +1,5 @@
 use std::time::Instant;
-use waylan_algo::builder::{DictBuildOptions, DictBuilder};
+use waylan_dict::builder::{DictBuildOptions, DictBuilder};
 
 fn main() {
     println!("=== 正在编译汉语精简主词库 (base.dict.bin) ===");

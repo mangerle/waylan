@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::time::Instant;
-use waylan_algo::dat::{DatReader, DoubleArrayTrie};
+use waylan_dict::dat::{DatReader, DoubleArrayTrie};
 
 /// 待读取的 Rime 词库文件清单
 const SOURCE_FILES: [&str; 4] = [
@@ -51,7 +51,7 @@ fn load_pinyin_keys(files: &[&str]) -> Option<Vec<String>> {
             }
             let parts: Vec<&str> = trimmed.split('\t').collect();
             if parts.len() >= 2 {
-                let p = waylan_algo::builder::normalize_pinyin_tones(parts[1].trim());
+                let p = waylan_dict::builder::normalize_pinyin_tones(parts[1].trim());
                 if !p.is_empty() && p.bytes().all(|b: u8| b == b'\'' || b.is_ascii_lowercase()) {
                     keys.push(p);
                 }

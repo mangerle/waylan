@@ -19,9 +19,9 @@ mod tests;
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
-use waylan_algo::syllables::normalize_pinyin_tones;
-use waylan_algo::types::ImportedDictEntry;
 use waylan_config::MAX_IMPORT_FILE_BYTES;
+use waylan_dict::ImportedDictEntry;
+use waylan_dict::syllables::normalize_pinyin_tones;
 
 use crate::error::DictImportError;
 

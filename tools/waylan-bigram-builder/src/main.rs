@@ -26,7 +26,7 @@ use accumulator::CorpusAccumulator;
 use cleaner::Cleaner;
 use exporter::export_csr_model;
 use merger::{MergeNode, RawBigramPair, flush_chunk_to_disk, read_pair, settle_pair_affinity};
-use waylan_algo::vocab::Vocabulary;
+use waylan_dict::vocab::Vocabulary;
 
 /// 构建管线统一错误类型：聚合词表算法错误与标准 IO 错误
 type BuildResult<T> = Result<T, Box<dyn Error>>;

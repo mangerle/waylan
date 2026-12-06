@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use super::cleaner::Cleaner;
 use super::merger::flush_chunk_to_disk;
-use waylan_algo::vocab::Vocabulary;
+use waylan_dict::vocab::Vocabulary;
 
 /// 流式统计状态上下文
 pub struct CorpusAccumulator {

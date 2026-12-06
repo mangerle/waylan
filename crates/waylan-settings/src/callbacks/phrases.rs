@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use slint::{ComponentHandle, Model, SharedString, VecModel};
-use waylan_algo::custom_phrase::CustomPhraseManager;
 use waylan_config::AppConfig;
+use waylan_dict::custom_phrase::CustomPhraseManager;
 
 use crate::{PhraseItem, SettingsWindow};
 

@@ -4,13 +4,13 @@ use std::path::Path;
 use std::time::Instant;
 
 use waylan_algo::AlgoEngine;
-use waylan_algo::custom_phrase::AuxiliaryDict;
 use waylan_algo::decoder::{
     BeamDecodeInput, BeamDecodeOptions, IncrementalBeamCache, LatticeOptions,
     PositionalBeamDecoder, SyllableLattice, compute_decode_config_sig,
 };
-use waylan_algo::table::LexiconTable;
 use waylan_algo::types::AlgoConfig;
+use waylan_dict::custom_phrase::AuxiliaryDict;
+use waylan_dict::table::LexiconTable;
 
 #[derive(Debug, Clone)]
 struct EvalRow {

@@ -215,7 +215,7 @@ fn test_v2_grid_expansion_state() {
 
 #[test]
 fn test_v2_grid_expanded_key_navigation_and_selection() {
-    let mut table = waylan_engine::algo::table::LexiconTable::with_sample_data();
+    let mut table = waylan_dict::table::LexiconTable::with_sample_data();
     for i in 0..20 {
         table.insert("ni", format!("字{}", i), 10_000 - i * 10);
     }

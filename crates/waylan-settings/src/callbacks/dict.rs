@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use waylan_algo::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
+use waylan_dict::custom_phrase::{AuxiliaryDict, CustomPhraseManager};
 use waylan_importer::LexiconSummaryService;
 
 use super::desktop::pick_file_dialog_async;

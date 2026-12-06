@@ -2,7 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use waylan_algo::{AlgoConfig, AlgoEngine, UserAdaptiveModel};
+use waylan_algo::{AlgoConfig, AlgoEngine};
+use waylan_dict::UserAdaptiveModel;
 
 #[test]
 fn test_app_affinity_and_negative_feedback_wal_roundtrip() {

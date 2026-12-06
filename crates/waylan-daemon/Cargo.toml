@@ -37,6 +37,7 @@ parking_lot.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+waylan-dict = { path = "../waylan-dict" }
 
 [package.metadata.deb]
 name = "waylan"

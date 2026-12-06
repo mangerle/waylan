@@ -8,8 +8,8 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::time::Instant;
-use waylan_algo::builder::{DictBuildOptions, DictBuilder};
-use waylan_algo::table::CompactMmapLexicon;
+use waylan_dict::builder::{DictBuildOptions, DictBuilder};
+use waylan_dict::table::CompactMmapLexicon;
 
 const BIGRAM_MAGIC: &[u8; 16] = b"WAYLAN_BIGRAM02\0";
 const BIGRAM_HEADER_SIZE: usize = 64;

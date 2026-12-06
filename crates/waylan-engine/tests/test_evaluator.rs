@@ -73,7 +73,7 @@ fn test_financial_evaluator() {
 
 #[test]
 fn test_custom_phrase_dynamic_macro_expansion() {
-    let mut manager = waylan_algo::custom_phrase::CustomPhraseManager::new();
+    let mut manager = waylan_dict::custom_phrase::CustomPhraseManager::new();
     manager.set_macro_expander(std::sync::Arc::new(
         waylan_engine::extensions::DynamicMacroExpander,
     ));
