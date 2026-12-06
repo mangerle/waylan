@@ -147,7 +147,7 @@ pub fn collect_watched_paths() -> (Vec<PathBuf>, Option<waylan_sys::FileSignatur
 
 /// 计算守护进程是否需要拉起专属彩色托盘
 pub fn determine_tray_should_spawn(cfg: &AppConfig, use_ibus_backend: bool) -> bool {
-    let is_gnome = waylan_desktop::is_gnome_desktop();
+    let is_gnome = waylan_sys::desktop::is_gnome_desktop();
     match cfg.desktop.enable_tray {
         waylan_config::TrayDisplayMode::Always => true,
         waylan_config::TrayDisplayMode::Never => false,

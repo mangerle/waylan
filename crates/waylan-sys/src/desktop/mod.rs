@@ -15,9 +15,9 @@ use std::sync::OnceLock;
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread;
 
+use crate::process::{DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout};
 use log::warn;
 pub use waylan_core::GnomeExtensionIntent;
-use waylan_sys::process::{DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout};
 
 pub use extension::{ensure_gnome_extension_files, set_gnome_extension_enabled};
 pub use gsettings::{

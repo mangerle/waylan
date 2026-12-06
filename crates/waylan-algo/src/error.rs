@@ -58,13 +58,13 @@ impl AlgoError {
     }
 }
 
-impl From<waylan_opencc::OpenCcError> for AlgoError {
-    fn from(err: waylan_opencc::OpenCcError) -> Self {
+impl From<waylan_dict::OpenCcError> for AlgoError {
+    fn from(err: waylan_dict::OpenCcError) -> Self {
         match err {
-            waylan_opencc::OpenCcError::DictionaryIo { path, source } => {
+            waylan_dict::OpenCcError::DictionaryIo { path, source } => {
                 Self::DictionaryIo { path, source }
             }
-            waylan_opencc::OpenCcError::FileTooLarge {
+            waylan_dict::OpenCcError::FileTooLarge {
                 path,
                 actual_bytes,
                 limit_bytes,
@@ -73,7 +73,7 @@ impl From<waylan_opencc::OpenCcError> for AlgoError {
                 actual_bytes,
                 limit_bytes,
             },
-            waylan_opencc::OpenCcError::DeserializeFailed { path, reason } => {
+            waylan_dict::OpenCcError::DeserializeFailed { path, reason } => {
                 Self::DeserializeFailed { path, reason }
             }
         }

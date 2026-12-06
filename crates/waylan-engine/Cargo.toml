@@ -10,7 +10,6 @@ waylan-core = { path = "../waylan-core" }
 waylan-config = { path = "../waylan-config" }
 waylan-algo = { path = "../waylan-algo" }
 waylan-dict = { path = "../waylan-dict" }
-waylan-opencc = { path = "../waylan-opencc" }
 waylan-sys = { path = "../waylan-sys" }
 log.workspace = true
 parking_lot.workspace = true

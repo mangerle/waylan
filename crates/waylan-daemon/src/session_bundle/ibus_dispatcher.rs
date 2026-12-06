@@ -22,7 +22,7 @@ use waylan_ibus::{
 use super::{HostReloadBridge, HostReloadBridgeOptions, build_voice_provider};
 use crate::system::{ShutdownCoordinator, SubprocessManager};
 use crate::tray::TrayService;
-use waylan_desktop::sync_gnome_extension_state_async;
+use waylan_sys::desktop::sync_gnome_extension_state_async;
 
 /// IBus 会话派发参数包
 pub struct IbusDispatchOptions<'a> {

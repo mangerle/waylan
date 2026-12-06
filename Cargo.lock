@@ -6090,7 +6090,6 @@ dependencies = [
  "thiserror 2.0.21",
  "waylan-core",
  "waylan-dict",
- "waylan-opencc",
 ]
 
 [[package]]
@@ -6145,7 +6144,6 @@ dependencies = [
  "waylan-algo",
  "waylan-config",
  "waylan-core",
- "waylan-desktop",
  "waylan-dict",
  "waylan-engine",
  "waylan-ibus",
@@ -6154,16 +6152,6 @@ dependencies = [
  "waylan-voice",
  "waylan-wayland",
  "zbus 6.5.0",
-]
-
-[[package]]
-name = "waylan-desktop"
-version = "1.5.2"
-dependencies = [
- "log",
- "tempfile",
- "waylan-core",
- "waylan-sys",
 ]
 
 [[package]]
@@ -6188,7 +6176,6 @@ dependencies = [
  "waylan-algo",
  "waylan-dict",
  "waylan-importer",
- "waylan-opencc",
 ]
 
 [[package]]
@@ -6204,7 +6191,6 @@ dependencies = [
  "waylan-config",
  "waylan-core",
  "waylan-dict",
- "waylan-opencc",
  "waylan-sys",
 ]
 
@@ -6240,17 +6226,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "waylan-opencc"
-version = "1.5.2"
-dependencies = [
- "log",
- "tempfile",
- "thiserror 2.0.21",
- "waylan-core",
- "waylan-sys",
-]
-
-[[package]]
 name = "waylan-settings"
 version = "1.5.2"
 dependencies = [
@@ -6269,7 +6244,6 @@ dependencies = [
  "ureq 3.5.2",
  "waylan-config",
  "waylan-core",
- "waylan-desktop",
  "waylan-dict",
  "waylan-importer",
  "waylan-sys",
@@ -6284,6 +6258,7 @@ dependencies = [
  "rustix 1.1.6",
  "tempfile",
  "thiserror 2.0.21",
+ "waylan-core",
 ]
 
 [[package]]

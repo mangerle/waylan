@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use log::{info, warn};
 use waylan_config::AppConfig;
+use waylan_dict::OpenCcDict;
 use waylan_dict::table::LexiconTable;
-use waylan_opencc::OpenCcDict;
 
 /// 自动建立用户数据目录 (~/.local/share/waylan/) 与外部全量词库的符号链接
 pub fn ensure_user_dictionaries_linked() {

@@ -6,6 +6,7 @@ license.workspace = true
 description = "微澜 (WayLan) 平台操作系统底层原语抽象（inotify、eventfd）"
 
 [dependencies]
+waylan-core = { path = "../waylan-core" }
 rustix.workspace = true
 log.workspace = true
 thiserror.workspace = true

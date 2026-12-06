@@ -1,5 +1,5 @@
+use super::error::OpenCcError;
 use super::{OpenCcDict, OpenCcDictBuilder};
-use crate::error::OpenCcError;
 use std::fs;
 use std::path::{Path, PathBuf};
 

@@ -12,9 +12,9 @@ use std::process::Command;
 use log::{debug, info, warn};
 
 use super::gsettings::parse_gvariant_string_array;
-use waylan_sys::assets::detect_default_assets_path;
-use waylan_sys::env_var_non_empty;
-use waylan_sys::process::{
+use crate::assets::detect_default_assets_path;
+use crate::env_var_non_empty;
+use crate::process::{
     DEFAULT_COMMAND_TIMEOUT, run_command_with_timeout, safe_gsettings_get, safe_gsettings_set,
 };
 

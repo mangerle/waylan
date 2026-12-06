@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use waylan_config::{AppConfig, ConfigurableVoiceProvider, gnome_extension_intent};
 
 use crate::tray::TraySyncHandle;
-use waylan_desktop::{GnomeExtensionIntent, sync_gnome_extension_state_async};
+use waylan_sys::desktop::{GnomeExtensionIntent, sync_gnome_extension_state_async};
 
 /// 构建双后端共用的统一语音交互适配器
 pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn ConfigurableVoiceProvider>> {

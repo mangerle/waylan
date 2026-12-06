@@ -10,6 +10,7 @@
 //! - **代价与局限**：当前实现聚焦于现代 Linux 内核提供的系统原语。
 
 pub mod assets;
+pub mod desktop;
 pub mod fs_guard;
 pub mod fs_watcher;
 pub mod lock;

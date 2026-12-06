@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use parking_lot::Mutex;
 pub use waylan_config::gnome_extension_intent;
-pub use waylan_desktop::{GnomeExtensionIntent, sync_gnome_indicator_mode};
+pub use waylan_sys::desktop::{GnomeExtensionIntent, sync_gnome_indicator_mode};
 use waylan_sys::process::run_command_with_timeout;
 
 /// 默认系统原生对话框等待超时时间（2分钟）

@@ -7,8 +7,8 @@ pub mod ranking_weights;
 pub mod types;
 
 // 仅在包内复用底层词典与简繁模块别名，严禁向外部透传底层存储实现
+pub(crate) use waylan_dict::opencc;
 pub(crate) use waylan_dict::{bigram, custom_phrase, dat, syllables, table, user_adaptive};
-pub(crate) use waylan_opencc as opencc;
 
 pub use decoder::ScoringWeights;
 pub use engine::{AlgoEngine, CandidateExtensionProvider, ExtensionContext, SpecialModeDispatcher};

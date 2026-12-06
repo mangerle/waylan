@@ -17,10 +17,10 @@ fn test_full_aux_english_and_symbols() {
     let eng = EnglishSuggestionManager::from_words(dict.english_words);
     let sym = SymbolSuggestionManager::from_symbols(dict.symbols);
 
-    // 1. 验证常用与专业开发英文
+    // 1. 验证常用与专业开发英文（技术词库可能包含首字母大写的 "Rust"）
     let rust_cands = eng.lookup("rust");
     assert!(!rust_cands.is_empty());
-    assert_eq!(rust_cands[0].text, "rust");
+    assert!(rust_cands[0].text.eq_ignore_ascii_case("rust"));
 
     let readme_cands = eng.lookup("readme");
     assert!(!readme_cands.is_empty());

@@ -9,7 +9,6 @@ description = "微澜 (WayLan) - 纯 Rust 现代中文拼音输入核心算法�
 [dependencies]
 waylan-core = { path = "../waylan-core" }
 waylan-dict = { path = "../waylan-dict" }
-waylan-opencc = { path = "../waylan-opencc" }
 serde.workspace = true
 thiserror.workspace = true
 log.workspace = true
@@ -17,5 +16,3 @@ pinyin.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-waylan-dict = { path = "../waylan-dict" }
-waylan-opencc = { path = "../waylan-opencc" }

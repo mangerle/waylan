@@ -7,7 +7,7 @@
 
 use log::info;
 
-use waylan_sys::process::{DEFAULT_COMMAND_TIMEOUT, safe_gsettings_get, safe_gsettings_set};
+use crate::process::{DEFAULT_COMMAND_TIMEOUT, safe_gsettings_get, safe_gsettings_set};
 
 /// GNOME 输入源 GSettings Schema 名称
 const INPUT_SOURCES_SCHEMA: &str = "org.gnome.desktop.input-sources";

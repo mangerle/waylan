@@ -1,6 +1,6 @@
 use std::path::Path;
 use waylan_algo::types::AlgoCandidate;
-use waylan_opencc::{OpenCcDict, OpenCcDictBuilder};
+use waylan_dict::{OpenCcDict, OpenCcDictBuilder};
 
 fn load_workspace_opencc_dict() -> OpenCcDict {
     let dir = if Path::new("../../data/dicts/8_opencc").exists() {

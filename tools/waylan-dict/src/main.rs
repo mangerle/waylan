@@ -11,8 +11,8 @@ use thiserror::Error;
 use waylan_algo::error::AlgoError;
 use waylan_dict::DictError;
 use waylan_dict::builder::DictBuilder;
+use waylan_dict::{OpenCcDict, OpenCcError};
 use waylan_importer::{DictImportError, DictImportService};
-use waylan_opencc::{OpenCcDict, OpenCcError};
 
 /// 词库管理工具错误
 #[derive(Debug, Error)]

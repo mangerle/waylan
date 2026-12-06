@@ -9,12 +9,12 @@ use log::info;
 use waylan_algo::{AlgoConfig, AlgoEngine};
 use waylan_config::{AppConfig, user_phrases_path};
 use waylan_core::FuzzyPinyinRules;
+use waylan_dict::OpenCcDict;
 use waylan_dict::custom_phrase::{
     CustomPhraseManager, EnglishSuggestionManager, SymbolSuggestionManager,
 };
 use waylan_dict::table::LexiconTable;
 use waylan_dict::user_adaptive::{WalLockProvider, register_wal_lock_provider};
-use waylan_opencc::OpenCcDict;
 
 use super::loader::load_lexicon_table;
 use super::wal_writer::AsyncWalWriter;

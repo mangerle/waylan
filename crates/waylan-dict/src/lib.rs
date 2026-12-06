@@ -9,6 +9,7 @@ pub mod custom_phrase;
 pub mod dat;
 pub mod dat_builder;
 pub mod error;
+pub mod opencc;
 pub mod syllables;
 pub mod table;
 pub mod user_adaptive;
@@ -20,6 +21,7 @@ pub use custom_phrase::{
     load_auxiliary_managers_from_paths,
 };
 pub use error::DictError;
+pub use opencc::{OPENCC_DICT_MAGIC, OpenCcDict, OpenCcDictBuilder, OpenCcError};
 pub use table::{
     CompactMmapLexicon, LENGTH_BOOST_MULTIPLIER, LexiconTable, calculate_length_boost,
     extract_raw_score,
