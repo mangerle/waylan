@@ -46,13 +46,23 @@ impl ImeRuntime {
         preedit_text.hash(&mut hasher);
         cursor_pos.hash(&mut hasher);
         inline_preedit.hash(&mut hasher);
+        std::mem::discriminant(&self.candidate_index_style).hash(&mut hasher);
+        std::mem::discriminant(&self.candidate_orientation).hash(&mut hasher);
+        std::mem::discriminant(&self.effective_input_mode()).hash(&mut hasher);
+        self.core.page_size().hash(&mut hasher);
         self.core.page_index().hash(&mut hasher);
         self.core.selected_index().hash(&mut hasher);
         self.core.is_grid_expanded().hash(&mut hasher);
         self.core.grid_selected_index().hash(&mut hasher);
         self.core.is_card_expanded().hash(&mut hasher);
         self.core.card_selected_index().hash(&mut hasher);
-        for cand in self.core.current_page_candidates() {
+        let cands = if self.core.is_grid_expanded() {
+            let all = self.core.engine.candidates();
+            &all[..all.len().min(50)]
+        } else {
+            self.core.current_page_candidates()
+        };
+        for cand in cands {
             cand.text.hash(&mut hasher);
             cand.comment.hash(&mut hasher);
             cand.pinyin.hash(&mut hasher);
@@ -122,5 +132,29 @@ impl ImeRuntime {
                 voice_state,
             ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::ImeCoreSession;
+    use waylan_config::{AppConfig, CandidateIndexStyle, CandidateOrientation};
+
+    #[test]
+    fn test_ui_snapshot_sig_detects_style_and_orientation_changes() {
+        let mut runtime = ImeRuntime::new(ImeCoreSession::default());
+        let sig_a = runtime.compute_ui_snapshot_sig(false, "nihao", 5, true);
+
+        let mut cfg = AppConfig::default();
+        cfg.ui.candidate_index_style = CandidateIndexStyle::Circled;
+        runtime.apply_initial_config(&cfg);
+        let sig_b = runtime.compute_ui_snapshot_sig(false, "nihao", 5, true);
+        assert_ne!(sig_a, sig_b, "序号风格变更必须使快照指纹失效");
+
+        cfg.ui.candidate_orientation = CandidateOrientation::Vertical;
+        runtime.apply_initial_config(&cfg);
+        let sig_c = runtime.compute_ui_snapshot_sig(false, "nihao", 5, true);
+        assert_ne!(sig_b, sig_c, "候选框排列方向变更必须使快照指纹失效");
     }
 }

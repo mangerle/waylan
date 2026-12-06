@@ -75,13 +75,18 @@ impl ImeRuntime {
         let now = current_timestamp_secs();
         let context_prefix = extract_surrounding_prefix(surrounding_text, 64);
         self.core.engine.set_surrounding_prefix(context_prefix);
-        let weights = super::DomainRouter::evaluate(
-            self.active_app.as_deref(),
-            context_prefix,
-            &self.domain_router_config,
-        );
-        self.core.engine.set_domain_weights(weights);
         let effective_is_password_or_locked = is_password_or_locked || self.is_protected_context;
+        if is_press
+            && !effective_is_password_or_locked
+            && self.effective_input_mode() == waylan_core::InputMode::Chinese
+        {
+            let weights = super::DomainRouter::evaluate(
+                self.active_app.as_deref(),
+                context_prefix,
+                &self.domain_router_config,
+            );
+            self.core.engine.set_domain_weights(weights);
+        }
         let key_ctx = KeyProcessContext {
             keycode: key,
             is_press,
