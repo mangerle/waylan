@@ -33,5 +33,5 @@ pub use session::{
 };
 pub use waylan_algo as algo;
 pub use waylan_algo::{AlgoConfig, AlgoEngine};
-pub use waylan_config::VoiceProvider;
+pub use waylan_config::{ConfigurableVoiceProvider, VoiceProvider};
 pub use waylan_core::input::VoiceKeyAction;

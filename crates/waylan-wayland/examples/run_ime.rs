@@ -1,3 +1,4 @@
+use waylan_engine::{AlgoConfig, AlgoEngine};
 use waylan_wayland::protocol_v1::input_method_v1::zwp_input_method_v1::ZwpInputMethodV1;
 use waylan_wayland::session_v1::WaylanV1Session;
 use wayland_client::Connection;
@@ -26,7 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let _input_method: ZwpInputMethodV1 = globals.bind(&qh, 1..=1, ())?;
-    let mut session = WaylanV1Session::new();
+    let mut session =
+        WaylanV1Session::with_engine(AlgoEngine::with_sample_data(AlgoConfig::default()));
 
     println!("[微澜] 成功注册为系统输入法服务！");
     println!(

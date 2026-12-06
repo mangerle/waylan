@@ -32,7 +32,6 @@ pub type V1ReloadCallback = Box<dyn FnMut(&mut WaylanV1Session) + Send>;
 ///   2. 架构统一：与 V2 会话的设计规范保持一致；
 ///   3. 零成本适配：保留 `frontend()` 适配器与便捷构造方法。
 /// - **代价与局限**：深层字段访问需通过子结构体路径导航。
-#[derive(Default)]
 pub struct WaylanV1Session {
     /// 统一输入法交互运行时与算法决策状态机
     pub runtime: ImeRuntime,
@@ -73,16 +72,14 @@ impl WaylanV1Session {
         (&mut self.runtime, frontend)
     }
 
-    /// 创建默认配置的 Wayland V1 输入法会话实例
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// 使用外部预加载并配置好的算法引擎构造输入法会话
     pub fn with_engine(engine: AlgoEngine) -> Self {
         Self {
             runtime: ImeRuntime::with_engine(engine),
-            ..Self::default()
+            protocol: WaylandV1ProtocolContext::default(),
+            surface: WaylandV1SurfaceContext::default(),
+            watcher: WaylandV1WatcherContext::default(),
+            qhandle: None,
         }
     }
 

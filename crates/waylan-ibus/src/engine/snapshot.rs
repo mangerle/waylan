@@ -177,9 +177,9 @@ impl UiSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use waylan_config::{VoiceConfig, VoiceProvider};
+    use waylan_config::{ConfigurableVoiceProvider, VoiceConfig};
     use waylan_core::VoiceBoxState;
-    use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams};
+    use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams, VoiceProvider};
     use waylan_engine::{AlgoConfig, AlgoEngine};
 
     /// 轻量模拟语音提供者（仅用于验证候选框快照隔离，避免引入完整语音引擎依赖）
@@ -205,9 +205,6 @@ mod tests {
         fn is_enabled(&self) -> bool {
             self.config.enabled
         }
-        fn config(&self) -> &VoiceConfig {
-            &self.config
-        }
         fn is_push_to_talk_recording(&self) -> bool {
             false
         }
@@ -223,23 +220,20 @@ mod tests {
             self.partial_text = None;
             self.waveform = None;
         }
-        fn update_config(&mut self, cfg: &VoiceConfig) {
-            self.config = cfg.clone();
-        }
         fn poll_events(&mut self) -> Option<String> {
             None
         }
         fn dispatch_key(&mut self, _params: VoiceKeyDispatchParams<'_>) -> VoiceKeyAction {
             VoiceKeyAction::PassThrough
         }
-        fn display_text(&self) -> Option<String> {
-            self.display_text.clone()
+        fn display_text(&self) -> Option<&str> {
+            self.display_text.as_deref()
         }
         fn set_display_text(&mut self, text: Option<String>) {
             self.display_text = text;
         }
-        fn partial_text(&self) -> Option<String> {
-            self.partial_text.clone()
+        fn partial_text(&self) -> Option<&str> {
+            self.partial_text.as_deref()
         }
         fn set_partial_text(&mut self, text: Option<String>) {
             self.partial_text = text;
@@ -258,6 +252,15 @@ mod tests {
                 is_listening: true,
                 visual_effect: self.config.interaction.visual_effect,
             })
+        }
+    }
+
+    impl ConfigurableVoiceProvider for MockVoiceProvider {
+        fn config(&self) -> &VoiceConfig {
+            &self.config
+        }
+        fn update_config(&mut self, cfg: &VoiceConfig) {
+            self.config = cfg.clone();
         }
     }
 

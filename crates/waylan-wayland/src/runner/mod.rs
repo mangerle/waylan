@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 
 use log::{info, warn};
-use waylan_config::{AppConfig, VoiceProvider};
+use waylan_config::{AppConfig, ConfigurableVoiceProvider};
 use waylan_core::SharedInputFlags;
 use waylan_engine::AlgoEngine;
 use waylan_sys::{FileSignature, LoopWakeup};
@@ -30,7 +30,7 @@ use crate::session_common::{
     HostReloadHook, SessionSetupOptions, SessionSetupTargets, WaylandSessionLifecycle,
     apply_session_setup,
 };
-use crate::session_v1::{WaylanV1Session, WaylandV1SurfaceContext};
+use crate::session_v1::{WaylanV1Session, WaylandV1ProtocolContext, WaylandV1SurfaceContext};
 use crate::session_v2::WaylanV2Session;
 
 /// 启动并运行 Wayland V1 输入法事件循环（使用已初始化的会话实例）
@@ -144,7 +144,7 @@ pub struct WaylandSessionOptions<'a> {
     pub reload_requested: Option<Arc<AtomicBool>>,
     pub exit_requested: Option<Arc<AtomicBool>>,
     pub loop_wakeup: Option<LoopWakeup>,
-    pub voice_provider: Option<Box<dyn VoiceProvider>>,
+    pub voice_provider: Option<Box<dyn ConfigurableVoiceProvider>>,
     pub on_host_reload: Option<HostReloadHook>,
 }
 
@@ -164,12 +164,13 @@ fn run_v1_fallback_session(
     watcher.loop_wakeup = loop_wakeup;
     let session_v1 = WaylanV1Session {
         runtime: returned_session.runtime,
+        protocol: WaylandV1ProtocolContext::default(),
         surface: WaylandV1SurfaceContext {
             surface_manager,
             ..Default::default()
         },
         watcher,
-        ..WaylanV1Session::default()
+        qhandle: None,
     };
     run_session_v1_loop(session_v1)
 }

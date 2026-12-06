@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 
 use log::{debug, info};
-use waylan_config::{AppConfig, VoiceProvider};
+use waylan_config::{AppConfig, ConfigurableVoiceProvider};
 use waylan_core::input::{KEY_LEFT, KEY_RIGHT};
 use waylan_core::{InputMode, SharedInputFlags};
 use waylan_engine::{ImeRuntime, InputMethodFrontend};
@@ -93,7 +93,7 @@ pub struct SessionSetupOptions<'a> {
     pub reload_requested: Option<Arc<AtomicBool>>,
     pub exit_requested: Option<Arc<AtomicBool>>,
     pub loop_wakeup: Option<LoopWakeup>,
-    pub voice_provider: Option<Box<dyn VoiceProvider>>,
+    pub voice_provider: Option<Box<dyn ConfigurableVoiceProvider>>,
     pub on_host_reload: Option<HostReloadHook>,
 }
 

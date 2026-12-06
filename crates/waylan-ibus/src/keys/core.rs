@@ -7,7 +7,7 @@
 
 use super::super::engine::{UiSnapshot, extract_expanded_card_candidates};
 use std::sync::mpsc::SyncSender;
-use waylan_config::VoiceProvider;
+use waylan_config::ConfigurableVoiceProvider;
 use waylan_core::state::SharedInputFlags;
 use waylan_core::{Candidate, InputMode};
 use waylan_engine::{AlgoEngine, ImeCoreSession, ImeRuntime};
@@ -86,7 +86,7 @@ impl IbusSessionCore {
 
     /// 注入外部语音提供者实例（遵循依赖倒置 DIP 原则）
     #[inline]
-    pub fn with_voice_provider(mut self, provider: Box<dyn VoiceProvider>) -> Self {
+    pub fn with_voice_provider(mut self, provider: Box<dyn ConfigurableVoiceProvider>) -> Self {
         self.runtime.set_voice_provider(Some(provider));
         self
     }

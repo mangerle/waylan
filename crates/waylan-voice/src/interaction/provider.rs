@@ -1,15 +1,16 @@
-//! `VoiceInteractionManager` 对 `waylan_core::input::VoiceProvider` 的特型实现
+//! `VoiceInteractionManager` 对 `waylan_core::input::VoiceProvider` 与
+//! `waylan_config::ConfigurableVoiceProvider` 的特型实现
 //!
 //! # 设计原理
-//! - **实现初衷**：将对核心输入法统一抽象特型 `VoiceProvider` 的适配胶水代码从交互管理器内部状态机解耦。
+//! - **实现初衷**：将对核心输入法统一抽象特型的适配胶水代码从交互管理器内部状态机解耦。
 //! - **核心优势**：
 //!   1. 降低 `interaction/mod.rs` 源码文件圈复杂度与单文件行数；
 //!   2. 职责高度单一：本模块专门负责向打字引擎上下文（`ImeRuntime` 等）提供统一状态视图与按键代理；
-//!   3. 零额外运行时开销：所有特型方法均为 `#[inline]` 转发。
+//!   3. 零额外运行时开销：`display_text` 与 `partial_text` 直接返回借用切片，消除高频轮询克隆。
 
-use waylan_config::{VoiceConfig, VoiceProvider};
+use waylan_config::{ConfigurableVoiceProvider, VoiceConfig};
 use waylan_core::VoiceBoxState;
-use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams};
+use waylan_core::input::{VoiceKeyAction, VoiceKeyDispatchParams, VoiceProvider};
 
 use super::VoiceInteractionManager;
 
@@ -17,11 +18,6 @@ impl VoiceProvider for VoiceInteractionManager {
     #[inline]
     fn is_enabled(&self) -> bool {
         self.config.enabled
-    }
-
-    #[inline]
-    fn config(&self) -> &VoiceConfig {
-        &self.config
     }
 
     #[inline]
@@ -50,11 +46,6 @@ impl VoiceProvider for VoiceInteractionManager {
     }
 
     #[inline]
-    fn update_config(&mut self, cfg: &VoiceConfig) {
-        self.update_config(cfg.clone());
-    }
-
-    #[inline]
     fn poll_events(&mut self) -> Option<String> {
         self.poll_events()
     }
@@ -65,8 +56,8 @@ impl VoiceProvider for VoiceInteractionManager {
     }
 
     #[inline]
-    fn display_text(&self) -> Option<String> {
-        self.display_text.clone()
+    fn display_text(&self) -> Option<&str> {
+        self.display_text.as_deref()
     }
 
     #[inline]
@@ -75,8 +66,8 @@ impl VoiceProvider for VoiceInteractionManager {
     }
 
     #[inline]
-    fn partial_text(&self) -> Option<String> {
-        self.partial_text.clone()
+    fn partial_text(&self) -> Option<&str> {
+        self.partial_text.as_deref()
     }
 
     #[inline]
@@ -101,5 +92,17 @@ impl VoiceProvider for VoiceInteractionManager {
             is_listening: true,
             visual_effect: self.config.interaction.visual_effect,
         })
+    }
+}
+
+impl ConfigurableVoiceProvider for VoiceInteractionManager {
+    #[inline]
+    fn config(&self) -> &VoiceConfig {
+        &self.config
+    }
+
+    #[inline]
+    fn update_config(&mut self, cfg: &VoiceConfig) {
+        self.update_config(cfg.clone());
     }
 }

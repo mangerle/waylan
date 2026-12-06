@@ -14,7 +14,7 @@ pub use wayland_dispatcher::{WaylandDispatchOptions, dispatch_wayland_session};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use waylan_config::{AppConfig, VoiceProvider};
+use waylan_config::{AppConfig, ConfigurableVoiceProvider};
 
 use crate::system::ShutdownCoordinator;
 use crate::tray::TraySyncHandle;
@@ -24,7 +24,7 @@ use waylan_desktop::{
 };
 
 /// 构建双后端共用的统一语音交互适配器
-pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn VoiceProvider>> {
+pub(super) fn build_voice_provider(cfg: &AppConfig) -> Option<Box<dyn ConfigurableVoiceProvider>> {
     let mut voice_cfg = cfg.voice.clone();
     waylan_config::resolve_voice_models(&mut voice_cfg);
     Some(Box::new(waylan_voice::VoiceInteractionManager::new(

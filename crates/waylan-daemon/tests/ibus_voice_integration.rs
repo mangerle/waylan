@@ -169,7 +169,7 @@ fn test_ibus_voice_input_commit_on_enter() {
         .expect("语音管理器应存在")
         .display_text();
     assert!(matches!(
-        display_text.as_deref(),
+        display_text,
         Some("正在识别...") | Some("识别完成")
     ));
 }

@@ -21,7 +21,7 @@ pub use paths::{
     user_dict_path, user_models_dir, user_phrases_path, user_state_dir,
 };
 use serde::{Deserialize, Serialize};
-pub use voice_provider::VoiceProvider;
+pub use voice_provider::{ConfigurableVoiceProvider, VoiceProvider};
 
 pub use waylan_core::{
     CandidateIndexStyle, FuzzyPinyinRules, KeyModifiers, ParsedShortcut, TypoCorrectionRules,

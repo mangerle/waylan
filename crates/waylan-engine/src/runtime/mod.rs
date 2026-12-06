@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::SyncSender;
 
 use waylan_algo::AlgoEngine;
-use waylan_config::{AppConfig, CandidateOrientation, DesktopConfig, VoiceProvider};
+use waylan_config::{AppConfig, CandidateOrientation, ConfigurableVoiceProvider, DesktopConfig};
 use waylan_core::state::SharedInputFlags;
 use waylan_core::{CandidateIndexStyle, InputMode, ParsedShortcut};
 
@@ -58,8 +58,8 @@ pub struct ImeRuntime {
     candidate_orientation: CandidateOrientation,
     /// 当前是否处于受保护安全上下文（密码框、PIN 码或系统锁屏）
     is_protected_context: bool,
-    /// 统一语音按键交互与录音流式提供者（抽象特型对象）
-    voice_manager: Option<Box<dyn VoiceProvider>>,
+    /// 统一语音按键交互与录音流式提供者（支持配置热更新的抽象特型对象）
+    voice_manager: Option<Box<dyn ConfigurableVoiceProvider>>,
     /// 与系统托盘和外部进程共享的原子状态标志集合
     shared_flags: Option<SharedInputFlags>,
     /// 切换中英文或大写时唤醒系统托盘刷新图标的通知发送端
@@ -160,13 +160,13 @@ impl ImeRuntime {
     }
 
     /// 挂载外部语音或多模态输入提供者
-    pub fn with_voice_provider(mut self, provider: Box<dyn VoiceProvider>) -> Self {
+    pub fn with_voice_provider(mut self, provider: Box<dyn ConfigurableVoiceProvider>) -> Self {
         self.voice_manager = Some(provider);
         self
     }
 
     /// 动态设置外部语音输入提供者
-    pub fn set_voice_provider(&mut self, provider: Option<Box<dyn VoiceProvider>>) {
+    pub fn set_voice_provider(&mut self, provider: Option<Box<dyn ConfigurableVoiceProvider>>) {
         self.voice_manager = provider;
     }
 
@@ -190,16 +190,16 @@ impl ImeRuntime {
 
     /// 获取语音管理器不可变引用
     #[inline]
-    pub fn voice_manager(&self) -> Option<&(dyn VoiceProvider + '_)> {
+    pub fn voice_manager(&self) -> Option<&(dyn ConfigurableVoiceProvider + '_)> {
         self.voice_manager.as_deref()
     }
 
     /// 获取语音管理器可变引用
     #[inline]
-    pub fn voice_manager_mut(&mut self) -> Option<&mut (dyn VoiceProvider + '_)> {
+    pub fn voice_manager_mut(&mut self) -> Option<&mut (dyn ConfigurableVoiceProvider + '_)> {
         self.voice_manager
             .as_deref_mut()
-            .map(|b| b as &mut (dyn VoiceProvider + '_))
+            .map(|b| b as &mut (dyn ConfigurableVoiceProvider + '_))
     }
 
     /// 查询当前是否处于语音激活状态（录音中、等待转录结算中或有展示浮条）
