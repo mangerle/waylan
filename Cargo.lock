@@ -5741,7 +5741,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-algo"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "pinyin",
@@ -5754,7 +5754,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-bigram-builder"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "jieba-rs",
  "rayon",
@@ -5766,7 +5766,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-config"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "parking_lot 0.13.0",
@@ -5780,7 +5780,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-core"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -5789,7 +5789,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-daemon"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "chrono",
  "fern",
@@ -5816,7 +5816,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-dict"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "memmap2",
@@ -5830,7 +5830,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-dict-cli"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "thiserror 2.0.21",
  "waylan-algo",
@@ -5840,7 +5840,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-engine"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "chrono",
  "log",
@@ -5856,7 +5856,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-ibus"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "futures-util",
  "log",
@@ -5875,7 +5875,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-importer"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "parking_lot 0.13.0",
@@ -5887,7 +5887,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-settings"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "bzip2 0.6.1",
  "chrono",
@@ -5912,7 +5912,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-sys"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "rustix 1.1.6",
@@ -5923,7 +5923,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-ui"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "cosmic-text",
  "log",
@@ -5934,7 +5934,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-voice"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "cpal",
  "log",
@@ -5950,7 +5950,7 @@ dependencies = [
 
 [[package]]
 name = "waylan-wayland"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "memmap2",
