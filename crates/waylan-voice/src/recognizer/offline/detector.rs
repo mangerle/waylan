@@ -48,14 +48,42 @@ pub fn resolve_asr_model_dir(
     None
 }
 
+/// 分词器文件来源（兼容 HuggingFace 单文件 `tokenizer.json` 与 BPE `vocab.json + merges.txt`）
+#[derive(Debug, Clone)]
+pub(super) enum TokenizerFiles {
+    /// 标准 HuggingFace `tokenizer.json`
+    Json(PathBuf),
+    /// GPT-2 / Qwen BPE `vocab.json` + `merges.txt`
+    Bpe { vocab: PathBuf, merges: PathBuf },
+}
+
+impl TokenizerFiles {
+    /// 校验分词器路径均为非空有效路径
+    fn is_valid(&self) -> bool {
+        match self {
+            Self::Json(p) => !p.as_os_str().is_empty(),
+            Self::Bpe { vocab, merges } => {
+                !vocab.as_os_str().is_empty() && !merges.as_os_str().is_empty()
+            }
+        }
+    }
+}
+
 /// 侦测到的本地离线模型文件集合（收敛为 SenseVoice、Fun-ASR-Nano 与 Qwen3-ASR 纯 Rust Burn 权重）
 pub(super) enum DetectedOfflineModel {
     /// 阿里 SenseVoice-Small 模型（safetensors/bpk + 词表）
     SenseVoice { model: PathBuf, tokens: PathBuf },
     /// 阿里 FunASR-Nano 模型（safetensors/bpk + Tokenizer）
-    FunAsrNano { model: PathBuf, tokenizer: PathBuf },
-    /// 阿里 Qwen3-ASR 模型（safetensors/bpk + Tokenizer）
-    Qwen3Asr { model: PathBuf, tokenizer: PathBuf },
+    FunAsrNano {
+        model: PathBuf,
+        tokenizer: TokenizerFiles,
+    },
+    /// 阿里 Qwen3-ASR 模型（safetensors/bpk + Tokenizer + 可选 config.json）
+    Qwen3Asr {
+        model: PathBuf,
+        tokenizer: TokenizerFiles,
+        config: Option<PathBuf>,
+    },
 }
 
 impl DetectedOfflineModel {
@@ -65,9 +93,10 @@ impl DetectedOfflineModel {
             Self::SenseVoice { model, tokens } => {
                 !model.as_os_str().is_empty() && !tokens.as_os_str().is_empty()
             }
-            Self::FunAsrNano { model, tokenizer } | Self::Qwen3Asr { model, tokenizer } => {
-                !model.as_os_str().is_empty() && !tokenizer.as_os_str().is_empty()
-            }
+            Self::FunAsrNano { model, tokenizer }
+            | Self::Qwen3Asr {
+                model, tokenizer, ..
+            } => !model.as_os_str().is_empty() && tokenizer.is_valid(),
         }
     }
 }
@@ -75,6 +104,16 @@ impl DetectedOfflineModel {
 /// 优先检查默认候选文件名中是否存在目标文件
 fn resolve_candidate_file(dir: &Path, defaults: &[&str]) -> Option<PathBuf> {
     defaults.iter().map(|f| dir.join(f)).find(|p| p.exists())
+}
+
+/// 探测目录中的分词器文件（优先 `tokenizer.json`，其次 `vocab.json` + `merges.txt`）
+fn resolve_tokenizer_files(dir: &Path) -> Option<TokenizerFiles> {
+    if let Some(json) = resolve_candidate_file(dir, &["tokenizer.json"]) {
+        return Some(TokenizerFiles::Json(json));
+    }
+    let vocab = resolve_candidate_file(dir, &["vocab.json"])?;
+    let merges = resolve_candidate_file(dir, &["merges.txt"])?;
+    Some(TokenizerFiles::Bpe { vocab, merges })
 }
 
 /// 在指定目录中尝试探测 SenseVoice、Fun-ASR-Nano 或 Qwen3-ASR 架构的完整模型文件
@@ -90,13 +129,18 @@ pub(super) fn detect_offline_files(
         }
         OfflineModelType::FunAsrNano => {
             let model = resolve_candidate_file(path, &["model.bpk", "model.safetensors"])?;
-            let tokenizer = resolve_candidate_file(path, &["tokenizer.json"])?;
+            let tokenizer = resolve_tokenizer_files(path)?;
             Some(DetectedOfflineModel::FunAsrNano { model, tokenizer })
         }
         OfflineModelType::Qwen3Asr => {
             let model = resolve_candidate_file(path, &["model.bpk", "model.safetensors"])?;
-            let tokenizer = resolve_candidate_file(path, &["tokenizer.json"])?;
-            Some(DetectedOfflineModel::Qwen3Asr { model, tokenizer })
+            let tokenizer = resolve_tokenizer_files(path)?;
+            let config = resolve_candidate_file(path, &["config.json"]);
+            Some(DetectedOfflineModel::Qwen3Asr {
+                model,
+                tokenizer,
+                config,
+            })
         }
     }
 }

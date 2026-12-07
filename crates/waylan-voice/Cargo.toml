@@ -7,7 +7,7 @@ description = "微澜 (WayLan) 语音采集、静音端点检测与语音识别�
 
 [features]
 default = ["full-runtime"]
-full-runtime = ["dep:cpal", "dep:burn", "dep:burn-store", "dep:rustfft", "dep:kaldi-fbank", "dep:mel_spec"]
+full-runtime = ["dep:cpal", "dep:burn", "dep:burn-store", "dep:rustfft", "dep:kaldi-fbank", "dep:mel_spec", "dep:tokenizers", "dep:rayon", "dep:memmap2"]
 
 [dependencies]
 cpal = { workspace = true, optional = true }
@@ -20,6 +20,9 @@ burn-store = { workspace = true, optional = true }
 kaldi-fbank = { workspace = true, optional = true }
 mel_spec = { workspace = true, optional = true }
 rustfft = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+rayon = { workspace = true, optional = true }
+memmap2 = { workspace = true, optional = true }
 ureq.workspace = true
 waylan-core = { path = "../waylan-core" }
 waylan-config = { path = "../waylan-config" }

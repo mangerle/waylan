@@ -3,6 +3,30 @@
 #[cfg(feature = "full-runtime")]
 mod builder;
 mod detector;
+#[cfg(feature = "full-runtime")]
+mod llm_config;
+#[cfg(feature = "full-runtime")]
+mod llm_decoder;
+#[cfg(feature = "full-runtime")]
+mod llm_ops;
+#[cfg(feature = "full-runtime")]
+mod q8_kernel;
+#[cfg(feature = "full-runtime")]
+mod q8_pack;
+#[cfg(feature = "full-runtime")]
+mod q8_pool;
+#[cfg(feature = "full-runtime")]
+mod q8_simd;
+#[cfg(feature = "full-runtime")]
+mod q8_vec_ops;
+#[cfg(feature = "full-runtime")]
+mod qwen3_asr;
+#[cfg(feature = "full-runtime")]
+mod qwen3_cpu_fast;
+#[cfg(feature = "full-runtime")]
+mod qwen3_cpu_loader;
+#[cfg(feature = "full-runtime")]
+mod qwen3_encoder;
 #[cfg(all(feature = "full-runtime", test))]
 mod tests;
 
@@ -154,12 +178,13 @@ impl VoiceRecognizer for OfflineVoiceRecognizer {
     }
 
     fn finish(&mut self) -> Result<String, VoiceError> {
-        let Some(_recognizer) = &self.recognizer else {
+        let Some(recognizer) = &self.recognizer else {
             return Err(self.unavailable_error());
         };
 
+        let result = recognizer.transcribe(&self.accumulated_pcm);
         self.accumulated_pcm.clear();
-        Err(self.unavailable_error())
+        result
     }
 
     fn reset(&mut self) {
