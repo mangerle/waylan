@@ -65,14 +65,13 @@
 
 ### 5. 高性能智能语音输入系统
 - **端到端流式语音识别**：
-  - 支持基于 `sherpa-onnx` 与 Zipformer 架构的离线端侧语音大模型，纳秒级首字出字延迟，零隐私泄露；
+  - 支持基于 `sherpa-onnx` 的离线端侧语音大模型（如 SenseVoice、FunASR-Nano 等），低延迟本地推理，保护用户隐私；
   - 弹性支持云端 ASR 识别（兼容各大厂商标准云端语音接口）。
-- **专业级音频前端处理 (AFE) 与环境降噪**：
-  - 级联 80Hz 高通滤波 (HPF) 与宽动态自动增益控制 (AGC)；
-  - 支持多档 AI 神经降噪器（RNNoise 轻量降噪、GTCRN 复杂背景分离与 DeepFilterNet3 高保真语音增强），强噪环境下仍保持高识别率。
-- **智能端点检测 (VAD) 与标点断句**：
+- **轻量音频前端处理 (AFE)**：
+  - 级联 80Hz 高通滤波 (HPF) 与宽动态自动增益控制 (AGC)，抑制低频风噪/底噪并平衡麦克风拾音动态范围。
+- **智能端点检测 (VAD) 与逆文本正则化 (ITN)**：
   - 搭载 Silero VAD 深度神经网络，精准切除静音段与呼吸杂音，支持动态预语音缓冲（Pre-speech Buffer）杜绝吞字；
-  - 内置基于 CT-Transformer 的标点恢复与逆文本正则化 (ITN)，数字、度量衡与中英混排智能排版规范化。
+  - 结合模型原生标点能力与逆文本正则化 (ITN)，规范化数字、度量衡与中英混排输出。
 - **双模交互与内存自适应管理**：
   - **F8 对讲机模式**：按住说话、松开自动识别并即时上屏；
   - **Ctrl+Alt+V 连续听写模式**：单击开始听写，静音停顿或再次击键自动完成识别并上屏；
@@ -94,12 +93,18 @@
 
 | 包名 | 职责说明 |
 | :--- | :--- |
-| `crates/waylan-core` | 核心数据模型、配置定义、按键事件抽象与候选词一体化排版模块 |
-| `crates/waylan-algo` | 拼音分词切分、Viterbi解码、CSR Bigram转移矩阵、DAT词典与WAL自适应模型 |
-| `crates/waylan-voice` | 音频采集 (cpal)、AFE 前端降噪、Silero VAD、Sherpa-onnx 语音识别、标点恢复与 ITN 模块 |
-| `crates/waylan-ui` | tiny-skia 离屏矢量渲染器、cosmic-text 排版、HiDPI缩放与多形态候选框面板 |
+| `crates/waylan-core` | 核心数据模型、按键事件抽象、状态机与候选词一体化排版模块 |
+| `crates/waylan-config` | 配置加载、持久化与运行期路径管理 |
+| `crates/waylan-sys` | 系统底层工具（文件监控、路径安全守卫、锁、停机信号、桌面环境探测） |
+| `crates/waylan-dict` | DAT 双数组词典、CSR Bigram 矩阵、OpenCC 简繁转换与用户自适应 WAL |
+| `crates/waylan-algo` | 拼音音节格、Viterbi/Beam 解码、候选召回与排序流水线 |
+| `crates/waylan-engine` | 输入法核心运行时、会话分发、多扩展模式与 UI 快照适配 |
+| `crates/waylan-importer` | 外部词库解析与导入服务 |
+| `crates/waylan-voice` | 音频采集 (cpal)、AFE 前端增强 (HPF+AGC)、Silero VAD、Sherpa-onnx 语音识别与 ITN |
+| `crates/waylan-ui` | tiny-skia 离屏矢量渲染器、cosmic-text 排版、HiDPI 缩放与多形态候选框面板 |
 | `crates/waylan-wayland` | Wayland 双协议实现（input-method v1/v2、virtual-keyboard 与 shm 共享内存） |
-| `crates/waylan-daemon` | 守护进程服务、IBus 引擎集成、DBusMenu/SNI 系统托盘与热重载调度 |
+| `crates/waylan-ibus` | 纯 Rust 异步 IBus 引擎 D-Bus 服务与锁屏/状态监听 |
+| `crates/waylan-daemon` | 守护进程服务、双后端调度、DBusMenu/SNI 系统托盘与热重载协调 |
 | `crates/waylan-settings` | 基于 Slint 框架构建的现代化跨桌面图形偏好设置中心 |
 
 ---
@@ -208,4 +213,4 @@ cargo test --workspace
 
 ## 开源许可
 
-本项目遵循 [Apache-2.0 许可证](LICENSE-APACHE) 双重开源许可。
+本项目遵循 Apache-2.0 许可证。
