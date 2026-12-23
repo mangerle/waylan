@@ -120,8 +120,7 @@ impl OpenCcDict {
                             if alt_ch != primary {
                                 let mut derived = base.clone();
                                 derived.text = alt_ch.to_string();
-                                derived.score =
-                                    base.score.saturating_sub(((idx as u32) + 1) * 10);
+                                derived.score = base.score.saturating_sub(((idx as u32) + 1) * 10);
                                 converted.push(derived);
                             }
                         }

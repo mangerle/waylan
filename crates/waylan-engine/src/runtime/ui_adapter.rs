@@ -46,7 +46,11 @@ impl ImeRuntime {
         preedit_text.hash(&mut hasher);
         cursor_pos.hash(&mut hasher);
         inline_preedit.hash(&mut hasher);
-        self.core.engine.config.show_pinyin_comment.hash(&mut hasher);
+        self.core
+            .engine
+            .config
+            .show_pinyin_comment
+            .hash(&mut hasher);
         self.core.engine.raw_input().hash(&mut hasher);
         std::mem::discriminant(&self.candidate_index_style).hash(&mut hasher);
         std::mem::discriminant(&self.candidate_orientation).hash(&mut hasher);

@@ -18,7 +18,6 @@ use crate::syllables::{
     is_valid_syllable,
 };
 
-
 /// 连续 ASCII 字母段的全拼可切分性与双向音节边界预计算缓存
 ///
 /// 在单次束搜索开始前对输入一次性扫描：
