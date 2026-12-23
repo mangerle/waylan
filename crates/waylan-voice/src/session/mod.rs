@@ -169,13 +169,13 @@ impl VoiceSessionController {
             return;
         }
         // 使用非阻塞 try_send 防止工作线程加载模型或网络请求期间卡死输入法事件主循环
-        if let Err(e) = self
+        match self
             .cmd_tx
             .try_send(WorkerCommand::StopAndCommit { session_id })
         {
-            warn!("[语音会话] 发送停止并提交指令失败: {}", e);
+            Ok(()) => clear_session_if_matches(&self.active_session_id, session_id),
+            Err(e) => warn!("[语音会话] 发送停止并提交指令失败: {}", e),
         }
-        clear_session_if_matches(&self.active_session_id, session_id);
     }
 
     /// 取消当前录音并丢弃未完成的识别
@@ -187,10 +187,10 @@ impl VoiceSessionController {
         if session_id == 0 {
             return;
         }
-        if let Err(e) = self.cmd_tx.try_send(WorkerCommand::Cancel { session_id }) {
-            warn!("[语音会话] 发送取消指令失败: {}", e);
+        match self.cmd_tx.try_send(WorkerCommand::Cancel { session_id }) {
+            Ok(()) => clear_session_if_matches(&self.active_session_id, session_id),
+            Err(e) => warn!("[语音会话] 发送取消指令失败: {}", e),
         }
-        clear_session_if_matches(&self.active_session_id, session_id);
     }
 
     /// 卸载并释放常驻工作线程中已加载的全部模型权重，归还系统内存
