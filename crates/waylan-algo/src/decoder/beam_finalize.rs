@@ -48,9 +48,6 @@ pub(super) fn finalize_decode_result(
             })
     });
     dedup_phrase_matches(&mut matches.whole_words);
-    matches
-        .whole_words
-        .sort_by_key(|a| std::cmp::Reverse(score_phrase_match_with_decoder(a, weights)));
 
     matches
         .prefix_word_matches
