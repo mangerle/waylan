@@ -115,7 +115,7 @@ impl IbusSessionCore {
 
         let mut outcome = IbusKeyOutcome::default();
         let is_password_or_locked = self.is_screen_locked || self.is_password_context;
-        let surrounding = self.surrounding_text.clone();
+        let surrounding = self.surrounding_text.take();
         let page_size = self.runtime.core.engine.config.page_size;
         let orientation = self.runtime.candidate_orientation();
         let index_style = self.runtime.candidate_index_style();
@@ -148,6 +148,7 @@ impl IbusSessionCore {
             }
             res
         };
+        self.surrounding_text = surrounding;
 
         outcome.consumed = consumed;
         if outcome.commit_text.is_none() {
