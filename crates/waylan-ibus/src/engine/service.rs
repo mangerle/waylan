@@ -352,18 +352,6 @@ impl IbusEngineService {
             guard.reset_context();
         }
     }
-
-    /// 清除密码输入感知标记（内部辅助方法，不暴露为 D-Bus 方法）
-    pub(crate) fn clear_password_state(&self) {
-        let prev = self.is_password.swap(false, Ordering::AcqRel);
-        if prev {
-            info!("[微澜 IBus] 输入框密码保护状态已清除并复位为普通模式");
-            let mut guard = self.core.lock();
-            guard.is_password_context = false;
-            let is_locked = guard.is_screen_locked;
-            guard.runtime.set_protected_context(is_locked);
-        }
-    }
 }
 
 /// 将 Unicode 字符索引转换为 UTF-8 字节偏移；越界时钳制到字符串末尾字节长度。

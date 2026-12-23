@@ -4,6 +4,7 @@
 //! - **实现初衷**：将预编辑文本更新、候选词表刷新、按键上屏与标点光标补偿等 D-Bus 异步信号发送逻辑从接口定义中解耦。
 //! - **核心优势**：在释放核心 Mutex 锁后进行纯异步信号发射，杜绝死锁与事件循环阻塞。
 
+use log::info;
 use std::sync::atomic::Ordering;
 use zbus::Variant;
 use zbus::connection::Connection;
@@ -119,10 +120,16 @@ impl IbusEngineService {
 
     /// 重置会话并向 `ibus-daemon` 发送隐藏预编辑与候选面板信号（按引擎路径隔离）
     pub(crate) async fn reset_and_hide_ui(&self, ctxt: &SignalEmitter<'_>) {
-        self.clear_password_state();
         let reset_info = {
             let mut guard = self.core.lock();
             if guard.reset_context_for_path(ctxt.path().as_str()) {
+                let prev = self.is_password.swap(false, Ordering::AcqRel);
+                if prev {
+                    info!("[微澜 IBus] 输入框密码保护状态已清除并复位为普通模式");
+                }
+                guard.is_password_context = false;
+                let is_locked = guard.is_screen_locked;
+                guard.runtime.set_protected_context(is_locked);
                 let epoch = guard.next_ui_epoch();
                 self.latest_ui_epoch.store(epoch, Ordering::Release);
                 Some((UiSnapshot::capture(&guard), epoch))
@@ -130,15 +137,10 @@ impl IbusEngineService {
                 None
             }
         };
-        if let Some((snap, ui_epoch)) = reset_info {
-            if self.is_ui_epoch_current(ui_epoch) {
-                Self::emit_ui_snapshot(ctxt, &snap).await;
-                let _ = Self::hide_preedit_text(ctxt).await;
-                let _ = Self::hide_lookup_table(ctxt).await;
-            }
-        } else {
-            let _ = Self::hide_preedit_text(ctxt).await;
-            let _ = Self::hide_lookup_table(ctxt).await;
+        if let Some((snap, ui_epoch)) = reset_info
+            && self.is_ui_epoch_current(ui_epoch)
+        {
+            Self::emit_ui_snapshot(ctxt, &snap).await;
         }
     }
 }
