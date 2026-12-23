@@ -257,6 +257,9 @@ pub(super) fn run_session_loop_step<S: WaylandLoopSession>(
 
     if let Some(guard) = event_queue.prepare_read() {
         let outcome = poll_and_read_events(guard, timeout_ms, inotify_fd, wakeup_fd)?;
+        // 先派发刚从 socket 读入的事件（如 KeyRelease），再驱动按键连击，
+        // 避免用户松键的同一轮 poll 中多触发一次重复键。
+        event_queue.dispatch_pending(session)?;
         session.on_poll_completed();
         match outcome {
             PollEventOutcome::TimedOut => {
