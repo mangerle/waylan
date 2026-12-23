@@ -168,8 +168,13 @@ pub(crate) fn rotate_log_file_if_needed(log_path: &Path, max_bytes: u64) {
     if let Ok(meta) = fs::metadata(log_path)
         && meta.len() > max_bytes
     {
-        let backup_2 = log_path.with_extension("log.2");
-        let backup_1 = log_path.with_extension("log.1");
+        let backup_path = |suffix: &str| {
+            let mut os = log_path.as_os_str().to_os_string();
+            os.push(suffix);
+            PathBuf::from(os)
+        };
+        let backup_2 = backup_path(".2");
+        let backup_1 = backup_path(".1");
         let _ = fs::remove_file(&backup_2);
         let _ = fs::rename(&backup_1, &backup_2);
         let _ = fs::rename(log_path, &backup_1);
