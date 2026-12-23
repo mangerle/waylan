@@ -276,7 +276,7 @@ fn read_and_replay_file_unlocked(path_ref: &Path) -> Result<(UserAdaptiveModel, 
 
             let need_compact = !is_v2
                 || has_corrupted_tail
-                || (record_count >= 50 && record_count > model.total_entries() * 3);
+                || (record_count >= 50 && record_count > model.total_records().saturating_mul(3));
 
             Ok((model, need_compact))
         } else {

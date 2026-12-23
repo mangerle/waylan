@@ -283,6 +283,17 @@ impl UserAdaptiveModel {
         self.entries.values().map(|list| list.len()).sum()
     }
 
+    /// 获取全部四张自适应表（词条、词对搭配、应用亲和度、负反馈）的记录总数
+    pub fn total_records(&self) -> usize {
+        let pair_count: usize = self.pairs.values().map(|m| m.len()).sum();
+        let affinity_count: usize = self.app_affinity.values().map(|m| m.len()).sum();
+        let neg_count: usize = self.negative_feedback.values().map(|m| m.len()).sum();
+        self.total_entries()
+            .saturating_add(pair_count)
+            .saturating_add(affinity_count)
+            .saturating_add(neg_count)
+    }
+
     /// 获取缓存的最大使用时间戳
     #[inline]
     pub fn max_timestamp(&self) -> u64 {
