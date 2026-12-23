@@ -35,8 +35,6 @@ pub struct ModelItem {
 pub enum ModelSubdirectory {
     /// 语音活动检测模型目录
     Vad,
-    /// 智能降噪模型目录
-    Ns,
     /// 语音识别模型目录
     Asr,
 }
@@ -47,7 +45,6 @@ impl ModelSubdirectory {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Vad => "vad",
-            Self::Ns => "ns",
             Self::Asr => "asr",
         }
     }

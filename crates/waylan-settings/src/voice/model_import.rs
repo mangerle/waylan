@@ -49,7 +49,6 @@ impl ModelImportKind {
         match self {
             Self::AsrPackage => "请选择包含 ASR 模型的目录 (需包含 encoder/decoder/tokens)",
             Self::Onnx(ModelSubdirectory::Vad) => "请选择要导入的 VAD 神经网络模型文件 (.onnx)",
-            Self::Onnx(ModelSubdirectory::Ns) => "请选择要导入的降噪神经网络模型文件 (.onnx)",
             Self::Onnx(ModelSubdirectory::Asr) => "请选择要导入的 ASR 神经网络模型文件 (.onnx)",
         }
     }
@@ -63,7 +62,7 @@ impl ModelImportKind {
     }
 }
 
-/// 注册 ASR、VAD 与降噪模型导入及目录打开事件
+/// 注册 ASR 与 VAD 模型导入及目录打开事件
 pub(crate) fn register_model_import_callbacks(
     window: &SettingsWindow,
     loaded_config: Arc<Mutex<AppConfig>>,

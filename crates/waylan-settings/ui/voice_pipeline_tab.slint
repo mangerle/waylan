@@ -135,7 +135,7 @@ export component VoicePipelineTab inherits VerticalLayout {
     // 1. 阶段一：音频采集与前端增强 (AFE) 卡片
     SettingCard {
         title: "阶段一：音频采集与前端增强 (AFE)";
-        subtitle: "按照音频硬件与 DSP 链顺序，对麦克风输入信号进行低频滤波、AI 降噪与音量自适应平衡";
+        subtitle: "按照音频硬件与 DSP 链顺序，对麦克风输入信号进行低频高通滤波与音量自适应平衡 (AGC)";
 
         VerticalLayout {
             spacing: 14px;

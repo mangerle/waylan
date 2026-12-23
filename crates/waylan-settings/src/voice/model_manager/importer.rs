@@ -21,10 +21,10 @@ pub fn user_models_dir() -> Option<PathBuf> {
     waylan_config::user_models_dir()
 }
 
-/// 确保用户模型目录及其四个类型子目录全部创建就绪
+/// 确保用户模型目录及其类型子目录全部创建就绪
 pub fn ensure_user_models_dirs() -> Option<PathBuf> {
     let base = user_models_dir()?;
-    let subdirs = ["vad", "asr", "ns"];
+    let subdirs = ["vad", "asr"];
     for sub in &subdirs {
         let p = base.join(sub);
         if !p.exists() {
