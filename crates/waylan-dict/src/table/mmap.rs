@@ -137,9 +137,9 @@ impl CompactMmapLexicon {
         DatReader::new(base_slice, check_slice, tail_slice)
     }
 
-    /// 根据 Word ID 反查对应的词条文本（O(1) 零拷贝切片返回）
+    /// 根据 Word ID 获取底层词条字节切片（O(1) 零拷贝）
     #[inline]
-    pub fn get_word(&self, word_id: u32) -> Option<&str> {
+    fn get_word_bytes(&self, word_id: u32) -> Option<&[u8]> {
         let wid = word_id as usize;
         if wid >= self.vocab_size {
             return None;
@@ -156,8 +156,13 @@ impl CompactMmapLexicon {
 
         let s_start = self.vocab_strings_offset.saturating_add(start);
         let s_end = self.vocab_strings_offset.saturating_add(end);
-        let slice = self.mmap.get(s_start..s_end)?;
+        self.mmap.get(s_start..s_end)
+    }
 
+    /// 根据 Word ID 反查对应的词条文本（O(1) 零拷贝切片返回）
+    #[inline]
+    pub fn get_word(&self, word_id: u32) -> Option<&str> {
+        let slice = self.get_word_bytes(word_id)?;
         std::str::from_utf8(slice).ok()
     }
 
@@ -167,6 +172,7 @@ impl CompactMmapLexicon {
             return None;
         }
 
+        let target_bytes = word.as_bytes();
         let mut left = 0usize;
         let mut right = self.vocab_size;
 
@@ -177,9 +183,10 @@ impl CompactMmapLexicon {
                 .saturating_add(mid.saturating_mul(4));
             let id_end = id_pos.saturating_add(4);
             let cand_id = u32::from_le_bytes(self.mmap.get(id_pos..id_end)?.try_into().ok()?);
-            let cand_word = self.get_word(cand_id).unwrap_or("");
+            // UTF-8 字节字典序与字符串字典序完全等价，二分探测无需逐次重复校验 UTF-8
+            let cand_bytes = self.get_word_bytes(cand_id).unwrap_or(b"");
 
-            match cand_word.cmp(word) {
+            match cand_bytes.cmp(target_bytes) {
                 std::cmp::Ordering::Equal => return Some(cand_id),
                 std::cmp::Ordering::Less => left = mid + 1,
                 std::cmp::Ordering::Greater => right = mid,
