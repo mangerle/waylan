@@ -46,6 +46,8 @@ impl ImeRuntime {
         preedit_text.hash(&mut hasher);
         cursor_pos.hash(&mut hasher);
         inline_preedit.hash(&mut hasher);
+        self.core.engine.config.show_pinyin_comment.hash(&mut hasher);
+        self.core.engine.raw_input().hash(&mut hasher);
         std::mem::discriminant(&self.candidate_index_style).hash(&mut hasher);
         std::mem::discriminant(&self.candidate_orientation).hash(&mut hasher);
         std::mem::discriminant(&self.effective_input_mode()).hash(&mut hasher);
@@ -58,7 +60,7 @@ impl ImeRuntime {
         self.core.card_selected_index().hash(&mut hasher);
         let cands = if self.core.is_grid_expanded() {
             let all = self.core.engine.candidates();
-            &all[..all.len().min(50)]
+            &all[..all.len().min(30)]
         } else {
             self.core.current_page_candidates()
         };
@@ -66,6 +68,8 @@ impl ImeRuntime {
             cand.text.hash(&mut hasher);
             cand.comment.hash(&mut hasher);
             cand.pinyin.hash(&mut hasher);
+            cand.is_expandable.hash(&mut hasher);
+            cand.sub_candidates.hash(&mut hasher);
         }
         Some(hasher.finish())
     }
