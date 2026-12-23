@@ -56,9 +56,11 @@ impl PrismFsa {
         Self { nodes }
     }
 
-    /// 在输入串上以单向步进方式匹配所有合法音节（返回 (标准音节, 匹配字节长度)）
-    pub fn match_syllables(&self, input: &str, start: usize) -> Vec<(&'static str, usize)> {
-        let mut matches = Vec::new();
+    /// 在输入串上以单向步进方式遍历所有合法音节（零堆分配回调 `(标准音节, 匹配字节长度)`）
+    pub fn for_each_syllable<F>(&self, input: &str, start: usize, mut on_match: F)
+    where
+        F: FnMut(&'static str, usize),
+    {
         let bytes = input.as_bytes();
         let mut curr = 0;
         let mut len = 0;
@@ -75,9 +77,15 @@ impl PrismFsa {
             curr = next_state as usize;
             len += 1;
             if let Some(syl) = self.nodes[curr].syllable {
-                matches.push((syl, len));
+                on_match(syl, len);
             }
         }
+    }
+
+    /// 在输入串上以单向步进方式匹配所有合法音节（返回 (标准音节, 匹配字节长度)）
+    pub fn match_syllables(&self, input: &str, start: usize) -> Vec<(&'static str, usize)> {
+        let mut matches = Vec::with_capacity(6);
+        self.for_each_syllable(input, start, |syl, len| matches.push((syl, len)));
         matches
     }
 }

@@ -228,8 +228,7 @@ fn populate_exact_and_fuzzy_edges(params: &EdgeProbeParams<'_>, out: &mut Vec<Sy
     let seg = params.seg;
     let has_prev_letter = params.has_prev_letter;
     let options = params.options;
-    let fsa_matches = PrismFsa::global().match_syllables(seg, 0);
-    for (syl, rel_end) in fsa_matches {
+    PrismFsa::global().for_each_syllable(seg, 0, |syl, rel_end| {
         let end = start + rel_end;
         let borrowing_penalty = if has_prev_letter && PrismFuzzy::is_zero_initial_syllable(syl) {
             if is_syllable_split_borrowing(raw, start, syl) {
@@ -295,7 +294,7 @@ fn populate_exact_and_fuzzy_edges(params: &EdgeProbeParams<'_>, out: &mut Vec<Sy
                 });
             }
         }
-    }
+    });
 
     // 处理自身非标准音节但开启模糊音后合法的切片（如开启 l/n 后的特殊组合）
     if options.fuzzy.has_active_rules() {

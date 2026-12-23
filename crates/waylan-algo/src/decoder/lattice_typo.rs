@@ -198,19 +198,19 @@ fn populate_cross_syllable_transpose(start: usize, seg: &str, out: &mut Vec<Syll
 /// 探索边界共享尾字母漏按（如 zhonguo -> zhong + guo）
 fn populate_shared_boundary_missing(start: usize, seg: &str, out: &mut Vec<SyllableEdge>) {
     let fsa = PrismFsa::global();
-    for (syl1, mid) in fsa.match_syllables(seg, 0) {
+    fsa.for_each_syllable(seg, 0, |syl1, mid| {
         if mid < 2 || mid >= seg.len() {
-            continue;
+            return;
         }
         // 只对以 n/g 鼻音或常用尾音结尾的音节开启边界共享，避免无意义泛化
         let last_byte = seg.as_bytes()[mid - 1];
         if !matches!(last_byte, b'n' | b'g' | b'i' | b'o' | b'u') {
-            continue;
+            return;
         }
         let shared_slice = &seg[mid - 1..];
-        for (syl2, rel_end2) in fsa.match_syllables(shared_slice, 0) {
+        fsa.for_each_syllable(shared_slice, 0, |syl2, rel_end2| {
             if rel_end2 < 2 {
-                continue;
+                return;
             }
             let end2 = start + (mid - 1) + rel_end2;
             out.push(SyllableEdge {
@@ -221,6 +221,6 @@ fn populate_shared_boundary_missing(start: usize, seg: &str, out: &mut Vec<Sylla
                 typo_count: 1,
                 cost: 22,
             });
-        }
-    }
+        });
+    });
 }

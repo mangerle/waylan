@@ -55,8 +55,11 @@ impl AlgoEngine {
         if start >= lattice.len {
             return;
         }
-        let first_matches = PrismFsa::global().match_syllables(&lattice.raw[start..], 0);
-        if let Some((first_syl, rel_end)) = first_matches.last().copied() {
+        let mut longest_match: Option<(&'static str, usize)> = None;
+        PrismFsa::global().for_each_syllable(&lattice.raw[start..], 0, |syl, len| {
+            longest_match = Some((syl, len));
+        });
+        if let Some((first_syl, rel_end)) = longest_match {
             let consumed = start + rel_end;
             for mut cand in self.resources.table.lookup_top_k(first_syl, 12) {
                 if self.config.filter_rare_ext_chars
