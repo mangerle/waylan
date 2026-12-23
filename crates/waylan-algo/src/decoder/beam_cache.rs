@@ -205,11 +205,24 @@ pub fn compute_decode_config_sig(
         .matcher_options
         .filter_rare_ext_chars
         .hash(&mut hasher);
-    options.weights.base_word_penalty.hash(&mut hasher);
-    options.weights.length_bonus_per_char.hash(&mut hasher);
-    options.weights.partial_extension_penalty.hash(&mut hasher);
-    options.weights.typo_cost_penalty.hash(&mut hasher);
-    options.weights.user_boost_scale_permille.hash(&mut hasher);
+    let dw = &options.decoder_weights;
+    dw.base_word_penalty.hash(&mut hasher);
+    dw.length_bonus_per_char.hash(&mut hasher);
+    dw.partial_extension_penalty.hash(&mut hasher);
+    dw.typo_cost_penalty.hash(&mut hasher);
+    dw.user_boost_scale_permille.hash(&mut hasher);
+    dw.v3_unigram_mix_ratio.hash(&mut hasher);
+    dw.v3_backoff_default.hash(&mut hasher);
+    dw.multi_char_bigram_smoothing.hash(&mut hasher);
+    dw.typo_base_penalty.hash(&mut hasher);
+    dw.initial_mix_penalty.hash(&mut hasher);
+    dw.partial_tail_base_penalty.hash(&mut hasher);
+    dw.typo_initial_compound_penalty.hash(&mut hasher);
+    dw.multi_typo_penalty.hash(&mut hasher);
+    dw.positive_score_offset.hash(&mut hasher);
+    dw.consecutive_english_split_penalty.hash(&mut hasher);
+    dw.tech_word_min_freq.hash(&mut hasher);
+    dw.unigram_log_scale.to_bits().hash(&mut hasher);
     options.tech_scale.to_bits().hash(&mut hasher);
     options.active_app.hash(&mut hasher);
     hasher.finish()
