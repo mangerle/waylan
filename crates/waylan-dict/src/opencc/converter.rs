@@ -107,16 +107,23 @@ impl OpenCcDict {
                 if let Some(trad_list) = self.chars.get(&simp_ch)
                     && let Some(&primary) = trad_list.first()
                 {
-                    let base_cand = cand.clone();
+                    let mut base_cand = if trad_list.iter().skip(1).any(|&ch| ch != primary) {
+                        Some(cand.clone())
+                    } else {
+                        None
+                    };
                     cand.text = primary.to_string();
                     converted.push(cand);
 
-                    for (idx, &alt_ch) in trad_list.iter().skip(1).enumerate() {
-                        if alt_ch != primary {
-                            let mut derived = base_cand.clone();
-                            derived.text = alt_ch.to_string();
-                            derived.score = base_cand.score.saturating_sub(((idx as u32) + 1) * 10);
-                            converted.push(derived);
+                    if let Some(base) = base_cand.take() {
+                        for (idx, &alt_ch) in trad_list.iter().skip(1).enumerate() {
+                            if alt_ch != primary {
+                                let mut derived = base.clone();
+                                derived.text = alt_ch.to_string();
+                                derived.score =
+                                    base.score.saturating_sub(((idx as u32) + 1) * 10);
+                                converted.push(derived);
+                            }
                         }
                     }
                     continue;
