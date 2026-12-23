@@ -58,12 +58,15 @@ pub fn char_substitution_cost(c1: char, c2: char) -> u32 {
     cost.round() as u32
 }
 
+/// 插入（多按键）或删除（漏按键）的统一编辑代价常量
+const INSERT_DELETE_COST: u32 = 22;
+
 /// 计算输入切片与目标标准音节之间的物理空间加权编辑距离
 ///
 /// 支持操作：
 /// - 替换：根据 QWERTY 空间几何高斯距离加权；
-/// - 插入（用户多按键）：代价 26；
-/// - 删除（用户漏按键）：代价 26。
+/// - 插入（用户多按键）：代价 22；
+/// - 删除（用户漏按键）：代价 22。
 pub fn weighted_edit_distance(source: &str, target: &str) -> u32 {
     if source == target {
         return 0;
@@ -86,10 +89,10 @@ fn ascii_weighted_edit_distance(s_bytes: &[u8], t_bytes: &[u8]) -> Option<u32> {
     let n = t_bytes.len();
 
     if m == 0 {
-        return Some((n as u32) * 26);
+        return Some((n as u32) * INSERT_DELETE_COST);
     }
     if n == 0 {
-        return Some((m as u32) * 26);
+        return Some((m as u32) * INSERT_DELETE_COST);
     }
     if m.abs_diff(n) > 2 {
         return Some(100);
@@ -100,10 +103,10 @@ fn ascii_weighted_edit_distance(s_bytes: &[u8], t_bytes: &[u8]) -> Option<u32> {
 
     let mut dp = [[0u32; 10]; 10];
     for (i, row) in dp.iter_mut().enumerate().take(m + 1) {
-        row[0] = (i as u32) * 26;
+        row[0] = (i as u32) * INSERT_DELETE_COST;
     }
     for (j, item) in dp[0].iter_mut().enumerate().take(n + 1) {
-        *item = (j as u32) * 26;
+        *item = (j as u32) * INSERT_DELETE_COST;
     }
     for i in 1..=m {
         let sc = s_bytes[i - 1] as char;
@@ -111,8 +114,8 @@ fn ascii_weighted_edit_distance(s_bytes: &[u8], t_bytes: &[u8]) -> Option<u32> {
             let tc = t_bytes[j - 1] as char;
             let sub_cost = char_substitution_cost(sc, tc);
             let cost_sub = dp[i - 1][j - 1] + sub_cost;
-            let cost_del = dp[i - 1][j] + 22;
-            let cost_ins = dp[i][j - 1] + 22;
+            let cost_del = dp[i - 1][j] + INSERT_DELETE_COST;
+            let cost_ins = dp[i][j - 1] + INSERT_DELETE_COST;
             dp[i][j] = cost_sub.min(cost_del).min(cost_ins);
         }
     }
@@ -125,10 +128,10 @@ fn chars_weighted_edit_distance(s_chars: &[char], t_chars: &[char]) -> u32 {
     let n = t_chars.len();
 
     if m == 0 {
-        return (n as u32) * 26;
+        return (n as u32) * INSERT_DELETE_COST;
     }
     if n == 0 {
-        return (m as u32) * 26;
+        return (m as u32) * INSERT_DELETE_COST;
     }
     if m.abs_diff(n) > 2 {
         return 100;
@@ -136,10 +139,10 @@ fn chars_weighted_edit_distance(s_chars: &[char], t_chars: &[char]) -> u32 {
 
     let mut dp = vec![vec![0u32; n + 1]; m + 1];
     for (i, row) in dp.iter_mut().enumerate().take(m + 1) {
-        row[0] = (i as u32) * 26;
+        row[0] = (i as u32) * INSERT_DELETE_COST;
     }
     for (j, item) in dp[0].iter_mut().enumerate().take(n + 1) {
-        *item = (j as u32) * 26;
+        *item = (j as u32) * INSERT_DELETE_COST;
     }
 
     for i in 1..=m {
@@ -148,8 +151,8 @@ fn chars_weighted_edit_distance(s_chars: &[char], t_chars: &[char]) -> u32 {
             let tc = t_chars[j - 1];
             let sub_cost = char_substitution_cost(sc, tc);
             let cost_sub = dp[i - 1][j - 1] + sub_cost;
-            let cost_del = dp[i - 1][j] + 22;
-            let cost_ins = dp[i][j - 1] + 22;
+            let cost_del = dp[i - 1][j] + INSERT_DELETE_COST;
+            let cost_ins = dp[i][j - 1] + INSERT_DELETE_COST;
 
             dp[i][j] = cost_sub.min(cost_del).min(cost_ins);
         }
