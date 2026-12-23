@@ -430,6 +430,7 @@ fn advance_beam(ctx: &InitContext<'_>, opts: BeamAdvanceOptions<'_>) {
             pos,
             eng: english_suggester,
             run_cache: &run_cache,
+            tech_word_min_freq: ctx.options.decoder_weights.tech_word_min_freq,
         };
         append_english_lexicon_edges(&eng_ctx, &mut matches);
         if fallback_mode {

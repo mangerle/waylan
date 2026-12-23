@@ -18,7 +18,6 @@ use crate::syllables::{
     is_valid_syllable,
 };
 
-use crate::ranking_weights::DecoderWeights;
 
 /// 连续 ASCII 字母段的全拼可切分性与双向音节边界预计算缓存
 ///
@@ -256,6 +255,7 @@ pub(super) struct EnglishEdgeContext<'a> {
     pub(super) pos: usize,
     pub(super) eng: &'a EnglishSuggestionManager,
     pub(super) run_cache: &'a AlphaRunPinyinCache,
+    pub(super) tech_word_min_freq: u32,
 }
 
 /// 在词图当前位置注入高频英文词库边，实现免切中英混输（如 woxiangqugoogle -> 我想去google）
@@ -272,11 +272,11 @@ pub(super) fn append_english_lexicon_edges(
         pos,
         eng,
         run_cache,
+        tech_word_min_freq,
     } = *ctx;
     if eng.is_empty() {
         return;
     }
-    let tech_word_min_freq = DecoderWeights::default().tech_word_min_freq;
     eng.for_each_exact_prefix(
         &lattice.raw[pos..],
         2,
@@ -346,6 +346,7 @@ fn append_english_typo_edges(ctx: &EnglishEdgeContext<'_>, matches: &mut Vec<Phr
         pos,
         eng,
         run_cache,
+        tech_word_min_freq: _,
     } = *ctx;
     let Some(run) = run_cache
         .runs

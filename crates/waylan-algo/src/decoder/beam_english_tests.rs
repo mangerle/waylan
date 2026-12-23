@@ -71,6 +71,7 @@ fn 英文1_edit自动纠错与原词保留边同时注入() {
             pos: 6,
             eng: &eng,
             run_cache: &cache,
+            tech_word_min_freq: 70_000,
         },
         &mut matches,
     );
@@ -106,6 +107,7 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
             pos: 11,
             eng: &eng,
             run_cache: &cache_chip,
+            tech_word_min_freq: 70_000,
         },
         &mut m_chip,
     );
@@ -120,6 +122,7 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
             pos: 8,
             eng: &eng,
             run_cache: &cache_chip,
+            tech_word_min_freq: 70_000,
         },
         &mut m_ian,
     );
@@ -138,6 +141,7 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
                 pos,
                 eng: &eng,
                 run_cache: &cache,
+                tech_word_min_freq: 70_000,
             },
             &mut m,
         );
@@ -156,6 +160,7 @@ fn 孤立声母与纯小写通用短词不得插入中文长句内部() {
             pos: 8,
             eng: &eng,
             run_cache: &cache_rust,
+            tech_word_min_freq: 70_000,
         },
         &mut m_rust,
     );

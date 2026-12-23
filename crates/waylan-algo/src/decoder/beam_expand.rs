@@ -122,6 +122,7 @@ fn replay_bridge_position(
             pos,
             eng: env.english_suggester,
             run_cache: env.run_cache,
+            tech_word_min_freq: env.ctx.options.decoder_weights.tech_word_min_freq,
         };
         append_english_lexicon_edges(&eng_ctx, &mut fresh);
         if pos == env.ctx.start_pos {
