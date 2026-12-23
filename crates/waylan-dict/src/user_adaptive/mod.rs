@@ -167,8 +167,11 @@ impl UserAdaptiveModel {
     /// 计算词对搭配在当前时间戳下的衰减次数
     #[inline]
     fn decayed_pair_count(entry: UserPairEntry, current_timestamp: u64) -> f64 {
-        let elapsed_days =
-            current_timestamp.saturating_sub(entry.last_used_timestamp) as f64 / 86400.0;
+        let elapsed_seconds = current_timestamp.saturating_sub(entry.last_used_timestamp);
+        if elapsed_seconds == 0 {
+            return entry.count as f64;
+        }
+        let elapsed_days = elapsed_seconds as f64 / 86_400.0;
         entry.count as f64 * (0.5_f64).powf(elapsed_days / 30.0)
     }
 
@@ -271,9 +274,13 @@ impl UserAdaptiveModel {
     /// 采用对数饱和曲线替代无上限线性累加，防止历史高频单字或短词在后续组合中无限膨胀。
     fn calculate_decay_score(entry: &UserEntry, current_timestamp: u64) -> u32 {
         let elapsed_seconds = current_timestamp.saturating_sub(entry.last_used_timestamp);
-        let elapsed_days = (elapsed_seconds / 86400) as f64;
-        // 半衰期 T = 30 天
-        let decay_factor = (0.5_f64).powf(elapsed_days / 30.0);
+        let decay_factor = if elapsed_seconds == 0 {
+            1.0
+        } else {
+            // 半衰期 T = 30 天（连续浮点衰减，与词对搭配/亲和度模型口径一致）
+            let elapsed_days = elapsed_seconds as f64 / 86_400.0;
+            (0.5_f64).powf(elapsed_days / 30.0)
+        };
         let base_weight = ((entry.commit_count as f64) + 1.0).ln() * 90_000.0;
         (base_weight * decay_factor).min(500_000.0) as u32
     }
