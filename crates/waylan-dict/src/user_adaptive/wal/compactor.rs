@@ -9,7 +9,7 @@
 //!   3. 原子重命名前后精确时间戳标记，避免外部监控事件误触发重复重载。
 
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{BufWriter, Write};
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -56,15 +56,18 @@ fn write_compact_model_to_temp(
     model: &UserAdaptiveModel,
     temp_path: &Path,
 ) -> Result<(), DictError> {
-    let mut file = open_wal_temp_file(temp_path)?;
+    let file = open_wal_temp_file(temp_path)?;
+    let mut writer = BufWriter::with_capacity(64 * 1024, file);
 
-    file.write_all(WAL_MAGIC)
+    writer
+        .write_all(WAL_MAGIC)
         .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
         })?;
 
     let mut frame_buf = Vec::with_capacity(128);
+    let mut synthetic = String::with_capacity(64);
 
     for list in model.entries.values() {
         for entry in list {
@@ -74,57 +77,64 @@ fn write_compact_model_to_temp(
                 timestamp: entry.last_used_timestamp,
                 count: entry.commit_count,
             };
-            if !super::UserAdaptiveWal::serialize_wal_frame_into(&mut frame_buf, &record) {
-                continue;
-            }
-            file.write_all(&frame_buf)
-                .map_err(|e| DictError::UserDictPersistFailed {
-                    path: temp_path.to_path_buf(),
-                    source: e,
-                })?;
+            write_prefixed_wal_frame(&mut writer, &mut frame_buf, temp_path, &record)?;
         }
     }
 
     for (prev, next_map) in &model.pairs {
+        synthetic.clear();
+        synthetic.push_str(WAL_PAIR_PREFIX);
+        synthetic.push_str(prev);
         for (curr, pair_entry) in next_map {
-            let synthetic = format!("{WAL_PAIR_PREFIX}{prev}");
             let record = super::frame::WalFrameRecord {
                 text: curr,
                 pinyin: &synthetic,
                 timestamp: pair_entry.last_used_timestamp,
                 count: pair_entry.count,
             };
-            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
+            write_prefixed_wal_frame(&mut writer, &mut frame_buf, temp_path, &record)?;
         }
     }
 
     for (app_id, word_map) in &model.app_affinity {
+        synthetic.clear();
+        synthetic.push_str(WAL_APP_PREFIX);
+        synthetic.push_str(app_id);
         for (word, entry) in word_map {
-            let synthetic = format!("{WAL_APP_PREFIX}{app_id}");
             let record = super::frame::WalFrameRecord {
                 text: word,
                 pinyin: &synthetic,
                 timestamp: entry.last_used_timestamp,
                 count: entry.count,
             };
-            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
+            write_prefixed_wal_frame(&mut writer, &mut frame_buf, temp_path, &record)?;
         }
     }
 
     for (reading, word_map) in &model.negative_feedback {
+        synthetic.clear();
+        synthetic.push_str(WAL_NEG_PREFIX);
+        synthetic.push_str(reading);
         for (rejected, entry) in word_map {
-            let synthetic = format!("{WAL_NEG_PREFIX}{reading}");
             let record = super::frame::WalFrameRecord {
                 text: rejected,
                 pinyin: &synthetic,
                 timestamp: entry.last_used_timestamp,
                 count: entry.count,
             };
-            write_prefixed_wal_frame(&mut file, &mut frame_buf, temp_path, &record)?;
+            write_prefixed_wal_frame(&mut writer, &mut frame_buf, temp_path, &record)?;
         }
     }
 
-    file.sync_all()
+    writer
+        .flush()
+        .map_err(|e| DictError::UserDictPersistFailed {
+            path: temp_path.to_path_buf(),
+            source: e,
+        })?;
+    writer
+        .get_ref()
+        .sync_all()
         .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
@@ -133,7 +143,7 @@ fn write_compact_model_to_temp(
 
 /// 将带合成前缀的 WAL 帧编码并写入压缩临时文件
 fn write_prefixed_wal_frame(
-    file: &mut File,
+    writer: &mut impl Write,
     frame_buf: &mut Vec<u8>,
     temp_path: &Path,
     record: &super::frame::WalFrameRecord<'_>,
@@ -141,7 +151,8 @@ fn write_prefixed_wal_frame(
     if !super::UserAdaptiveWal::serialize_wal_frame_into(frame_buf, record) {
         return Ok(());
     }
-    file.write_all(frame_buf)
+    writer
+        .write_all(frame_buf)
         .map_err(|e| DictError::UserDictPersistFailed {
             path: temp_path.to_path_buf(),
             source: e,
