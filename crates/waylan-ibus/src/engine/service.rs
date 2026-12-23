@@ -229,10 +229,16 @@ impl IbusEngineService {
     }
 
     /// 接收客户端同步的光标周围文本
+    ///
+    /// IBus 协议传入的 `cursor_pos` 与 `anchor_pos` 均为 Unicode 字符偏移，
+    /// 而引擎内部（与 Wayland `zwp_input_method_v2` 对齐）统一使用 UTF-8 字节偏移，
+    /// 因此在系统边界处立即完成单位换算。
     fn set_surrounding_text(&self, text: Variant<'_>, cursor_pos: u32, anchor_pos: u32) {
         if let Some(parsed) = extract_text_from_ibus_variant(&text) {
+            let cursor_bytes = char_offset_to_byte_offset(&parsed, cursor_pos);
+            let anchor_bytes = char_offset_to_byte_offset(&parsed, anchor_pos);
             let mut guard = self.core.lock();
-            guard.surrounding_text = Some((parsed, cursor_pos, anchor_pos));
+            guard.surrounding_text = Some((parsed, cursor_bytes, anchor_bytes));
         }
     }
 
@@ -358,6 +364,16 @@ impl IbusEngineService {
             guard.runtime.set_protected_context(is_locked);
         }
     }
+}
+
+/// 将 Unicode 字符索引转换为 UTF-8 字节偏移；越界时钳制到字符串末尾字节长度。
+pub(crate) fn char_offset_to_byte_offset(text: &str, char_pos: u32) -> u32 {
+    let target = char_pos as usize;
+    let byte_pos = text
+        .char_indices()
+        .nth(target)
+        .map_or(text.len(), |(idx, _)| idx);
+    u32::try_from(byte_pos).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

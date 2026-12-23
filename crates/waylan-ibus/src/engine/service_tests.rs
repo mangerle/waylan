@@ -142,3 +142,12 @@ fn test_stale_engine_path_cannot_reset_active_context() {
     assert!(core.active_engine_path.is_none());
     assert!(!core.is_password_context);
 }
+
+#[test]
+fn test_char_offset_to_byte_offset() {
+    assert_eq!(char_offset_to_byte_offset("你好世界", 0), 0);
+    assert_eq!(char_offset_to_byte_offset("你好世界", 2), 6);
+    assert_eq!(char_offset_to_byte_offset("你好世界", 4), 12);
+    assert_eq!(char_offset_to_byte_offset("你好世界", 99), 12);
+    assert_eq!(char_offset_to_byte_offset("a你b好", 3), 5);
+}
