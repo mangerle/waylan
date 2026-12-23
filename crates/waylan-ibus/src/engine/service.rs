@@ -73,13 +73,13 @@ impl IbusEngineService {
             {
                 wakeup.wake();
             }
-            let snap = if out.update_ui {
-                out.ui_snapshot.take()
+            let (snap, ui_epoch) = if out.update_ui {
+                let epoch = guard.next_ui_epoch();
+                self.latest_ui_epoch.store(epoch, Ordering::Release);
+                (out.ui_snapshot.take(), epoch)
             } else {
-                None
+                (None, 0)
             };
-            let ui_epoch = guard.next_ui_epoch();
-            self.latest_ui_epoch.store(ui_epoch, Ordering::Release);
             (out, snap, guard.is_caps_locked(), ui_epoch)
         };
 
