@@ -9,7 +9,7 @@ use super::VadProcessor;
 use super::energy::EnergyVad;
 use log::{info, warn};
 use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// 神经网络概率阈值回退至能量 RMS 门限时的默认安全阈值
@@ -105,8 +105,8 @@ impl ModelVad {
     }
 
     /// 获取当前加载的模型文件路径
-    pub fn model_path(&self) -> Option<&PathBuf> {
-        self.model_path.as_ref()
+    pub fn model_path(&self) -> Option<&Path> {
+        self.model_path.as_deref()
     }
 }
 
