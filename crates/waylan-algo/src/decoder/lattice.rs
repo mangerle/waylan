@@ -405,22 +405,25 @@ fn populate_partial_tail_edge(start: usize, tail: &str, out: &mut Vec<SyllableEd
 
 /// 对同一位置出发的边按代价升序排序并对同目标音节序列去重保留最优边
 fn sort_and_dedup_edges(edges: &mut Vec<SyllableEdge>) {
+    if edges.len() <= 1 {
+        return;
+    }
+    let edge_dedup_key = |e: &SyllableEdge| {
+        let is_partial = matches!(e.kind, EdgeKind::Initial | EdgeKind::PartialTail);
+        (e.end, e.syllables, is_partial)
+    };
+    edges.sort_by(|a, b| {
+        edge_dedup_key(a)
+            .cmp(&edge_dedup_key(b))
+            .then_with(|| a.cost.cmp(&b.cost))
+            .then_with(|| a.typo_count.cmp(&b.typo_count))
+    });
+    edges.dedup_by(|later, kept| edge_dedup_key(later) == edge_dedup_key(kept));
+
     edges.sort_by(|a, b| {
         a.cost
             .cmp(&b.cost)
             .then_with(|| a.typo_count.cmp(&b.typo_count))
             .then_with(|| b.end.cmp(&a.end))
-    });
-
-    let mut seen: Vec<(usize, EdgeSyllables, bool)> = Vec::with_capacity(edges.len());
-    edges.retain(|e| {
-        let is_partial = matches!(e.kind, EdgeKind::Initial | EdgeKind::PartialTail);
-        let key = (e.end, e.syllables, is_partial);
-        if seen.contains(&key) {
-            false
-        } else {
-            seen.push(key);
-            true
-        }
     });
 }

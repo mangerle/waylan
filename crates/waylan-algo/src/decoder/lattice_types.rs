@@ -36,7 +36,7 @@ pub enum EdgeKind {
 }
 
 /// 栈内定长单音节存储（标准拼音音节与容错音节最长不超过 7 字节，零堆分配）
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InlineSyllable {
     bytes: [u8; 8],
     len: u8,
@@ -65,7 +65,7 @@ impl InlineSyllable {
 }
 
 /// 单条音节格边携带的音节序列（栈内定长 `Copy`，最多 2 个音节，消除堆分配）
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EdgeSyllables {
     items: [InlineSyllable; 2],
     len: u8,
