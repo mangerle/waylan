@@ -21,7 +21,6 @@ use crate::afe::AudioFrontEndPipeline;
 use crate::capture::AudioCapture;
 use crate::recognizer::VoiceRecognizer;
 use crate::ring_buffer::SpscConsumer;
-use crate::vad::calculate_rms;
 
 /// 无 VAD 起音触发时的最小短句兜底采样数（16kHz 下 150ms）
 const MIN_FALLBACK_SPEECH_SAMPLES: usize = 16_000 * 150 / 1000;
@@ -30,11 +29,13 @@ const MIN_FALLBACK_SPEECH_RMS: f32 = 0.015;
 
 /// 校验缓冲样本是否满足最低语音时长与能量门限，防止纯底噪触发大模型英文幻觉
 fn has_valid_speech_energy(samples: &VecDeque<f32>) -> bool {
-    if samples.len() < MIN_FALLBACK_SPEECH_SAMPLES {
+    let len = samples.len();
+    if len < MIN_FALLBACK_SPEECH_SAMPLES {
         return false;
     }
-    let slice: Vec<f32> = samples.iter().copied().collect();
-    calculate_rms(&slice) >= MIN_FALLBACK_SPEECH_RMS
+    let (head, tail) = samples.as_slices();
+    let sum_sq: f32 = head.iter().chain(tail.iter()).map(|&s| s * s).sum();
+    (sum_sq / (len as f32)).sqrt() >= MIN_FALLBACK_SPEECH_RMS
 }
 
 /// 处理主动停止录音与优雅排空提交
