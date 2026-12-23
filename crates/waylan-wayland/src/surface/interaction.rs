@@ -72,8 +72,16 @@ impl CandidateSurfaceManager {
     }
 
     /// 对候选框矢量图层执行鼠标点击命中测试（展开折叠、选词、翻页）
+    ///
+    /// 入参 `(x, y)` 为 Wayland `wl_pointer` 上报的表面局部逻辑坐标，
+    /// 而渲染器热区使用物理像素坐标存储，因此需按当前有效缩放倍率换算。
     #[inline]
     pub fn hit_test(&self, x: f32, y: f32) -> Option<CandidateHitTarget> {
-        self.renderer.hit_test(x, y)
+        let s = if self.viewport.is_some() {
+            self.fractional_scale.max(0.5)
+        } else {
+            self.scale.max(1) as f32
+        };
+        self.renderer.hit_test(x * s, y * s)
     }
 }
