@@ -92,8 +92,8 @@ pub enum ModelPrepareState {
 /// 后台加载线程回传的模型实例化结果
 enum LoadedModelsOutcome {
     Ready {
-        recognizer: Box<dyn VoiceRecognizer>,
-        vad: Box<dyn VadProcessor>,
+        recognizer: Option<Box<dyn VoiceRecognizer>>,
+        vad: Option<Box<dyn VadProcessor>>,
     },
     NotReady,
 }
@@ -225,7 +225,7 @@ impl WorkerModelCache {
             self.last_vad_fingerprint = None;
         }
 
-        self.spawn_async_loader(voice_config.clone(), asr_fp, vad_fp);
+        self.spawn_async_loader(voice_config.clone(), asr_fp, vad_fp, !asr_valid, !vad_valid);
         self.poll_pending_load()
     }
 
@@ -306,42 +306,62 @@ impl WorkerModelCache {
             return ModelPrepareState::Failed;
         };
         match outcome {
-            LoadedModelsOutcome::Ready {
-                mut recognizer,
-                mut vad,
-            } => {
-                recognizer.reset();
-                vad.reset();
-                self.recognizer = Some(recognizer);
-                self.vad = Some(vad);
-                self.last_asr_fingerprint = Some(pending.asr_fp);
-                self.last_vad_fingerprint = Some(pending.vad_fp);
-                ModelPrepareState::Ready
+            LoadedModelsOutcome::Ready { recognizer, vad } => {
+                if let Some(mut new_recognizer) = recognizer {
+                    new_recognizer.reset();
+                    self.recognizer = Some(new_recognizer);
+                    self.last_asr_fingerprint = Some(pending.asr_fp);
+                } else if let Some(existing) = self.recognizer.as_mut() {
+                    existing.reset();
+                }
+                if let Some(mut new_vad) = vad {
+                    new_vad.reset();
+                    self.vad = Some(new_vad);
+                    self.last_vad_fingerprint = Some(pending.vad_fp);
+                } else if let Some(existing) = self.vad.as_mut() {
+                    existing.reset();
+                }
+                if self.recognizer.as_ref().is_some_and(|r| r.is_ready()) && self.vad.is_some() {
+                    ModelPrepareState::Ready
+                } else {
+                    ModelPrepareState::Failed
+                }
             }
             LoadedModelsOutcome::NotReady => ModelPrepareState::Failed,
         }
     }
 
-    /// 启动受控后台线程异步实例化 ASR 与 VAD 模型
+    /// 启动受控后台线程按需异步实例化 ASR 与 VAD 模型
     fn spawn_async_loader(
         &mut self,
         voice_config: VoiceConfig,
         asr_fp: AsrFingerprint,
         vad_fp: VadFingerprint,
+        need_asr: bool,
+        need_vad: bool,
     ) {
         let (tx, rx) = sync_channel::<LoadedModelsOutcome>(1);
         let spawn_res = thread::Builder::new()
             .name("waylan-voice-loader".to_string())
             .spawn(move || {
-                let recognizer = create_recognizer(&voice_config);
-                if !recognizer.is_ready() {
-                    warn!(
-                        "[语音会话] 识别器未就绪（本地模型缺失或云端 API Key 未配置），拒绝启动录音"
-                    );
-                    let _ = tx.send(LoadedModelsOutcome::NotReady);
-                    return;
-                }
-                let vad = create_vad(&voice_config.vad);
+                let recognizer = if need_asr {
+                    let created = create_recognizer(&voice_config);
+                    if !created.is_ready() {
+                        warn!(
+                            "[语音会话] 识别器未就绪（本地模型缺失或云端 API Key 未配置），拒绝启动录音"
+                        );
+                        let _ = tx.send(LoadedModelsOutcome::NotReady);
+                        return;
+                    }
+                    Some(created)
+                } else {
+                    None
+                };
+                let vad = if need_vad {
+                    Some(create_vad(&voice_config.vad))
+                } else {
+                    None
+                };
                 let _ = tx.send(LoadedModelsOutcome::Ready { recognizer, vad });
             });
 
