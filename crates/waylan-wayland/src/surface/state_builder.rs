@@ -63,12 +63,10 @@ pub fn commit_v1_layer_surface<S>(
         active_buffer: params.active_buffer,
     };
     let layer_surface = params.layer_surface;
-    surface_manager.commit_to_wayland_with_pre_commit(box_state, commit_params, |mgr, _geom| {
+    surface_manager.commit_to_wayland_with_pre_commit(box_state, commit_params, |mgr, geom| {
         if let Some(layer_surf) = layer_surface {
-            let scale = mgr.scale.max(1) as u32;
-            let (phys_w, phys_h) = mgr.current_size;
-            let logical_w = (phys_w / scale).max(1);
-            let logical_h = (phys_h / scale).max(1);
+            let logical_w = geom.logical_width.max(1) as u32;
+            let logical_h = geom.logical_height.max(1) as u32;
             let (pos_x, pos_y) = mgr.compute_popup_position(logical_w, logical_h);
             layer_surf.set_size(logical_w, logical_h);
             layer_surf.set_margin(pos_y.max(0), 0, 0, pos_x.max(0));
